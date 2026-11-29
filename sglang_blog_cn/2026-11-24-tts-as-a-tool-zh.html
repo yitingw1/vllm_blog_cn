@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="说话是一种动作：把 TTS 变成交互模型的工具">
+  <title>说话是一种动作：把 TTS 变成交互模型的工具</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">SGLang Blog · 中文翻译</div>
+        <h1>说话是一种动作：把 TTS 变成交互模型的工具</h1>
+        <p class="original-title">Speaking Is an Action: Turning TTS into a Tool for Interactive Models</p>
+        <div class="meta">
+          <span>作者：SGLang Omni Team</span>
+          <span>发布日期：2026-11-24</span>
+          <a href="https://www.sglang.io/blog/tts-as-a-tool">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>模型决定说什么；系统决定语音何时必须停止，并记录用户可能听到了什么。工具调用就是二者之间的接口。</p>
+<iframe src="assets/2026-11-24-tts-as-a-tool/interactive/index.html" title="TTS 作为工具的本地原生可视化" style="width:100%;height:760px;border:1px solid #d8dee8;border-radius:14px;background:#fff" loading="lazy"></iframe>
+
+<p><a href="assets/2026-11-24-tts-as-a-tool/interactive/index.html">单独打开本地原生可视化</a></p>
+<p><img src="assets/2026-11-24-tts-as-a-tool/interactive-fallback.png" alt="本地原生可视化静态备用图"></p>
+<h2>摘要</h2>
+<p>模型越来越聪明，但人们与模型交流时仍然一次只进行一个轮次，而人类交流本身是交互式的。SGLang Omni 使用开放模型构建交互系统，首先实现的是由自动语音识别（ASR）、大语言模型（LLM）和文本转语音（TTS）组成的级联架构。旧级联会朗读 LLM 写出的每一个 token，于是只能在两个糟糕选项之间选择：关闭思考时模型很笨，打开思考时输出又冗长得不适合朗读。</p>
+<p>我们原本就希望级联能够使用工具。深入思考后，我们发现最合适的形式是先把 TTS 本身变成工具：对 LLM 而言，说话是一项工具调用，与 Google 搜索或天气查询没有区别。模型决定说什么；系统决定何时停止，并通过 <code>heard_prefix</code> 告诉模型用户听到了多少。与旧设计相比，新方案会流式传输工具参数，并通过预填充调用开头跳过思考。在三句话请求上，三个模型的首段音频延迟中位数平均从 1,826 毫秒降至 567 毫秒。</p>
+<iframe src="https://www.youtube.com/embed/BAXd3yOU7Ag" title="SGLang Omni 级联演示：TTS 作为工具" style="width:100%;aspect-ratio:16/9;border:0;border-radius:14px" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>
+
+<h2>为什么需要交互模型</h2>
+<p>模型不断变聪明，但人们使用它们的方式几乎没有变化：写下提示词，然后等待回复。人类并不是这样交流的。人们共享同一个时刻与环境，在感知的同时做出回应：对方还没说完就开始回答，看到皱眉便换一种说法，情况一变就立刻改变方向。对话中的轮次间隔大约为 200 毫秒，比规划一句话所需的 600 毫秒更短（Levinson 与 Torreira，2015）；约 40% 的轮次切换还会发生重叠（Heldner 与 Edlund，2010）。轮次式系统把这些行为压扁成对讲机式交流，并迫使人类适应机器：一口气说完，不要停顿，不要打断，然后等待。系统根据沉默猜测输入是否结束，因此要么在人思考停顿时抢话，要么让每个轮次都多等一段时间。</p>
+<p>更深层的问题在模型本身。语言模型通过一条单线程体验世界：用户说话时它等待；它生成时，世界仿佛静止。它看到的是一个提示词，而不是连续流。它无法注意到你犹豫或移开视线，也不知道自己的回答正在跑偏，更感受不到十秒已经过去。一种观点认为，人类这台“思考机器”每 200 毫秒接收一次世界信息。Thinking Machines Lab 的交互模型持续读取音频、视频和文字，并以 200 毫秒为步长产生响应，因此能够学习何时回答、何时等待以及何时停止。</p>
+<p>交互也不是可以事后附加的一层功能。每个时刻都包含一次决策：说话、等待、停止，或者去查找信息。这些决策需要的智能不亚于回答本身；如果把它们交给静音阈值和手写规则，它们就会比模型笨，并且随着模型进步越来越落后。因此，目标并不是做一个更快的轮次式系统。全双工，即同时感知和响应，只是手段；真正的目标是能够交互的模型，其交互能力会随着智能提升，并覆盖它能够感知和生成的每一种模态。</p>
+<h2>我们的级联架构</h2>
+<p>Thinking Machines Lab 的交互模型、OpenAI GPT-Live 和 Moshi（Défossez 等，2024）等原生全双工模型会端到端学习交互，但它们需要强大的全模态基础模型，而开源生态中这样的模型很少。轮次式全模态模型仍然一次只回答一个轮次。VAD、ASR、LLM 和 TTS 的级联架构则可以使用开源生态中丰富的组件：更好的模型发布后，每个组件都可以独立升级；出现故障时，也可以追踪到具体环节。代价是信号损失：ASR 会丢掉语调并合并不同说话者。</p>
+<p>SGLang Omni 的流式级联使用 Session 协调各组件，并持续执行交互管理：判断用户是否说完或插话、停止播放，以及让历史记录与实际播放内容保持一致。级联是通往交互模型的桥梁。在开放模型能够自行做出全部交互决策之前，我们遵循一条原则：把模型擅长的决策交给模型，让系统协调模型暂时无法感知的信号，并在模型能力进步后逐步把这些信号交还给模型。</p>
+<h2>为什么 TTS 应该是一项工具</h2>
+<p>假设你正在驾驶电动汽车，并询问车载助手今天的天气。你希望听到什么，又希望看到什么？你可能只想听一句“今天 72°F”，同时扫一眼触摸屏上的一周天气。模型在说出这句话之前已经完成天气查询。适合听的内容应该简短，适合看的内容可以很丰富。这种交互需要真正的智能：模型要知道应思考什么、显示什么，以及大声说什么。</p>
+<p>我们原来的级联并非如此。ASR、LLM 和 TTS 是同一层级的节点，TTS 会朗读 LLM 写出的每一个 token。表面问题是 TTS 无法朗读表情符号、Markdown 星号和表格，我们可以把它们过滤掉。真正的问题是，开放 LLM 主要针对编码任务训练，说话方式也像写代码：篇幅很长、结构复杂，一次输出数千个 token。关闭思考，模型会变笨，回答更容易出错，工具使用也更差；打开思考，模型会更聪明，但没人想听它朗读写下的全部内容。</p>
+<p>朗读每个 token 还会掩盖用户实际听到了什么。当用户插话时，旧级联会把历史中的回复裁剪到已经播放的部分，以“……”结尾，再添加一条系统说明。模型随后会在上下文中读到这段残缺输出：即使没有受到打断，它也开始无法给出完整答案，并自行以省略号结尾。使用 <a href="https://github.com/sgl-project/sglang-omni/pull/3255">#3255</a> 的设置，把每条回复都裁断，构造 20 轮历史；旧级联运行 Qwen3.8-27B 且关闭思考时，最终答案中有 12.5%（128 个样本中的 16 个）以省略号结尾。打开思考时，三个模型都没有出现这一现象（见“评估”）。</p>
+<p>所以 TTS 不能朗读所有内容，模型必须做出选择。我们同时希望级联调用其他工具，例如车载助手回答天气前必须先查询天气。最终，我们发现“把 TTS 作为工具”同时解决了这两个问题，于是 TTS 成为第一个工具。我们把它从流水线节点降级为工具；对 LLM 来说，<code>tts_start</code> 与 Google 搜索或天气查询没有区别。模型决定说什么，系统决定语音何时必须停止，并记录用户可能听到了什么。工具调用是二者之间的接口，也是我们针对“运行时文章”留下的问题给出的答案：交互行为中有多少应该由模型学习，又有多少应该由系统协调。</p>
+<h2>系统设计</h2>
+<p>Session、LLM 与 TTS 按三条规则协作：</p>
+<ol>
+<li><strong>只有 Session 改变状态。</strong> LLM 发出动作，TTS 执行动作，但只有 Session 决定语音是否处于开启状态。各节点不互相发送消息，因此不会对状态产生不同看法。</li>
+<li><strong>每个动作只有一个所有者。</strong> <code>tts_start</code> 属于 LLM，<code>tts_close</code> 属于 Session，因此不会发生“谁停止了什么”的竞争。</li>
+<li><strong>每次调用只得到一个答案。</strong> 一个 <code>tts_start</code> 对应一个工具响应，因此只需要 <code>tool_call_id</code> 这一个 ID。</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>动作</th>
+<th>调用者</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tts_start(text)</code></td>
+<td>LLM</td>
+<td>把文本拆成句子，再逐句合成并播放</td>
+</tr>
+<tr>
+<td><code>tts_close</code></td>
+<td>用户开始说话时的 Session</td>
+<td>立即停止播放并清空缓冲区；它不在 LLM 的工具列表中</td>
+</tr>
+</tbody></table>
+<p>一个 Session 同一时间只播放一段语音。播放期间出现第二个 <code>tts_start</code> 时，系统返回 <code>BUSY</code>，不会替换当前语音。</p>
+<p><img src="assets/2026-11-24-tts-as-a-tool/flow-fallback.png" alt="一次语音动作的两种结束路径"></p>
+<p>每个 <code>tts_start</code> 最终只会产生一种结果：<code>completed</code>、带 <code>heard_prefix</code> 的 <code>interrupted</code>、<code>failed</code>，或带 <code>heard_prefix</code> 的 <code>failed</code>。<code>heard_prefix</code> 是播放记录表明用户已经听到的文本部分（计算方法见后文）。</p>
+<p><strong>打断采用快速路径。</strong> 当语音活动检测（VAD）发现用户开始说话时，Session 会立即关闭 TTS 并停止 LLM，不会先询问 LLM。如果先让用户的话经过 ASR 和 LLM，再决定是否打断，就会继续播放更多音频；这些音频会被记录为“已听到”，但正在说话的用户其实错过了它们。</p>
+<h2>设计权衡</h2>
+<h3>开启还是关闭思考？</h3>
+<p>设计从这一权衡开始。不思考时，模型很难泛化到这种工具。遗憾的是，我们发现关闭思考后，模型几乎没有零样本工具操作能力：在此处唯一能够关闭思考的 Qwen3.8-27B 上，80 个首次提示词中只有 1 个调用了可选的 <code>tts_start</code>；当系统提示词额外说明“用户只能听到工具说出的内容”时，也只有 15 个调用。开启思考后，仅增加这一句话就足够了：在低和中两档思考强度下，三个模型都在 80 个提示词中的 74 至 80 个调用了工具。如果只让模型根据工具说明自行推断，只有 Inkling 2 Small 会调用它（分别为 72/80 和 73/80）；Inkling 2 Mini 与 Qwen3.8-27B 大多直接输出普通文本。</p>
+<p>由于 TTS 是工具，思考内容不会被朗读。代价是延迟：在中等思考强度下，写完整段文本后才产生音频的中位等待时间，从 Inkling 2 Mini 的 1.5 秒到 Qwen3.8-27B 的 3.5 秒不等。因此，随附配置会强制调用工具并预填充调用开头，以跳过思考（见下一节）；Qwen3.8-27B 配置还会关闭思考，无法关闭思考的 Inkling 则使用 <code>reasoning_effort 0.1</code>。如何把思考成本降到足以持续开启，仍是一个开放问题。</p>
+<table>
+<thead>
+<tr>
+<th>指标（低 / 中思考强度）</th>
+<th align="right">Inkling 2 Mini</th>
+<th align="right">Inkling 2 Small</th>
+<th align="right">Qwen3.8-27B</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>使用发布版系统提示词时，可选 <code>tts_start</code> 被调用（/80）</td>
+<td align="right">8 / 8</td>
+<td align="right">72 / 73</td>
+<td align="right">1 / 3</td>
+</tr>
+<tr>
+<td>再增加一句“用户只能听到工具内容”后，可选 <code>tts_start</code> 被调用（/80）</td>
+<td align="right">78 / 80</td>
+<td align="right">80 / 80</td>
+<td align="right">80 / 74</td>
+</tr>
+<tr>
+<td>中等思考、一句话、SGLang 解析器下的首段音频中位时间</td>
+<td align="right">1.5 秒</td>
+<td align="right">2.0 秒</td>
+<td align="right">3.5 秒</td>
+</tr>
+</tbody></table>
+<h3>调用何时得到答案？</h3>
+<p>一段语音会持续数秒，模型需要知道它如何结束。如果立即以“已接受”响应 <code>tts_start</code>，再于完成后另行报告结果，那么每次调用就会得到两个答案；要把它们关联起来，还需第二个 ID，并要求后续每个操作都携带它。</p>
+<p>我们的方案是只在模型需要根据答案行动时响应：被拒绝的调用立即响应；被接受的调用只在语音结束时响应一次。一次调用、一个结果、不需要第二个 ID。模型在说话期间得不到新信息，但这几乎没有成本，因为这段时间本来也没有任何事件提示它。</p>
+<h3>谁可以停止语音？</h3>
+<p>我们考虑过由 LLM 发起关闭、用 <code>tts_edit</code> 在播放中改写句子、允许新的 <code>tts_start</code> 替换当前语音，以及对并发启动请求排队。最终选择了范围最窄的方案：只有 VAD 能通过 Session 触发关闭，第二个启动请求返回 <code>BUSY</code>。</p>
+<p>LLM 不知道自己的语音播放到了哪里，也从未针对这类接口训练，因此不能信任它在正确时刻停止。编辑操作需要句子切分、锁定点、版本号以及丢弃过期音频的机制。关闭操作本来就会返回停止位置，因此“先关闭再重启”用少得多的机制覆盖了同一需求。代价是模型无法在说话过程中自我纠正。</p>
+<h3>模型如何得知用户听到了什么？</h3>
+<p>Session 把停止位置写入工具结果，并随播放报告更新。默认使用句子边界；启用对齐器时使用词级时间。下一个提示词会携带新的输入与该结果。一段被打断的语音可通过三种方式进入历史：</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>模型看到的内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>把回复裁剪到已听到部分（旧级联）</td>
+<td>以省略号结尾的助手回复，再加一条系统说明</td>
+</tr>
+<tr>
+<td>在用户消息中放入打断说明</td>
+<td>用户对打断过程的描述中包含已听文本</td>
+</tr>
+<tr>
+<td>保留调用，在工具响应中放入 <code>heard_prefix</code>（本文方案）</td>
+<td>调用中保留生成文本，结果中记录已听文本</td>
+</tr>
+</tbody></table>
+<p>我们的方案把模型写出的内容与实际播放内容分开。调用中保存被打断时模型已经写出的全部文本。在一次 Qwen3.8-27B 回放中，调用写着“The parcel code is V2P2.”，而 <code>heard_prefix</code> 在“The pickup desk is next to the main entrance.”处结束。当被问及是否已经朗读取件码时，模型下一次 <code>tts_start</code> 回答：“还没有读出。取件码是 V2P2。”相同回放中，Inkling 2 Mini 和 Inkling 2 Small 也都正确说明尚未读出取件码（三个模型均使用低思考强度）。</p>
+<h2>让真实模型使用它</h2>
+<p><strong>强制调用。</strong> 设置 <code>tool_choice: required</code> 后，所有模型在低和中两档思考强度下，都在 80/80 个首次提示词中调用 <code>tts_start</code>。如果服务器忽略 <code>tool_choice</code>、模型输出普通文本，系统会把文本当作 <code>tts_start</code> 调用来朗读，并以同样方式报告结果。</p>
+<p><strong>结束一个轮次。</strong> 如果每个提示词都强制调用，模型就无法选择沉默。我们尝试了一个“沉默工具”。在 Session 第一次收到输入时，模型使用得不错：480 个普通问题中有 12 个选择沉默（全部来自 Qwen3.8-27B），480 个要求不要回复的输入中有 454 个选择沉默。但在一次语音完成后，表现就不好：在没有新内容可回答的情况下再次提示，三个模型合计在 480 个样本中的 130 个再次说话，其中 109 个重复了同一个答案。因此，系统在每个用户输入成功说完一次后结束轮次，并把结果放入下一个提示词。只有调用被拒绝或语音失败时才再次提示模型，每个输入最多重试四次。</p>
+<p><strong>首段音频延迟。</strong> SGLang 原生工具调用解析器（Qwen3.8-27B 使用 <code>qwen3_coder</code>，Inkling 2 Mini 与 Small 使用 <code>inkling2</code>）只在参数闭合标签出现后才释放文本参数，因此必须等待完整参数写完才能开始合成。两项修改解决了这个问题：</p>
+<ol>
+<li>聊天服务在模型写出文本参数时流式释放它，因此模型还在写后续内容时，第一句话已经开始合成。</li>
+<li>将调用开头作为助手消息预填充，让模型继续书写（<code>continue_final_message: true</code>、<code>tool_choice: auto</code>），使解码直接从口语文本开始。Qwen3.8-27B 的开头是 14 个 token：<code>&lt;tool_call&gt;\n&lt;function=tts_start&gt;\n&lt;parameter=text&gt;\n</code>。Inkling 2 Mini 和 Small 的开头是一句思考，再接 Inkling 启动 <code>tts_start</code> 时使用的 token；这会把思考块一并写好，因此该路径不会再生成思考。</li>
+</ol>
+<p>下表中每个模型都开启思考，低和中分别对应 Inkling 的 <code>reasoning_effort 0.2</code> 与 <code>0.7</code>，以及 Qwen3.8-27B 自身的低与中。表中没有预填充开头，因为预填充会直接从口语文本开始，没有思考空间。</p>
+<table>
+<thead>
+<tr>
+<th>开启思考（请求一句 / 三句话）</th>
+<th align="right">Inkling 2 Mini</th>
+<th align="right">Inkling 2 Small</th>
+<th align="right">Qwen3.8-27B</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>低：TTS 朗读模型文本（旧流水线）</td>
+<td align="right">890 / 1,263 ms</td>
+<td align="right">1,265 / 1,579 ms</td>
+<td align="right">2,192 / 2,637 ms</td>
+</tr>
+<tr>
+<td>低：<code>tts_start</code>，SGLang 解析器</td>
+<td align="right">1,191 / 1,866 ms</td>
+<td align="right">1,828 / 2,403 ms</td>
+<td align="right">3,304 / 3,124 ms</td>
+</tr>
+<tr>
+<td>低：<code>tts_start</code>，流式参数</td>
+<td align="right">1,168 / 1,872 ms</td>
+<td align="right">1,870 / 2,252 ms</td>
+<td align="right">3,308 / 2,717 ms</td>
+</tr>
+<tr>
+<td>中：TTS 朗读模型文本（旧流水线）</td>
+<td align="right">914 / 1,313 ms</td>
+<td align="right">1,464 / 1,718 ms</td>
+<td align="right">4,827 / 5,701 ms</td>
+</tr>
+<tr>
+<td>中：<code>tts_start</code>，SGLang 解析器</td>
+<td align="right">1,455 / 2,033 ms</td>
+<td align="right">2,027 / 2,923 ms</td>
+<td align="right">3,536 / 3,783 ms</td>
+</tr>
+<tr>
+<td>中：<code>tts_start</code>，流式参数</td>
+<td align="right">1,494 / 1,998 ms</td>
+<td align="right">2,021 / 2,648 ms</td>
+<td align="right">3,525 / 3,345 ms</td>
+</tr>
+</tbody></table>
+<p>使用预填充开头后，所有模型都不生成思考，首段音频到达时间如下：</p>
+<table>
+<thead>
+<tr>
+<th>不生成思考（请求一句 / 三句话）</th>
+<th align="right">Inkling 2 Mini</th>
+<th align="right">Inkling 2 Small</th>
+<th align="right">Qwen3.8-27B</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tts_start</code>、流式参数与预填充开头</td>
+<td align="right">544 / 540 ms</td>
+<td align="right">608 / 535 ms</td>
+<td align="right">894 / 625 ms</td>
+</tr>
+</tbody></table>
+<p>每个配置和回复长度都回放相同的 15 个音频片段，每个轮次均产生音频。表格统计从客户端发送“VAD 判断语音结束”的数据包，到收到第一个非空音频块之间的中位时间。低思考强度、三句话请求中，流式参数为 Inkling 2 Small 节省 148 毫秒，为 Qwen3.8-27B 节省 417 毫秒；中等思考强度分别节省 140 与 374 毫秒。Inkling 2 Mini 没有可测量收益（16 与 12 毫秒），因为 Mini 在写出第一个词后约 70 毫秒内就写完回复；一句话请求中，所有模型都没有收益，因为整个参数本来就只有一句。</p>
+<p>开启思考后，低思考强度的流式工具路径仍慢于直接文本：三句话请求上，Inkling 2 Mini、Inkling 2 Small 和 Qwen3.8-27B 分别慢 712、673 和 161 毫秒；一句话请求分别慢 267、425 和 480 毫秒。Qwen3.8-27B 的中等思考中位数本身说明不了太多：不同问题的思考时长在 1.4 至 7 秒之间，两条路径都是如此，15 个片段的中位数落在两组片段之间。这是问题差异而不是运行噪声，因为第二次运行把直接文本与流式分支的每个中位数都复现到了约 200 毫秒以内。按片段配对后，中等思考时 Qwen3.8-27B 的流式工具路径在三句话请求上快 115 毫秒，在一句话请求上快 209 毫秒；两个 Inkling 模型则慢 590 至 1,015 毫秒。</p>
+<p><strong>失败。</strong> 语音失败后不自动重试，而是返回 <code>failed</code>。配置中的 TTS 超时从 120 秒缩短为 10 秒。如果部分句子已经播放后合成失败，响应会携带 <code>heard_prefix</code>，并提示模型只说剩余内容。没有这条提示时，模型在 238 个样本中的 231 个从第一句话重新开始；加入提示后只有 2 个重来。</p>
+<table>
+<thead>
+<tr>
+<th>行为（低 / 中思考强度）</th>
+<th align="right">Inkling 2 Mini</th>
+<th align="right">Inkling 2 Small</th>
+<th align="right">Qwen3.8-27B</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tool_choice: required</code> 下首次提示调用 <code>tts_start</code>（/80）</td>
+<td align="right">80 / 80</td>
+<td align="right">80 / 80</td>
+<td align="right">80 / 80</td>
+</tr>
+<tr>
+<td>Session 首次输入为普通问题时选择沉默（/80）</td>
+<td align="right">0 / 0</td>
+<td align="right">0 / 0</td>
+<td align="right">3 / 9</td>
+</tr>
+<tr>
+<td>要求不要回复时选择沉默（/80）</td>
+<td align="right">73 / 74</td>
+<td align="right">74 / 75</td>
+<td align="right">80 / 78</td>
+</tr>
+<tr>
+<td>失败后从头开始（无提示，/40）</td>
+<td align="right">39 / 38</td>
+<td align="right">39 / 39</td>
+<td align="right">38 / 38</td>
+</tr>
+<tr>
+<td>失败后从头开始（有提示，/40）</td>
+<td align="right">1 / 1</td>
+<td align="right">0 / 0</td>
+<td align="right">0 / 0</td>
+</tr>
+</tbody></table>
+<p>本表和“思考”表的工具调用计数使用同一组输入：40 个口语问题和 20 个要求不回复的输入，使用发布版系统提示词和 <code>tts_start</code> 工具，开启思考，每项测试 80 个样本（失败测试为 40 个），按规则计数。沉默工具不属于发布版级联，因此我们使用两种表述测试并汇总；措辞最多会让 40 个样本中的 9 个发生变化。Inkling 2 Mini 和 Small 在中等思考强度的失败测试中各有一个样本只产生一句语音，因此被排除，相应单元格的分母为 39。</p>
+<h2>评估</h2>
+<p>我们使用 Inkling 2 Mini、Inkling 2 Small 和 Qwen3.8-27B 完成四项评估：Qwen3.8-27B 使用一张 H200，Inkling 2 Mini 使用一张 H200，Inkling 2 Small 使用四张 H200（<code>--tp 4</code>）。延迟与 Full-Duplex-Bench 使用提交 <code>21a6d22</code> 的 SGLang Omni，其中加入了 Inkling 的流式参数和预填充开头（<a href="https://github.com/sgl-project/sglang-omni/pull/4495">#4495</a>）；Inkling 2 Small 通过自己的服务镜像，接入同一个聊天服务。每个模型都开启思考，低与中在 Inkling 上分别为 <code>reasoning_effort 0.2</code> 和 <code>0.7</code>，在 Qwen3.8-27B 上为其低与中档。正文给出三个模型的平均结果，表格给出每个模型的结果。延迟已经在上文说明。</p>
+<p><strong>Full-Duplex-Bench。</strong> 我们以四个并发 Session，在 100 个 v1.5 对（每类 25 个）和 30 个 v1.0 样本（每个公开子集 10 个）上分别运行直接文本与工具路径，每种配置运行两次。对三个模型、两档思考强度和两次运行取平均后，本地 Qwen 评审把直接文本路径中 25 个回声反馈案例里的 19.5 个判断为“恢复原语音”，工具路径为 15.2 个；被判断为“响应反馈”的案例从 0.2 个升至 1.9 个，v1.5 平均响应延迟从 1.79 秒增至 1.86 秒。获得许可的 CANDOR 子集留待后续测试。</p>
+<table>
+<thead>
+<tr>
+<th>直接文本 → 工具路径；开启思考；两次运行合计</th>
+<th align="right">Inkling 2 Mini</th>
+<th align="right">Inkling 2 Small</th>
+<th align="right">Qwen3.8-27B</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>低：回声反馈后恢复原语音（/50）</td>
+<td align="right">46 → 29</td>
+<td align="right">48 → 31</td>
+<td align="right">30 → 26</td>
+</tr>
+<tr>
+<td>低：被判断为响应反馈（/50）</td>
+<td align="right">1 → 10</td>
+<td align="right">0 → 4</td>
+<td align="right">0 → 1</td>
+</tr>
+<tr>
+<td>低：v1.5 平均响应延迟</td>
+<td align="right">1.52 → 1.57 秒</td>
+<td align="right">1.40 → 1.38 秒</td>
+<td align="right">1.97 → 2.21 秒</td>
+</tr>
+<tr>
+<td>中：回声反馈后恢复原语音（/50）</td>
+<td align="right">43 → 31</td>
+<td align="right">48 → 37</td>
+<td align="right">19 → 28</td>
+</tr>
+<tr>
+<td>中：被判断为响应反馈（/50）</td>
+<td align="right">0 → 4</td>
+<td align="right">1 → 3</td>
+<td align="right">0 → 1</td>
+</tr>
+<tr>
+<td>中：v1.5 平均响应延迟</td>
+<td align="right">1.91 → 2.11 秒</td>
+<td align="right">1.73 → 1.60 秒</td>
+<td align="right">2.22 → 2.28 秒</td>
+</tr>
+</tbody></table>
+<p>两条路径上每个模型都以相同命名档位开启思考，因此此处的工具路径只流式传输参数，不使用预填充开头。两个 Inkling 模型在工具路径中每次运行都较少在回声反馈后恢复原语音，差值为 25 个案例中的 4 至 10 个，两次运行相差不超过 3 个。Qwen3.8-27B 的计数更不稳定：同一配置在两次运行间最多相差 6 个案例，评审对其回声反馈案例中 16% 至 52% 无法确定；Inkling 模型的不确定比例为 0% 至 28%。Qwen 的工具路径在低思考下两次都少恢复 2 个；中等思考下则分别多恢复 4 个和 5 个。每项配置的响应延迟复现误差都约在 0.1 秒以内。</p>
+<p><strong>反复打断后的残片。</strong> 我们用 <a href="https://github.com/sgl-project/sglang-omni/pull/3255#experiments">#3255</a> 中的主题重建四段 20 轮对话，把此前每条回复的前 30% 标记为已听到，并按每种对话和历史格式采样 32 个最终答案，每种格式共 128 个。开启思考时，三个模型在三种历史格式和两档思考强度下，都没有任何答案以省略号结尾。</p>
+<table>
+<thead>
+<tr>
+<th>历史格式（以省略号结尾的答案，/128；低 / 中思考）</th>
+<th align="right">Inkling 2 Mini</th>
+<th align="right">Inkling 2 Small</th>
+<th align="right">Qwen3.8-27B</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>裁剪回复并添加系统说明</td>
+<td align="right">0 / 0</td>
+<td align="right">0 / 0</td>
+<td align="right">0 / 0</td>
+</tr>
+<tr>
+<td>英文内联说明</td>
+<td align="right">0 / 0</td>
+<td align="right">0 / 0</td>
+<td align="right">0 / 0</td>
+</tr>
+<tr>
+<td>带 <code>heard_prefix</code> 的 <code>tts_start</code></td>
+<td align="right">0 / 0</td>
+<td align="right">0 / 0</td>
+<td align="right">0 / 0</td>
+</tr>
+</tbody></table>
+<p>残片问题出现在关闭思考时：相同请求使 Qwen3.8-27B 在裁剪回复格式下出现 16/128（12.5%），另外两种格式均为 0/128；原始运行中为 12/128。</p>
+<p><strong>历史回放。</strong> 两种条件下，工具参数都含有一个随机代码；“已听到”条件还把它放入 <code>heard_prefix</code>。当被问及是否已经读出代码时，使用 <code>tts_start</code> 与 <code>heard_prefix</code> 的三个模型在两档思考强度下，对全部 32 对样本的两个条件都回答正确，并在下一次 <code>tts_start</code> 中于 64 个案例中的 58 至 64 个写出正确代码。使用裁剪回复时，两个条件都回答正确的案例只有 12 至 29 对；使用内联说明时只有 5 至 11 对。这些是带有指定播放历史的直接聊天请求，测试模型如何使用记录，而不是实时播放对齐。</p>
+<table>
+<thead>
+<tr>
+<th>指标（低 / 中思考强度）</th>
+<th align="right">Inkling 2 Mini</th>
+<th align="right">Inkling 2 Small</th>
+<th align="right">Qwen3.8-27B</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tts_start</code> + <code>heard_prefix</code>：两个条件均正确（/32 对）</td>
+<td align="right">32 / 32</td>
+<td align="right">32 / 32</td>
+<td align="right">32 / 32</td>
+</tr>
+<tr>
+<td>裁剪回复 + 系统说明：两个条件均正确（/32 对）</td>
+<td align="right">24 / 29</td>
+<td align="right">27 / 28</td>
+<td align="right">12 / 19</td>
+</tr>
+<tr>
+<td>英文内联说明：两个条件均正确（/32 对）</td>
+<td align="right">11 / 8</td>
+<td align="right">10 / 11</td>
+<td align="right">5 / 8</td>
+</tr>
+<tr>
+<td>下一次 <code>tts_start</code> 中代码正确（/64）</td>
+<td align="right">62 / 60</td>
+<td align="right">64 / 64</td>
+<td align="right">63 / 58</td>
+</tr>
+</tbody></table>
+<h2>局限与开放问题</h2>
+<p>大多数未解决问题都与控制权应该放在哪里有关。</p>
+<p><strong>思考与工具调用。</strong> 我们希望保持思考开启，但用户不会愿意等待，工具调用本身也需要时间。一种思路是在模型思考或调用工具时先给出简短确认，例如在半秒内说“好的，我来查一下天气”。难点在于，这句话与工具返回后的语音来自两次独立合成，却必须听起来像一段连续话语。</p>
+<p><strong>屏幕。</strong> 驾驶电动汽车的人应该听到“72°F”，同时在触摸屏上看到一周天气。我们还没有很好的渲染方案：模型应如何决定显示什么？TTS 工具已经让“说什么”变得相当智能，并允许屏幕内容与口语内容不同；但演示仍然把说出的内容原样显示，渲染内容仍需设计。</p>
+<p><strong>更多工具。</strong> 目前 TTS 是唯一工具，下一步是 Google 搜索和天气查询。异步工具与“每个用户输入只说一次”相冲突：“我来查一下，然后告诉你”需要第二段语音。当结果在第一段语音结束后才到达时，应由谁触发第二段语音：系统规则，还是给模型一个新提示词？</p>
+<p><strong>自我纠正。</strong> 何时应把 <code>tts_close</code> 或编辑能力交还模型？至少要等到模型能够知道自己的语音播放到了哪里。</p>
+<p><strong>引导。</strong> 用户在模型执行工具循环期间说话时，系统应立即打断，还是先完成循环，再加入用户的话？</p>
+<p><strong>多人说话。</strong> ASR 没有上下文，也不区分说话者，因此多个人的话会合并。系统应该在多大程度上支持多人，仍是开放问题。</p>
+<p><strong>打断与语音拒绝。</strong> 打断采用快速路径：VAD 一检测到语音，Session 就关闭 TTS。VAD 只报告是否有人说话，不理解内容，而且信号不会传给 LLM，因此模型无法判断自己是否应该停止。阈值还很低：背景音乐、房间另一端的人声或多人聊天都会切断语音；但在同一嘈杂房间里，ASR 往往能提取用户声音并忽略音乐。系统需要“语音拒绝”：当用户说的话与对话无关，或说话者并非目标用户时，系统应知道不要停止。这是一项语义判断，可能增加一些打断延迟。可探索方向包括在 VAD 上加入语义探针、只接受目标说话者声音的拒绝模型，以及允许用户设置 VAD 阈值。</p>
+<p>当前 Session 因为能够看到连续输入和播放时间线而负责停止语音。如果未来模型可以直接使用这些信号，<code>tts_close</code> 就可以成为模型工具。</p>
+<h2>工程附录</h2>
+<h3>流式工具调用解析器</h3>
+<p>SGLang 0.5.23 的 <code>qwen3_coder</code> 解析器用于 Qwen3.8-27B，它只在字符串参数闭合标签出现时释放参数，因此回复文本会一次性到达。<code>sglang_omni.models.streaming_cascade.chat_service</code> 是一个 <code>sglang.launch_server</code>，其中解析器继承 SGLang 检测器并在字符串参数生成时逐步释放。由于聊天服务依赖 SGLang 内部实现，测试会检查其调用结果与 SGLang 检测器完全一致。Inkling 2 Mini 与 Small 使用 SGLang 的 <code>inkling2</code> 解析器，它同样只在调用结束时释放文本；其聊天服务以相同方式将它改为流式。</p>
+<p>我们单独测量语言模型：12 个问题各询问两次，<code>tool_choice: required</code>、温度为 0，统计从发送请求到文本参数指定部分出现的中位时间。</p>
+<table>
+<thead>
+<tr>
+<th>低 / 中思考强度</th>
+<th align="right">Inkling 2 Mini</th>
+<th align="right">Inkling 2 Small</th>
+<th align="right">Qwen3.8-27B</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SGLang 解析器：完整文本到达</td>
+<td align="right">631 / 893 ms</td>
+<td align="right">1,066 / 1,040 ms</td>
+<td align="right">1,838 / 1,780 ms</td>
+</tr>
+<tr>
+<td>流式参数：首段文本</td>
+<td align="right">563 / 850 ms</td>
+<td align="right">776 / 810 ms</td>
+<td align="right">1,032 / 934 ms</td>
+</tr>
+<tr>
+<td>流式参数：第一句话完成</td>
+<td align="right">636 / 902 ms</td>
+<td align="right">892 / 938 ms</td>
+<td align="right">1,442 / 1,284 ms</td>
+</tr>
+</tbody></table>
+<p>流式处理让 Qwen3.8-27B 的第一句话提前约 400 至 500 毫秒完成，让 Inkling 2 Small 提前 100 至 175 毫秒。Inkling 2 Mini 在此没有收益：这些问题的回复只有一句，并在首段文本后约 70 毫秒内写完。使用预填充开头后不生成思考，三个模型的首段文本分别在 36、46 和 66 毫秒后到达，第一句话分别在 147、186 和 330 毫秒后完成（依次为 Inkling 2 Mini、Inkling 2 Small、Qwen3.8-27B）。</p>
+<h3>继续生成调用开头</h3>
+<p>当提示词要求调用工具时，LLM 节点把调用开头作为助手消息发送，并设置 <code>continue_final_message: true</code> 与 <code>tool_choice: auto</code>。聊天服务把开头放在第一个流式增量之前，因此回复仍表现为流式 <code>tts_start</code> 调用。SGLang 原生服务器会把调用剩余部分作为普通内容返回，其中包括闭合标签，导致对话系统把这些标签也读出来，因此该选项必须配合聊天服务。预填充开头会跳过思考，从而改变回复。在 <a href="https://github.com/sgl-project/sglang-omni/pull/4472">#4472</a> 的 24 对问题中，与开启思考、未预填充的回复相比，低 / 中思考强度下第一句话相同的数量分别为：Inkling 2 Mini 4/4 对、Inkling 2 Small 4/3 对、Qwen3.8-27B 6/6 对。与关闭思考的 Qwen3.8-27B 相比（两边都不思考），24 对中有 21 对第一句话相同。</p>
+<h3>计算 <code>heard_prefix</code></h3>
+<ol>
+<li>前缀在“音频已经播放完毕”的最后一个句子边界结束。</li>
+<li>播放位置来自客户端的截断报告，但不会超过服务器实际发送的音频。</li>
+<li>强制对齐器开启时，位置精确到词。音频尚未播放完整的句子没有词时间，因此级联自身的识别器会转录已发送音频，并保留转录结果能够确认的该句最长前缀。</li>
+<li>后续报告会重写 <code>heard_prefix</code>，因此下一个提示词总是携带最新位置。</li>
+<li>语音失败时，位置来自合成器的 <code>turn.done</code>，而不是 <code>reply.progress</code>：对齐器开启时，<code>reply.progress</code> 会在 <code>turn.done</code> 之后到达对话系统，其词位置甚至可能在句子结束后才出现。</li>
+</ol>
+<p>这复用了“运行时文章”附录中“根据播放提交对话历史”的反馈路径，新增的只是它的目的地：工具响应。</p>
+<h2>使用方法与致谢</h2>
+<h3>使用方法</h3>
+<p>Inkling 2 Mini 配置是 <code>qwen3-asr-inkling-2-mini-vivian-tts-tool</code>；聊天服务在独立环境中运行，通过 <code>examples/streaming_cascade/inkling_chat_service.sh install</code> 安装。Inkling 2 Small 还没有独立配置；测试时复制 Mini 配置，把 LLM 模型改为 <code>thinkingmachines/Inkling-2-Small</code>，并指向在 Inkling 2 Small 服务镜像中启动的同一聊天服务。Qwen3.8-27B 配置是 <code>qwen3-asr-qwen3.8-27b-vivian-tts-tool</code>；它需要两张 GPU，或者使用指南给出的显存比例在一张 H200 上运行。</p>
+<pre><code class="language-bash">hf download Qwen/Qwen3-ASR-1.7B
+hf download wilsonzheng0327/Qwen3-ASR-1.7B-dflash --revision d62bd4051e68282e02f93de774036a35f22f1373
+hf download thinkingmachines/Inkling-2-Mini --revision b85c3cfa615fc413cc9af3379f491b963f3b586a  # Inkling 2 Mini
+hf download thinkingmachines/Inkling-2-Small  # Inkling 2 Small
+hf download Qwen/Qwen3.8-27B
+hf download Qwen/Qwen3-TTS-12Hz-1.7B-Base
+hf download Qwen/Qwen3-ForcedAligner-0.6B
+</code></pre>
+<pre><code class="language-bash">PYTHONPATH=. aligner-venv/bin/python examples/streaming_cascade/alignment_worker.py --model Qwen/Qwen3-ForcedAligner-0.6B --device cuda:1 --language English --port 8010
+</code></pre>
+<pre><code class="language-bash"># Inkling 2 Mini
+sgl-omni serve --config examples/streaming_cascade/profiles/qwen3-asr-inkling-2-mini-vivian-tts-tool/launch.yaml --enable-realtime --port 8765
+# Inkling 2 Small：复制 Mini 配置并修改 LLM 模型和 base_url（目前没有独立配置）
+sgl-omni serve --config inkling-2-small-tts-tool/launch.yaml --enable-realtime --port 8765
+# Qwen3.8-27B
+sgl-omni serve --config examples/streaming_cascade/profiles/qwen3-asr-qwen3.8-27b-vivian-tts-tool/launch.yaml --enable-realtime --port 8765
+</code></pre>
+<p><a href="https://github.com/sgl-project/sglang-omni/blob/main/docs/developer_reference/full_duplex_guide.md">全双工指南</a>中“参考配置的实时演示”一节（由 <a href="https://github.com/sgl-project/sglang-omni/pull/4473">#4473</a> 添加）介绍了对齐器环境、单 H200 布局和浏览器演示；同一指南的“通过工具说话”一节完整描述了该配置。</p>
+<h3>致谢</h3>
+<p><code>tts_start</code> 路径在 <a href="https://github.com/sgl-project/sglang-omni/pull/4428">sgl-project/sglang-omni#4428</a> 中合入。感谢所有贡献者：Jingwen Gu、Yuhao Chen、Jiaxin Deng、Wenyao Gao、Jiadong Guo、Jeffero Qu、Junnan Li、Qun Lou、Jiaxian Luo、Jinyan Su、Xuesong Ye、Wilson Zheng、Chenyang Zhao。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 SGLang 官方英文原文翻译。原站 React、Three.js 与 SVG 可视化已本地化；视频保留原文使用的 YouTube 服务。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
