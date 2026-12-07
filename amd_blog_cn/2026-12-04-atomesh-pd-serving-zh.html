@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="减少计算，承载更多：在 AMD Instinct MI355X GPU 上使用 ATOMesh 为编程智能体实现预填充/解码分离">
+  <title>减少计算，承载更多：在 AMD Instinct MI355X GPU 上使用 ATOMesh 为编程智能体实现预填充/解码分离</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">AMD Blog · 中文翻译</div>
+        <h1>减少计算，承载更多：在 AMD Instinct MI355X GPU 上使用 ATOMesh 为编程智能体实现预填充/解码分离</h1>
+        <p class="original-title">Compute Less, Hold More: Prefill/Decode Disaggregation for Coding Agents with ATOMesh on AMD Instinct MI355X GPUs</p>
+        <div class="meta">
+          <span>作者：Hattie Wu、Yajie Zhang、Mengqing Cao、Yi Gan、Yuhua Zhu、Zhiwei Yan、Yuechao Guo、Zhen Wan、Honglie Yi、Lirong Zhang、Lingpeng Jin、Felix Li、Shengnan Xu、Carlus Huang、Seungrok Jung、Andy Luo、Chuan Li、Peng Sun、Emad Barsoum</span>
+          <span>发布日期：2026-12-04</span>
+          <a href="https://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>编程智能体给推理服务器带来的负载很特殊。每一轮都会重新发送一段很长的对话历史，但预填充阶段（prefill）只需计算新增部分，随后生成几百个 token。两轮之间，会话会暂停以等待工具或子智能体完成任务；恢复时，它希望服务器仍然保留此前的历史。</p>
+<p><a href="https://inferencex.semianalysis.com/">InferenceX</a> 是 SemiAnalysis 用来比较不同硬件厂商推理系统的开放基准。其中的 <a href="https://github.com/SemiAnalysisAI/agentx-harness">AgentX</a> 会对在线服务器回放一个<a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126">公开数据集</a>：其中包含 393 个真实记录的 Claude Code 会话、合计 98,827 次模型调用，并保留共享前缀和子智能体扇出关系。请求的输入长度中位数为 142K token；如果前缀缓存完全命中，实际只需计算约 1.7K 个新 token；输出长度中位数为 444 token。</p>
+<p>如果在同一组 GPU 上同时执行预填充和解码，会遇到三个问题：</p>
+<ul>
+<li><strong>预填充会打断解码。</strong> 新会话、子智能体启动以及被逐出的历史都会带来 100K token 甚至更长的预填充。每个预填充步骤都会暂停或拉长所有运行中智能体的解码步骤。如果推迟预填充，只会把代价转移到首 token 延迟（time to first token，TTFT）。</li>
+<li><strong>没有一种并行策略同时适合两个阶段。</strong> 在智能体负载下，预填充和解码都需要比单张 GPU 更大的 KV 缓存容量，但两者执行一步的方式完全不同。预填充一步会计算数千个 token，因此每步固定延迟影响较小；反而是每 token 重复的工作，以及 GPU 间通信，会不断累积。解码一步只为每个运行中的智能体计算一个 token，情况正好相反：每 token 开销不大，但每步增加的任何延迟都会影响所有智能体的下一个 token。如果共用一个引擎，两个阶段中总有一个要为不合适的并行方式付出代价。</li>
+<li><strong>历史会被逐出缓存。</strong> 会话暂停时，历史驻留在 HBM 中；但运行中的会话需要这些 HBM 保存自己的上下文，因此负载升高后，暂停会话的历史最容易被逐出。会话返回时，服务器不得不重新计算整段历史，而不是只计算新增 token，又形成一次会阻塞其他智能体的长预填充。</li>
+</ul>
+<p>ATOMesh 是 ATOM 的预填充/解码（P/D）分离式推理服务栈，它让两个阶段运行在独立引擎上。这样，新到来的预填充不会暂停正在生成的智能体；每个阶段可以选择符合自身瓶颈的并行策略；暂停会话的历史也不再与运行中上下文争夺 HBM。代价是：每个请求的 KV 必须从预填充侧传到解码侧，而且传输过程不能阻塞任一侧。</p>
+<p>本文以 AMD Instinct MI355X GPU 上的 GLM-5.2/GLM-5.3 为例，说明如何面向智能体工作负载优化 P/D 分离，并指出哪些选择取决于模型的注意力结构。InferenceX 结果使用 GLM-5.2 测得。在 InferenceX AgentX 上，ATOMesh 使用一组解码节点对应一组预填充节点（1P1D）时，每张 GPU 的总吞吐量最高达到 42.1K token/s；使用一组预填充节点对应三组解码节点（1P3D）时，p90 单用户生成速度最高达到 150 token/s。本文将介绍：</p>
+<ul>
+<li><strong>如何为两个阶段选择并行策略。</strong> 预填充采用分块流水线并行（chunked pipeline parallelism，CPP）；解码在低负载时采用张量并行（TP），超过单 GPU KV 容量后采用解码上下文并行（decode context parallelism，DCP）。</li>
+<li><strong>一组预填充节点应该供给多少组解码节点。</strong> 前缀缓存命中率较高时，一组预填充节点可以供给多组解码节点；P:D 比例决定每 GPU token 吞吐量与交互性的权衡。</li>
+<li><strong>如何保存历史并传输 KV。</strong> 暂停会话的历史从预填充侧 HBM 溢出到主机 DRAM 中的 Mooncake Store 池；该池还可以利用解码侧空闲的主机 DRAM。每个请求的 KV 则通过少量大块写入发送到解码侧。</li>
+</ul>
+<h2>解决方案</h2>
+<h3>ATOMesh 架构</h3>
+<p>ATOMesh 由三部分组成（图 1）：</p>
+<ul>
+<li><strong>路由器。</strong> <a href="https://github.com/ROCm/ATOM/tree/main/atom/mesh"><code>atom/mesh</code></a> 是位于工作进程之前的 Rust 服务，为每个请求选择一个预填充工作进程和一个解码工作进程。其缓存感知策略会把会话的新一轮请求发送给已经持有最多匹配前缀的工作进程；它还提供重试、限流和指标等常规推理服务能力。</li>
+<li><strong>预填充与解码工作进程。</strong> 每个工作进程都是独立的 ATOM 引擎。两个资源池可以分别确定规模和并行方式：两侧都可以使用 TP 或 DCP；预填充侧还可以使用流水线并行；MoE 模型还可以组合数据并行注意力（DPA）与专家并行。预填充与解码的数量比例，以及各阶段的并行方式，都是部署选项，并非由框架固定。</li>
+<li><strong>KV 连接器。</strong> 它通过两条路径移动 KV：第一条将历史保存到前缀池，并在下一轮重新加载；第二条将当前请求的 KV 从预填充侧发送到解码侧，并在两侧并行布局不一致时重新排列。前缀池和底层传输均可插拔：前缀池可选择 Mooncake Store 或 LMCache，MoRI-UMBP 连接器正在开发中；传输层可选择 Mooncake Transfer Engine 或 MoRI-IO。</li>
+</ul>
+<p><img src="assets/2026-12-04-atomesh-pd-serving/atomesh-stack.svg" alt="ATOMesh 架构：路由器位于独立配置的 ATOM 预填充与解码引擎之前；KV 连接器通过可插拔 RDMA 传输移动 KV，并在预填充节点、可选的解码节点主机 DRAM 中保存和加载前缀。"></p>
+<p><em>图 1：ATOMesh 架构。前缀池可以跨预填充和解码节点；本文测量的部署将其放在预填充节点上。</em></p>
+<h3>预填充与解码的并行策略</h3>
+<p>两个阶段可以独立选择并行方式后，对智能体负载最重要的是 KV 如何切分。这决定了阶段能保存多少 KV、容量能否均匀利用，以及每一步的开销。下表比较在 N 张 GPU 上常见的并行方式：</p>
+<table>
+<thead>
+<tr>
+<th>并行方式</th>
+<th>KV 切分方式</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>张量并行（TP）</td>
+<td>按 KV head 切分；但 MLA 只有一个 KV head，因此每张 GPU 都保存完整 KV</td>
+<td>单步延迟最低</td>
+<td>KV 总容量仍等同于单 GPU；每层都需要一次 all-reduce</td>
+</tr>
+<tr>
+<td>数据并行注意力（DPA）</td>
+<td>按请求切分，每张 GPU 保存自己所负责请求的 KV</td>
+<td>形成 N 个独立池，总 KV 容量约为单 GPU 的 N 倍</td>
+<td>平衡的是请求数量，而非计算量或字节数；一个长请求会让其他 GPU 等待，或者让它们的池只使用一半</td>
+</tr>
+<tr>
+<td>解码上下文并行（DCP）</td>
+<td>按 token 切分，每张 GPU 保存每个上下文的 1/N</td>
+<td>总 KV 容量约为单 GPU 的 N 倍，并形成一个均匀填充的共享池</td>
+<td>每张 GPU 会重复部分计算，并且每层都要交换数据；两项开销都会随每步 token 数增加</td>
+</tr>
+<tr>
+<td>流水线并行（PP）</td>
+<td>按层切分，每张 GPU 保存 1/N 的层</td>
+<td>总 KV 容量约为单 GPU 的 N 倍，不重复计算</td>
+<td>每个 token 必须依次经过各流水线阶段；单请求延迟更高，只有足够多请求同时在途时才能让所有阶段保持繁忙</td>
+</tr>
+</tbody></table>
+<h4>预填充：分块流水线并行</h4>
+<p>对预填充而言，“少做计算”比“更快做完计算”更重要。因此，能够保存最多前缀缓存、同时不重复计算的并行策略最有优势。TP 可以最快产生首 token，但每张 GPU 都保留完整 KV 副本，缓存容量仍然只有一张 GPU 的水平；智能体历史即使在较低并发下也会超过这一容量。DPA 可以保存约 N 倍 KV，但智能体提示词长度差异很大：有的只增加几个 token，有的则是完全未缓存的整段历史。一次长缓存未命中就会让其他 GPU 等待。DCP 容量同样较大，而且能与 DCP 解码布局匹配，省去重新排列；但预填充一步包含整块 token，其重复计算和通信会拖慢整个阶段（见“结果”）。PP 在不重复计算的情况下保存同样多的 KV，但如果把长提示词作为一个整体处理，首 token 会被推迟。</p>
+<p>因此，ATOMesh 的预填充采用分块流水线并行（CPP），每张 GPU 对应一个流水线阶段。</p>
+<p>分块能够缩短首 token 延迟。如果把长提示词整体送入四个阶段，那么任一时刻只有一个阶段工作，其余三个等待；必须等整个提示词依次经过所有阶段后，才能得到首 token（图 2 上半部分）。ATOMesh 改为流式发送多个分块：流水线填满后，四个阶段同时处理不同分块；最后一个分块通过末级阶段时即可产生首 token（图 2 下半部分）。每个分块使用一次调度步骤的 token 预算，对应 ATOM 的部署参数 <code>--max-num-batched-tokens</code>。大多数 AgentX 轮次都是短请求，它们可以与长提示词的最后一个分块打包，共同填满剩余预算。</p>
+<p><img src="assets/2026-12-04-atomesh-pd-serving/cpp-chunk-pipeline.svg" alt="一个长提示词在四个流水线阶段上整体执行与分块流式执行的对比；分块后四个阶段重叠工作，最后一个分块还可以与短请求共享调度步骤。"></p>
+<p><em>图 2：长提示词整体发送和分块流式发送经过四个流水线阶段的对比。</em></p>
+<p>在负载下，分块还可以让各阶段保持同步：每一步使用相同 token 预算，因此不会出现相邻阶段仍在处理一个完整长提示词、其他阶段只能等待的情况。前提是相同预算的计算成本相近。GLM-5.2/GLM-5.3 的 DeepSeek 稀疏注意力（DSA）满足这一条件：每个 query 最多关注 2,048 个选中 token，只有负责选择这些 token 的轻量索引器需要扫描完整上下文。因此，无论分块处在长提示词的哪个位置，其计算成本都大致相同，CPP 很适合这种模型。</p>
+<h4>解码：低负载使用 TP，超过容量后使用 DCP</h4>
+<p>解码阶段要把所有运行中上下文保存在 HBM 中，因此其并行方式必须同时满足：KV 容量大、容量利用均匀，并且单步足够快。当所有运行中上下文能放进单张 GPU 时，TP 的单步速度最快。超过该容量后，PP、DPA 和 DCP 都可以提供约 N 倍 KV 容量，但 PP 会拖慢每一步；DPA 的多个池会因智能体上下文长度跨越两个数量级、并且会话内上下文持续增长而失衡（见“结果”）。DCP 能均匀填充 KV 池，而且解码每步只有少量 token，重复计算开销较小。因此，当上下文超出单 GPU 容量后，ATOMesh 将注意力部分切换为 DCP，而 MoE 层继续使用 TP。</p>
+<p>DCP 为共享 KV 池付出的代价，是每层、每个解码步骤都要进行数据交换。针对 GLM-5.2/GLM-5.3，ATOMesh 通过两项改动降低成本并保持 DSA 的精确性。第一，每张 GPU 计算全部 query head，并在合并前分别投影各 head 的输出，从而将每层三次集合通信减少为一次 all-to-all（图 3）。第二，在 KV 分片后仍保持 DSA 的全局 top-2,048 精确选择：每张 GPU 先保留本地 top-2,048，再通过一次小而固定大小的候选交换，让所有 GPU 获得全局选择结果。</p>
+<p><img src="assets/2026-12-04-atomesh-pd-serving/dcp-decode-layer.svg" alt="一个 TP4 × DCP4 解码中的 GLM-5.2/GLM-5.3 注意力层，在集合通信重构前后的对比。"></p>
+<p><em>图 3：TP4 × DCP4 解码中单个注意力层的集合通信重构。</em></p>
+<h4>部署：一组预填充节点供给 M 组解码节点</h4>
+<p>每套部署使用一组 CPP 预填充节点供给 M 组解码节点（图 4）。前缀缓存命中率较高时，每一轮真正需要预填充计算的内容很少，因此一组预填充节点可以跟上多组解码节点。增加解码节点会把同样的负载拆成更小批次，提高交互性；减少解码节点则会提高每 GPU token 吞吐量。前缀命中率更低或输出更短的工作负载，需要把资源比例向预填充侧倾斜。</p>
+<p><img src="assets/2026-12-04-atomesh-pd-serving/pd-layouts.svg" alt="GLM-5.2 部署：一个按层切分 KV 的 TP1 × PP4 CPP 预填充，供给 M 个按 token 切分 KV 的 TP4 × DCP4 解码；KV 连接器在两种布局之间重新排列 KV。"></p>
+<p><em>图 4：GLM-5.2 的 1P1D 和 1P2D 部署，一组 CPP 预填充节点供给 M 组 DCP 解码节点。</em></p>
+<h3>KV 缓存的存储与传输</h3>
+<p>每个阶段的并行策略决定 KV 在该侧如何布局；跨阶段、跨轮次时，KV 通过连接器的两条路径移动。此前的文章 <a href="https://kvcache.ai/blog/atom-meets-mooncake/">ATOM Meets Mooncake</a> 详细介绍了 Mooncake 中的两条路径。这里概述其工作方式，并补充 ATOMesh 增加的能力：将新一轮请求路由到已经保存其历史的解码工作进程，以及在预填充仍在计算时就开始流式发送 KV。</p>
+<h4>KV 缓存存储</h4>
+<p>P/D 分离避免了运行中上下文逐出暂停会话的历史，但仅靠预填充侧 HBM 仍会装满：每个暂停会话都保存了下一轮可复用的历史，因此值得保留的 KV 会随并发会话数增长。下一层存储是主机 DRAM。P/D 分离后，解码侧的大部分主机 DRAM 几乎闲置，因为解码 KV 保存在 HBM 中。把两侧主机 DRAM 汇聚为一个存储池，可以显著扩大前缀缓存的第二级容量。本文测量的部署把 Mooncake Store 放在预填充节点；只有 1P1D 把两个阶段放在同一节点，因此也使用了解码侧对应的主机 DRAM。</p>
+<p>ATOMesh 使用三个 KV 池，各自保存最适合的内容：</p>
+<ul>
+<li><strong>预填充侧 HBM</strong> 保存最近的历史，作为第一级缓存；CPP 按层切分 KV，使其容量得到扩大。</li>
+<li><strong>Mooncake Store</strong> 保存暂停会话的历史。</li>
+<li><strong>解码侧 HBM</strong> 保存所有运行中上下文，并在空间允许时继续保存最近的历史。</li>
+</ul>
+<p>下一轮到来时，预填充侧先在本地 HBM 中查找历史；缺失部分通过 RDMA 从 Mooncake Store 加载，而且每个流水线阶段只读取自己负责的层。之后，预填充只计算新增 token。</p>
+<p>解码侧 HBM 还会减少下一轮的 KV 交接量。解码工作进程会在空间允许时保留最近历史，只传输本地尚未拥有的 KV block。因此，如果会话下一轮仍被路由到上一轮的解码工作进程，传输的数据通常只比新增 token 的 KV 多一点。存在多组解码节点时，路由器会按缓存亲和性进行选择：它为发送给各工作进程的提示词维护前缀树，把请求发送给匹配前缀最多的工作进程；队列失衡时再退回到负载最低的工作进程。</p>
+<h4>KV 缓存传输</h4>
+<p>从预填充侧传到解码侧时，每个请求的 KV 布局会发生变化：预填充流水线阶段保存自己负责层的全部 token，而 DCP 解码 GPU 保存所有层中每隔 N 个 token 的一份（图 4）。如果直接复制，每个 token、每层都需要一次 576 字节的 RDMA 写入。这种写入太小，无法充分利用网络。KV 连接器会把发往同一解码 GPU 的行聚合到连续缓冲区，通过少量大块 RDMA 写入发送，再分散写入解码侧 KV page。对于一个 20 层流水线阶段的 8K token，请求写入次数由 163,840 次降至 12 次（详见 <a href="https://kvcache.ai/blog/atom-meets-mooncake/">ATOM Meets Mooncake</a>）。</p>
+<p>大块写入提高了单次传输效率，但默认中继路径只有在预填充全部完成后，才把请求发送给解码侧，因此传输必须等待完整预填充以及一次经过路由器的往返（图 5 上半部分）。</p>
+<p>分块传输会同时把请求发送给预填充侧和解码侧。预填充开始之前，解码侧先为完整提示词预留空间，以避免两侧死锁。之后，每个流水线阶段完成一个分块的计算，就立即发送该分块的 KV，同时继续计算下一分块（图 5 下半部分）。某个分块的传输仍可能排在此前的传输之后，例如历史 KV 或前一个分块。因此，预填充结束时，最后一个分块以及队列中尚未完成的传输仍可能在途。</p>
+<p>代价是：预填充仍在计算时，解码侧已经为完整提示词占用了内存。因此，分块传输目前仍是可选功能（见“结果”）。</p>
+<p><img src="assets/2026-12-04-atomesh-pd-serving/chunked-transfer.svg" alt="同一个请求在默认中继路径和分块传输路径下的时间线。"></p>
+<p><em>图 5：默认中继路径与分块传输路径的对比。</em></p>
+<h2>结果</h2>
+<p><img src="assets/2026-12-04-atomesh-pd-serving/inferencex-tokens-per-dollar.png" alt="InferenceX GLM-5.2 AgentX：每美元 TCO 的总 token 数与 p90 交互性的关系。MI355X ATOM 曲线从 c24 起为 ATOMesh 部署。"></p>
+<p><em>图 6：GLM-5.2 AgentX 的每美元 TCO token 数与 p90 交互性。数据来自公开 InferenceX 面板，更新于 2026 年 11 月 24 日。InferenceX 会持续发布新结果，实时面板可能与该快照不同。</em></p>
+<p>图 6 展示了正式提交的 InferenceX 运行（<a href="https://github.com/SemiAnalysisAI/InferenceX/pull/5120">InferenceX #5120</a>，<a href="https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45336404306/attempts/2">run 45336404306</a>）。其中包含 8 个数据点，每个数据点运行 AgentX 一小时，且没有失败请求。6 个点使用 ATOMesh：从 c24 的 1P3D，到高吞吐端的 1P1D。c24 以下时，单节点解码速度超过任何 P/D 分离部署，因此 c1 和 c2 使用单个 TP8 ATOM 服务器以及 ATOM 的 GLM-5.2 单体解码内核（<a href="https://github.com/ROCm/ATOM/pull/3266">ATOM #3266</a>）。这也是面板将整条曲线标记为 ATOM 的原因。cN 表示同时在途的 N 个会话。每 GPU 吞吐量统计部署中所有 GPU 上的全部提示词 token（无论是否缓存）和生成 token。</p>
+<p>6 个 ATOMesh 数据点共享以下基础配置：8,192-token 预填充分块；直接使用 <code>amd/GLM-5.2-MXFP4</code> 发布权重，其中专家使用 MXFP4；FP8 KV 缓存与索引器缓存；使用 InferenceX 固定的 MTP 接受长度；Mooncake Transfer Engine，且关闭分块传输。它们还共享 ATOM 和 AITER 针对 GLM-5.2/GLM-5.3 的优化：带独立索引器的 MTP 层、针对各并行方式调优的内核，以及融合的 all-reduce、RMSNorm 和 FP8 量化。其余配置随并发度变化：</p>
+<table>
+<thead>
+<tr>
+<th>并发度</th>
+<th>P:D</th>
+<th align="right">GPU 数</th>
+<th align="right">MTP 草稿 token 数</th>
+<th>预填充</th>
+<th>解码</th>
+<th>部署位置</th>
+<th>解码路由</th>
+<th>前缀缓存层级</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>24</td>
+<td>1P3D</td>
+<td align="right">16</td>
+<td align="right">5</td>
+<td>TP1 × PP4</td>
+<td>三个 TP4</td>
+<td>每个工作进程独占一个节点</td>
+<td>缓存感知</td>
+<td>每个 NIC 一个 Store 池，共四个，每个 349 GiB</td>
+</tr>
+<tr>
+<td>56</td>
+<td>1P2D</td>
+<td align="right">12</td>
+<td align="right">4</td>
+<td>TP1 × PP4</td>
+<td>两个 TP4 × DCP4</td>
+<td>每个工作进程独占一个节点</td>
+<td>缓存感知</td>
+<td>每个 NIC 一个 Store 池，共四个，每个 349 GiB</td>
+</tr>
+<tr>
+<td>56–112</td>
+<td>1P1D</td>
+<td align="right">8</td>
+<td align="right">3</td>
+<td>TP1 × PP4</td>
+<td>一个 TP4 × DCP4</td>
+<td>单节点，每个阶段使用一个 NUMA 节点</td>
+<td>轮询</td>
+<td>一个 Store 池，2 × 768 GiB</td>
+</tr>
+</tbody></table>
+<p>每组预填充节点对应的解码节点越多，交互性越高：c24 的 1P3D 在 p90 达到单用户 150 token/s；单节点 TP8 的 c1 则达到单用户 284 token/s。在 c56，1P2D 将每个用户的 token 生成速度提高 41%，代价是每 GPU token 吞吐量降低 21%，因为每个解码工作进程只处理一半批次。表中两种配置除 P:D 比例外还有其他差异。</p>
+<p>1P1D 在 c96 达到峰值，每 GPU 42.1K token/s，此时解码侧 KV 池已接近满载（p90 使用率 99%）。继续提高并发后，新会话只能排队：c112 时吞吐量降至每 GPU 39.1K token/s，TTFT 中位数从 2.9 秒升至 12.3 秒。瓶颈不是前缀缓存。在 <a href="https://github.com/SemiAnalysisAI/InferenceX/pull/4045">InferenceX #4045</a> 对同一配置的较早扫描中，直到 c128，前缀缓存命中率仍保持在 94%–97%；Mooncake Store 承担的命中比例从 c56 的 16% 增长到 c128 的 68%（<a href="https://kvcache.ai/blog/atom-meets-mooncake/">ATOM Meets Mooncake</a> 对这些数据点有详细分析）。在每种部署达到峰值之前，一组预填充节点都能跟上；最终结果由解码侧批量大小和 KV 池决定。</p>
+<h3>不同并行方式的预填充性能</h3>
+<p><img src="assets/2026-12-04-atomesh-pd-serving/pp-queue-drain.svg" alt="四张 MI355X GPU 上，TP1 × PP4 与 TP4 预填充的总 token/s 和 TTFT p50 随并发度变化。"></p>
+<p><em>图 7：四张 MI355X GPU 上 TP1 × PP4 与 TP4 预填充的对比，使用合成的 8K 输入/1K 输出负载。</em></p>
+<p>前缀缓存命中后，预填充只需计算很少的新内容，流水线负责排空剩余工作。<a href="https://github.com/ROCm/ATOM/pull/1552">ATOM #1552</a> 的 A/B 测试只比较预填充流水线：提示词之间不共享前缀，两种预填充都供给同一个解码端。TP4 从 c128 开始稳定在约 29K token/s，c256 时 TTFT 中位数达到 37.9 秒；流水线则继续扩展到 46.0K token/s，TTFT 中位数仅 1.6 秒（图 7）。TP4 的上限来自 KV 容量：流水线可保存的 KV-cache block 数量是 TP4 的 3.68 倍，略低于理论 4 倍，因为最大流水线阶段负责 78 层中的 20 层，而且每张流水线 GPU 留给 KV 的内存约少 6%。低负载下 TP4 仍能更快得到首 token，优势保持到 c32；例如 c4 时为 484 ms 对 704 ms。即使已经处在 85K token 上下文深处，下一个 8K 分块的计算成本也只比前一分块高约 1.4%。</p>
+<p>DCP 预填充同样落后。在 ATOM CI 的 c96 AgentX 测试中，两种配置都使用 TP8 × DCP8 解码；PP8 预填充达到 410.5K token/s、TTFT 中位数 2.4 秒，而 TP8 × DCP8 预填充只有 284.1K token/s、TTFT 18.7 秒（<a href="https://github.com/ROCm/ATOM/actions/runs/36581829947">run 36581829947</a>、<a href="https://github.com/ROCm/ATOM/actions/runs/36580420350">run 36580420350</a>）。两次运行都早于 <a href="https://github.com/ROCm/ATOM/pull/2437">ATOM #2437</a>、<a href="https://github.com/ROCm/ATOM/pull/2506">#2506</a> 和 <a href="https://github.com/ROCm/ATOM/pull/2496">#2496</a> 中的 DCP 预填充修复。</p>
+<h3>不同并行方式的解码性能</h3>
+<p>在四张解码 GPU 上，服务器启动日志显示：TP4 可保存约 310 万个 GLM-5.2/GLM-5.3 KV token；TP4 × DCP4 则形成约 1,260 万 token 的共享池。即使每步执行更多工作，额外容量仍带来显著收益。在 <a href="https://github.com/ROCm/ATOM/pull/2001">ATOM #2001</a> 的 8-GPU 长上下文测试中，输入 32K token、输出 8K token，共 256 个请求，不使用 MTP。TP8 只能让 53 个请求的 KV 常驻；TP8 × DCP8 可保存 413 个，因此 256 个请求全部常驻。第二次执行相同提示词时，只有 DCP 池仍保留这些 KV，TP8 × DCP8 的吞吐量达到 TP8 的 2.74 倍。DCP 在每层增加的交换正是图 3 所示“单次交换”重构的目标，该重构进一步恢复了 11%–16% 的吞吐量。AgentX 确实需要这一容量，因为 1P1D 达到峰值时，解码侧先耗尽 KV，而不是先耗尽算力。</p>
+<p><img src="assets/2026-12-04-atomesh-pd-serving/dpa-vs-dcp-kv.svg" alt="DPA4 在 c32 时各解码 GPU 所负责会话需要的 KV，占其 KV 池容量的比例；蓝线表示 DCP4 会均匀放到每张 GPU 上的平均值。"></p>
+<p><em>图 8：DPA4 下四张解码 GPU 的 KV 需求分布。蓝线是平均值，也就是 DCP4 会让每张 GPU 保存的比例。</em></p>
+<p>仅有总容量还不足以区分 DCP 和 DPA，因为 DPA 的总 KV 容量也相当于四张 GPU；关键差异是负载均衡。在 c32 AgentX 运行中，CPP 预填充配合 DPA4 解码，四张 GPU 分到的会话数量几乎相同，但其中一张 GPU 的会话只需要约一半 KV 池，另外三张则超过容量（图 8）。所有因等待 KV 而阻塞的请求，其实都能放进负载最低的 GPU。DCP 会把每个会话分布到四张 GPU，因此每张 GPU 保存平均值，不会有某一张率先溢出。</p>
+<h3>不同优化下的 KV 传输性能</h3>
+<p>两项传输优化都在单个 MI355X 节点上用 1P1D AgentX 做 A/B 测试：预填充为 TP1 × PP4，解码为 TP4 × DCP4；预填充侧第二级前缀缓存使用 LMCache CPU cache，而非 Mooncake Store。</p>
+<p>大块写入（<a href="https://github.com/ROCm/ATOM/pull/2431">ATOM #2431</a>）与一个基线比较：基线已经在预填充侧聚合行，但仍以每个解码 page 一次写入的方式发送。在 c72，大块写入将吞吐量提高 3.9%，平均 TTFT 降低 20.6%。此时解码侧 KV 池已满；请求在 KV 到达前会一直占用其解码 page，因此缩短传输时间可以减少等待 page 的请求数。</p>
+<p>分块传输 A/B（<a href="https://github.com/ROCm/ATOM/pull/2425">ATOM #2425</a>）在每个数据点运行一小时 AgentX。两组仅相差预填充 KV 连接器配置中的 <code>&quot;enable_chunked_transfer&quot;: true</code>。该开关不仅改变传输与计算的重叠：分块路径会绕过上述大块写入，并让空闲流水线阶段每毫秒轮询一次，因此此 A/B 衡量的是分块传输整体效果。</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th align="right">c32 中继</th>
+<th align="right">c32 分块</th>
+<th align="right">变化</th>
+<th align="right">c48 中继</th>
+<th align="right">c48 分块</th>
+<th align="right">变化</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>平均 TTFT（ms）</td>
+<td align="right">1,201</td>
+<td align="right">1,056</td>
+<td align="right">−12.1%</td>
+<td align="right">2,271</td>
+<td align="right">1,516</td>
+<td align="right">−33.2%</td>
+</tr>
+<tr>
+<td>p90 交互性（token/s/用户）</td>
+<td align="right">45.06</td>
+<td align="right">46.62</td>
+<td align="right">+3.5%</td>
+<td align="right">29.61</td>
+<td align="right">35.48</td>
+<td align="right">+19.8%</td>
+</tr>
+<tr>
+<td>输出吞吐量（token/s）</td>
+<td align="right">1,057</td>
+<td align="right">1,060</td>
+<td align="right">+0.3%</td>
+<td align="right">1,501</td>
+<td align="right">1,530</td>
+<td align="right">+1.9%</td>
+</tr>
+</tbody></table>
+<p>负载越高，中继路径的等待越长，因此分块传输的收益越大；输出吞吐量变化很小。这里的“交互性”覆盖每个请求的完整时间，包括首 token，因此不能直接与 InferenceX 数据点比较。</p>
+<p>分块传输仍为可选功能：在 1P1D 峰值附近，解码侧没有多余 KV 可为完整提示词预留；后续 c64 测试中，有 0.59% 的请求因 KV 交接超时而失败，原因仍在调查。建议只在低到中等并发、且解码侧 KV 有余量时启用。</p>
+<h2>总结</h2>
+<p>本文介绍了 ATOMesh 如何在 AMD Instinct MI355X GPU 上，将预填充与解码放到独立引擎，为 InferenceX AgentX 的编程智能体流量提供服务。预填充采用 CPP；解码在低负载时使用 TP，超过容量后使用 DCP；一组预填充节点可以供给多组解码节点；Mooncake Store 前缀池让暂停历史不再挤占运行中上下文的空间；大块写入与分块传输则负责把每个请求的 KV 送到解码侧。通过这些选择，1P1D 部署最高达到每 GPU 42.1K 总 token/s，1P3D 部署在 p90 达到单用户 150 token/s。</p>
+<p>解码侧 KV 容量贯穿本文所有设计选择。以下四点可以推广到 GLM-5.2/GLM-5.3 之外，用于规划面向智能体负载的 P/D 分离部署：</p>
+<ul>
+<li><strong>对预填充而言，跳过计算比快速执行更重要。</strong> 智能体提示词的大部分是前缀缓存已经保存的历史，因此保存最多缓存的预填充方案需要做的计算最少。CPP 只保存一份 KV block，也不重复计算，因此一组预填充节点能够跟上多组解码节点。</li>
+<li><strong>解码 KV 池既要大，也要均匀填充。</strong> DCP 优于 TP，不是因为单步更快，而是因为它能同时保存更多上下文。DPA 总 KV 容量与 DCP 相当，但每个会话固定在一张 GPU 上，会出现一张 GPU 溢出、另一张只使用一半的情况。DCP 把每个会话分布到所有 GPU，因此不会有某一张率先溢出。</li>
+<li><strong>先确定解码 KV 容量。</strong> 系统最先耗尽的是解码 KV。1P1D 停止扩展并不是因为预填充跟不上，而是解码 KV 池已满。大块写入能提高吞吐量，是因为请求在 KV 到达之前会占用解码 page，传输越快，page 释放得越早。分块传输需要提前为完整提示词预留解码 KV，因此只有存在 KV 余量时才有收益。</li>
+<li><strong>确定并行策略之后，再选择 P:D 比例。</strong> 当并行策略已经让一组预填充节点能够跟上多组解码节点时，比例不再决定系统能否承受负载，只决定同一批会话如何分散。每组预填充对应更多解码节点，意味着每个解码节点批量更小、总 KV 更多，用户获得 token 的速度更快，但每张 GPU 的总产出更低。P:D 比例就是二者之间的取舍。</li>
+</ul>
+<p>ATOMesh 的开发仍在继续。下一步计划包括：让分块传输足够稳健并默认启用；完成 MoRI-UMBP 前缀池连接器；结合 ATOM 中已经合入的修复重新评估 DCP 预填充。可关注 <a href="https://github.com/ROCm/ATOM">ATOM 仓库</a>了解进展，并关注 ROCm Blogs 后续关于 AMD Instinct GPU 智能体推理服务的文章。</p>
+<h2>致谢</h2>
+<p>本文的设计与测量结果来自正文所链接的 ATOM pull request 及其作者。感谢 AMD ATOM、AITER、FlyDSL 和 ROCm 团队提供本文所依赖的推理引擎、内核与软件；感谢 Mooncake 社区提供 Transfer Engine 和 Store；感谢 LMCache 社区为早期测试提供 CPU cache。也感谢 SemiAnalysis InferenceX 团队提供 InferenceX 和 AgentX 基准。</p>
+<h2>其他资源</h2>
+<ul>
+<li><a href="https://github.com/ROCm/ATOM">ATOM</a></li>
+<li><a href="https://github.com/ROCm/aiter">AITER</a></li>
+<li><a href="https://github.com/ROCm/ATOM/tree/main/atom/mesh">ATOMesh 路由器</a></li>
+<li><a href="https://kvcache.ai/blog/atom-meets-mooncake/">ATOM Meets Mooncake</a></li>
+<li><a href="https://github.com/kvcache-ai/Mooncake">Mooncake 项目</a></li>
+<li><a href="https://inferencex.semianalysis.com/">InferenceX</a></li>
+<li><a href="https://github.com/SemiAnalysisAI/agentx-harness">AgentX 基准</a></li>
+<li><a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126">AgentX 轨迹数据集</a></li>
+<li>本部署的 InferenceX 结果：<a href="https://github.com/SemiAnalysisAI/InferenceX/pull/5120">当前数据点</a>与<a href="https://github.com/SemiAnalysisAI/InferenceX/pull/4045">首次提交</a></li>
+</ul>
+<h2>免责声明</h2>
+<p>性能结果基于本文所述的特定测试配置，包括硬件、软件版本、模型和基准设置；实际结果可能不同。测试在 2026 年 7 月至 11 月期间完成：图 6 的 InferenceX AgentX 结果测量于 2026 年 11 月 24 日；ATOM CI 中 PP8 与 TP8 × DCP8 的预填充对比完成于 2026 年 9 月 29 日；<a href="https://github.com/ROCm/ATOM/pull/1552">ATOM #1552</a>、<a href="https://github.com/ROCm/ATOM/pull/2001">#2001</a>、<a href="https://github.com/ROCm/ATOM/pull/2431">#2431</a> 和 <a href="https://github.com/ROCm/ATOM/pull/2425">#2425</a> 的 A/B 测试完成于 2026 年 7 月至 10 月。</p>
+<p>本文信息仅供参考，可能包含技术错误、遗漏或排版错误，并可能因产品路线图、组件与主板版本、模型或产品发布、不同厂商产品差异、软件、BIOS 或固件升级等原因而发生变化。任何计算机系统都存在无法完全避免或缓解的安全漏洞风险。AMD 没有义务更新、更正或修订本文信息，但保留随时修订内容的权利，且无需通知。</p>
+<p>本文信息按“原样”提供。AMD 不对内容作任何声明或保证，也不对其中可能出现的不准确、错误或遗漏承担责任。AMD 明确否认任何关于不侵权、适销性或特定用途适用性的默示保证。即使 AMD 已被明确告知可能发生损害，也不对任何人因使用本文信息而产生的直接、间接、特殊或其他后果性损害承担责任。</p>
+<p>AMD、AMD 箭头标志、AMD Instinct、ROCm 及其组合是 Advanced Micro Devices, Inc. 的商标。本文使用的其他产品名称仅用于识别，可能是其各自所有者的商标。</p>
+<p>© 2026 Advanced Micro Devices, Inc. 保留所有权利。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 AMD ROCm 官方英文原文翻译，并按大模型推理系统常用术语完成技术校对。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
