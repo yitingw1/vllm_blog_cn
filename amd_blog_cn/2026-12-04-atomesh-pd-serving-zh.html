@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head><meta charset="utf-8"/><link href="data:," rel="icon"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>少算、多存：在 AMD Instinct MI355X GPU 上使用 ATOMesh 为编程智能体实现预填充/解码分离</title><style>
+:root{--bg:#f7f8fa;--surface:#fff;--soft:#f1f4f8;--text:#172033;--muted:#637083;--border:#dce2ea;--link:#1769c2;--accent:#f0a51a;--code:#111827}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,"Microsoft YaHei",sans-serif;line-height:1.78}a{color:var(--link)}.page{display:grid;grid-template-columns:minmax(0,860px) 260px;gap:32px;width:min(1180px,calc(100% - 40px));margin:28px auto}article,.toc{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:0 14px 40px #1c27370d}article{padding:42px 48px}.eyebrow{color:var(--accent);font-weight:800}h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.15}h2{margin-top:2.2em}h3{margin-top:1.7em}.original{color:var(--muted)}.meta{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);border-bottom:1px solid var(--border);padding-bottom:24px;margin-bottom:28px}img,video,iframe,canvas,svg{max-width:100%}img{display:block;margin:24px auto;border-radius:12px}iframe{display:block;width:100%;min-height:560px;border:1px solid var(--border);border-radius:12px;margin:24px 0}pre{overflow:auto;padding:18px;border-radius:12px;background:var(--code);color:#e5edf7}code{font-family:Consolas,monospace}:not(pre)>code{background:var(--soft);padding:.15em .4em;border-radius:5px}table{display:block;overflow:auto;border-collapse:collapse;margin:24px 0}th,td{border:1px solid var(--border);padding:9px 11px;vertical-align:top}th{background:var(--soft)}blockquote{border-left:4px solid var(--accent);background:var(--soft);padding:4px 18px;margin-left:0}.toc{position:sticky;top:24px;max-height:calc(100vh - 48px);overflow:auto;padding:18px}.toc a{text-decoration:none;color:var(--muted)}@media(max-width:980px){.page{grid-template-columns:1fr}.toc{position:static;order:-1}}@media(max-width:600px){.page{width:calc(100% - 18px);margin:9px auto}article{padding:24px 18px}}
+</style></head><body><main class="page"><article><header><div class="eyebrow">AMD Blog · 中文翻译</div><h1>少算、多存：在 AMD Instinct MI355X GPU 上使用 ATOMesh 为编程智能体实现预填充/解码分离</h1><p class="original">Compute Less, Hold More: Prefill/Decode Disaggregation for Coding Agents with ATOMesh on AMD Instinct MI355X GPUs#</p><div class="meta"><span>作者：Hattie Wu、Yajie Zhang、Mengqing Cao、Yi Gan、Yuhua Zhu、Zhiwei Yan、Yuechao Guo、Zhen Wan、Honglie Yi、Lirong Zhang、Lingpeng Jin、Felix Li、Shengnan Xu、Carlus Huang、Seungrok Jung、Andy Luo、Chuan Li、Peng Sun、Emad Barsoum</span><span>发布日期：2026-12-04</span><a href="https://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html">查看英文原文</a></div></header><div class="article-body"><article class="bd-article">
+-
+版权所有 (c) 2026 Advanced Micro Devices, Inc. (AMD)
+
+特此向任何获得副本的人免费授予许可
+本软件和相关文档文件（“软件”）的，以处理
+不受限制地使用软件，包括但不限于权利
+使用、复制、修改、合并、发布、分发、再许可和/或出售
+该软件的副本，并允许该软件的使用者
+可以这样做，但须满足以下条件：
+
+上述版权声明和本许可声明应包含在所有内容中
+软件的副本或主要部分。
+
+该软件按“原样”提供，不提供任何形式的明示或保证
+默示的保证，包括但不限于适销性保证，
+适用于特定目的且不侵权。在任何情况下都不得
+作者或版权所有者对任何索赔、损害或其他责任负责
+责任，无论是合同诉讼、侵权诉讼还是其他诉讼，均由以下原因引起：
+与本软件无关或与之相关，或者与本软件相关的使用或其他交易
+软件。
+-
+<section class="tex2jax_ignore mathjax_ignore" id="compute-less-hold-more-prefill-decode-disaggregation-for-coding-agents-with-atomesh-on-amd-instinct-mi355x-gpus">
+<div class="image-container">
+ 直接加载图片立即显示
+<img alt="Compute Less, Hold More: Prefill/Decode Disaggregation for Coding Agents with ATOMesh on AMD Instinct MI355X GPUs" class="responsive-image loaded" src="assets/2026-12-04-atomesh-pd-serving/01-software-tools-optimization-atomesh-pd-serving-images-atomesh-pd-serving-thumbnail.webp" title="Compute Less, Hold More: Prefill/Decode Disaggregation for Coding Agents with ATOMesh on AMD Instinct MI355X GPUs"/>
+</div>
+<div class="author_row">
+<div class="author_left">
+<div class="author_string">
+<svg class="bi bi-calendar" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5M1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4z"></path>
+</svg>
+<span> 十二月 04, 2026 通过 <a href="https://rocm.blogs.amd.com/authors/hattie-wu.html">吴海蒂</a>, 张亚杰, 曹孟庆, 甘毅, 朱玉华, 严志伟, <a href="https://rocm.blogs.amd.com/authors/yuechao-guo.html">郭跃超</a>, 万震, 易洪烈, 张立荣, <a href="https://rocm.blogs.amd.com/authors/lingpeng-jin.html">金令鹏</a>, 李菲利克斯, <a href="https://rocm.blogs.amd.com/authors/shengnan-xu.html">徐胜男</a>, <a href="https://rocm.blogs.amd.com/authors/carlus-huang.html">黄卡鲁斯</a>, <a href="https://rocm.blogs.amd.com/authors/seungrok-jung.html">郑胜利</a>, <a href="https://rocm.blogs.amd.com/authors/andy-luo.html">罗安迪</a>, 李川, <a href="https://rocm.blogs.amd.com/authors/peng-sun.html">孙鹏</a>, <a href="https://rocm.blogs.amd.com/authors/emad-barsoum.html">埃马德·巴尔苏姆</a>.</span>
+</div>
+<div class="author_string">
+<svg class="bi bi-book" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M1 2.828c.885-.37 2.154-.769 3.388-.893 1.33-.134 2.458.063 3.112.752v9.746c-.935-.53-2.12-.603-3.213-.493-1.18.12-2.37.461-3.287.811zm7.5-.141c.654-.689 1.782-.886 3.112-.752 1.234.124 2.503.523 3.388.893v9.923c-.918-.35-2.107-.692-3.287-.81-1.094-.111-2.278-.039-3.213.492zM8 1.783C7.015.936 5.587.81 4.287.94c-1.514.153-3.042.672-3.994 1.105A.5.5 0 0 0 0 2.5v11a.5.5 0 0 0 .707.455c.882-.4 2.303-.881 3.68-1.02 1.409-.142 2.59.087 3.223.877a.5.5 0 0 0 .78 0c.633-.79 1.814-1.019 3.222-.877 1.378.139 2.8.62 3.681 1.02A.5.5 0 0 0 16 13.5v-11a.5.5 0 0 0-.293-.455c-.952-.433-2.48-.952-3.994-1.105C10.413.809 8.985.936 8 1.783"></path>
+</svg>
+<span>12 分钟读完。 |总字数2823字。</span>
+</div>
+</div>
+<div class="author_right">
+<div class="author_string_right">
+<svg class="bi bi-folder2-open" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M1 3.5A1.5 1.5 0 0 1 2.5 2h2.764c.958 0 1.76.56 2.311 1.184C7.985 3.648 8.48 4 9 4h4.5A1.5 1.5 0 0 1 15 5.5v.64c.57.265.94.876.856 1.546l-.64 5.124A2.5 2.5 0 0 1 12.733 15H3.266a2.5 2.5 0 0 1-2.481-2.19l-.64-5.124A1.5 1.5 0 0 1 1 6.14zM2 6h12v-.5a.5.5 0 0 0-.5-.5H9c-.964 0-1.71-.629-2.174-1.154C6.374 3.334 5.82 3 5.264 3H2.5a.5.5 0 0 0-.5.5zm-.367 1a.5.5 0 0 0-.496.562l.64 5.124A1.5 1.5 0 0 0 3.266 14h9.468a1.5 1.5 0 0 0 1.489-1.314l.64-5.124A.5.5 0 0 0 14.367 7z"></path>
+</svg>
+<span><a href="https://rocm.blogs.amd.com/blog/category/software-tools-optimizations.html">软件工具和优化</a></span>
+</div>
+<div class="author_string_right">
+<svg class="bi bi-tags" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M3 2v4.586l7 7L14.586 9l-7-7zM2 2a1 1 0 0 1 1-1h4.586a1 1 0 0 1 .707.293l7 7a1 1 0 0 1 0 1.414l-4.586 4.586a1 1 0 0 1-1.414 0l-7-7A1 1 0 0 1 2 6.586z"></path>
+<path d="M5.5 5a.5.5 0 1 1 0-1 .5.5 0 0 1 0 1m0 1a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M1 7.086a1 1 0 0 0 .293.707L8.75 15.25l-.043.043a1 1 0 0 1-1.414 0l-7-7A1 1 0 0 1 0 7.586V3a1 1 0 0 1 1-1z"></path>
+</svg>
+<span><a href="https://rocm.blogs.amd.com/blog/tag/aiml.html">人工智能/机器学习</a>, <a href="https://rocm.blogs.amd.com/blog/tag/llm.html">法学硕士</a>, <a href="https://rocm.blogs.amd.com/blog/tag/performance.html">性能</a>, <a href="https://rocm.blogs.amd.com/blog/tag/serving.html">服务</a></span>
+</div>
+<div class="author_string_right">
+<svg class="bi bi-shop-window" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M2.97 1.35A1 1 0 0 1 3.73 1h8.54a1 1 0 0 1 .76.35l2.609 3.044A1.5 1.5 0 0 1 16 5.37v.255a2.375 2.375 0 0 1-4.25 1.458A2.37 2.37 0 0 1 9.875 8 2.37 2.37 0 0 1 8 7.083 2.37 2.37 0 0 1 6.125 8a2.37 2.37 0 0 1-1.875-.917A2.375 2.375 0 0 1 0 5.625V5.37a1.5 1.5 0 0 1 .361-.976zm1.78 4.275a1.375 1.375 0 0 0 2.75 0 .5.5 0 0 1 1 0 1.375 1.375 0 0 0 2.75 0 .5.5 0 0 1 1 0 1.375 1.375 0 1 0 2.75 0V5.37a.5.5 0 0 0-.12-.325L12.27 2H3.73L1.12 5.045A.5.5 0 0 0 1 5.37v.255a1.375 1.375 0 0 0 2.75 0 .5.5 0 0 1 1 0M1.5 8.5A.5.5 0 0 1 2 9v6h12V9a.5.5 0 0 1 1 0v6h.5a.5.5 0 0 1 0 1H.5a.5.5 0 0 1 0-1H1V9a.5.5 0 0 1 .5-.5m2 .5a.5.5 0 0 1 .5.5V13h8V9.5a.5.5 0 0 1 1 0V13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a.5.5 0 0 1 .5-.5"></path>
+</svg>
+<span><a href="https://rocm.blogs.amd.com/ai.html">人工智能</a>, <a href="https://rocm.blogs.amd.com/developers.html">开发商</a></span>
+</div>
+</div>
+</div>
+-
+&lt;div class="author_string"&gt;
+    &lt;svg class="svg-inline--fa fa-user fa-fw" aria-hidden="true" focusable="false" data-prefix="fas" data-icon="user" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" data-fa-i2svg=""&gt;
+        &lt;路径填充=“当前颜色”d=“M224 256A128 128 0 1 0 224 0a128 128 0 1 0 0 256zm-45.7 48C79.8 304 0 383.8 0 482.3C0 498.7 13.3 512 29.7 512H418.3c16.4 0 29.7-13.3 29.7-29.7C448 383.8 368.2 304 269.7 304H178.3z"&gt;
+        &lt;/路径&gt;
+    &lt;/svg&gt;
+    &lt;span&gt;&lt;a href="https://rocm.blogs.amd.com/authors/hattie-wu.html"&gt;吴海蒂&lt;/a&gt;、张亚杰、曹梦清、甘毅、朱玉华、颜志伟、&lt;a href="https://rocm.blogs.amd.com/authors/yuechao-guo.html"&gt;郭跃超&lt;/a&gt;、万震、易红烈、张立荣、&lt;a href="https://rocm.blogs.amd.com/authors/lingpeng-jin.html"&gt;金凌鹏&lt;/a&gt;、Felix Li、&lt;a href="https://rocm.blogs.amd.com/authors/shengnan-xu.html"&gt;徐胜楠&lt;/a&gt;、&lt;a href="https://rocm.blogs.amd.com/authors/carlus- Huang.html"&gt;黄卡洛斯&lt;/a&gt;、&lt;a href="https://rocm.blogs.amd.com/authors/seungrok-jung.html"&gt;郑胜禄&lt;/a&gt;、&lt;a href="https://rocm.blogs.amd.com/authors/andy-luo.html"&gt;安迪罗&lt;/a&gt;、李川、&lt;a href="https://rocm.blogs.amd.com/authors/peng-sun.html"&gt;孙鹏&lt;/a&gt;、&lt;a href="https://rocm.blogs.amd.com/authors/emad-barsoum.html"&gt;艾玛德·巴苏姆&lt;/a&gt;&lt;/span&gt;
+&lt;/div&gt;
+
+&lt;div class="author_string"&gt;
+    &lt;svg class="svg-inline--fa fa-language fa-fw" aria-hidden="true" focusable="false" data-prefix="fas" data-icon="language" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512" data-fa-i2svg=""&gt;
+        &lt;路径填充=“当前颜色”d=“M0 128C0 92.7 28.7 64 64 64H256h48 16H576c35.3 0 64 28.7 64 64V384c0 35.3-28.7 64-64 64H320 304 256 64c-35.3 0-64-28.7-64-64V128zm320 0V384H576V128H320zM178.3 175.9c-3.2-7.2-10.4-11.9-18.3-11.9s-15.1 4.7-18.3 11.9l-64 144c-4.5 10.1 .1 21.9 10.2 26.4s21.9-.1 26.4-10.2l8.9-20.1h73.6l8.9 20.1c4.5 10.1 16.3 14.6 26.4 10.2s14.6-16.3 10.2-26.4l-64-144zM160 233.2L179 276H141l19-42.8zM448 164c11 0 20 9 20 20v4h44 16c11 0 20 9 20 20s-9 20-20 20h-2l-1.6 4.5c-8.9 24.4-22.4 46.6-39.6 65.4c.9 .6 1.8 1.1 2.7 1.6l18.9 11.3c9.5 5.7 12.5 18 6.9 27.4s-18 12.5-27.4 6.9l-18.9-11.3c-4.5-2.7-8.8-5.5-13.1-8.5c-10.6 7.5-21.9 14-34 19.4l-3.6 1.6c-10.1 4.5-21.9-.1-26.4-10.2s.1-21.9 10.2-26.4l3.6-1.6c6.4-2.9 12.6-6.1 18.5-9.8l-12.2-12.2c-7.8-7.8-7.8-20.5 0-28.3s20.5-7.8 28.3 0l14.6 14.6 .5 .5c12.4-13.1 22.5-28.3 29.8-45H448 376c-11 0-20-9-20-20s9-20 20-20h52v-4c0-11 9-20 20-20z"&gt;
+        &lt;/路径&gt;
+    &lt;/svg&gt;
+    英语
+&lt;/div&gt;
+
+<div class="icon-bar fixed">
+<a class="linkedin" href="https://www.linkedin.com/feed/?linkOrigin=LI_BADGE&amp;shareActive=true&amp;shareUrl=http://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html">
+<svg class="bi bi-linkedin" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854zm4.943 12.248V6.169H2.542v7.225zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248S2.4 3.226 2.4 3.934c0 .694.521 1.248 1.327 1.248zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016l.016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225z"></path>
+</svg>
+</a>
+<a class="twitter" href="https://twitter.com/intent/tweet?url=http://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html&amp;text=Learn%20how%20ATOMesh%20disaggregates%20prefill%20and%20decode%20for%20coding%20agents%20on%20AMD%20Instinct%C3%A2%C2%84%C2%A2%20MI355X%20GPUs,%20with%20GLM-5.2%20on%20InferenceX%20AgentX.">
+<svg class="bi bi-twitter-x" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M12.6.75h2.454l-5.36 6.142L16 15.25h-4.937l-3.867-5.07-4.425 5.07H.316l5.733-6.57L0 .75h5.063l3.495 4.633L12.601.75Zm-.86 13.028h1.36L4.323 2.145H2.865z"></path>
+</svg>
+</a>
+<a class="reddit" href="https://www.reddit.com/submit?url=http://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html&amp;title=Compute%20Less,%20Hold%20More:%20Prefill/Decode%20Disaggregation%20for%20Coding%20Agents%20with%20ATOMesh%20on%20AMD%20Instinct%20MI355X%20GPUs%20|%20ROCm%20Blogs">
+<svg class="bi bi-reddit" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M6.167 8a.83.83 0 0 0-.83.83c0 .459.372.84.83.831a.831.831 0 0 0 0-1.661m1.843 3.647c.315 0 1.403-.038 1.976-.611a.23.23 0 0 0 0-.306.213.213 0 0 0-.306 0c-.353.363-1.126.487-1.67.487-.545 0-1.308-.124-1.671-.487a.213.213 0 0 0-.306 0 .213.213 0 0 0 0 .306c.564.563 1.652.61 1.977.61zm.992-2.807c0 .458.373.83.831.83s.83-.381.83-.83a.831.831 0 0 0-1.66 0z"></path>
+<path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.828-1.165c-.315 0-.602.124-.812.325-.801-.573-1.9-.945-3.121-.993l.534-2.501 1.738.372a.83.83 0 1 0 .83-.869.83.83 0 0 0-.744.468l-1.938-.41a.2.2 0 0 0-.153.028.2.2 0 0 0-.086.134l-.592 2.788c-1.24.038-2.358.41-3.17.992-.21-.2-.496-.324-.81-.324a1.163 1.163 0 0 0-.478 2.224q-.03.17-.029.353c0 1.795 2.091 3.256 4.669 3.256s4.668-1.451 4.668-3.256c0-.114-.01-.238-.029-.353.401-.181.688-.592.688-1.069 0-.65-.525-1.165-1.165-1.165"></path>
+</svg>
+</a>
+<a class="facebook" href="https://www.facebook.com/sharer/sharer.php?u=http://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html&amp;quote=Learn%20how%20ATOMesh%20disaggregates%20prefill%20and%20decode%20for%20coding%20agents%20on%20AMD%20Instinct%C3%A2%C2%84%C2%A2%20MI355X%20GPUs,%20with%20GLM-5.2%20on%20InferenceX%20AgentX.">
+<svg class="bi bi-facebook" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M16 8.049c0-4.446-3.582-8.05-8-8.05C3.58 0-.002 3.603-.002 8.05c0 4.017 2.926 7.347 6.75 7.951v-5.625h-2.03V8.05H6.75V6.275c0-2.017 1.195-3.131 3.022-3.131.876 0 1.791.157 1.791.157v1.98h-1.009c-.993 0-1.303.621-1.303 1.258v1.51h2.218l-.354 2.326H9.25V16c3.824-.604 6.75-3.934 6.75-7.951"></path>
+</svg>
+</a>
+<a class="google" href="mailto:?subject=http://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html&amp;body=Learn%20how%20ATOMesh%20disaggregates%20prefill%20and%20decode%20for%20coding%20agents%20on%20AMD%20Instinct%C3%A2%C2%84%C2%A2%20MI355X%20GPUs,%20with%20GLM-5.2%20on%20InferenceX%20AgentX.">
+<svg class="bi bi-envelope-arrow-up" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M0 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4.5a.5.5 0 0 1-1 0V5.383l-7 4.2-1.326-.795-5.64 3.47A1 1 0 0 0 2 13h5.5a.5.5 0 0 1 0 1H2a2 2 0 0 1-2-1.99zm1 7.105 4.708-2.897L1 5.383zM1 4v.217l7 4.2 7-4.2V4a1 1 0 0 0-1-1H2a1 1 0 0 0-1 1"></path>
+<path d="M12.5 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7m.354-5.354 1.25 1.25a.5.5 0 0 1-.708.708L13 12.207V14a.5.5 0 0 1-1 0v-1.717l-.28.305a.5.5 0 0 1-.737-.676l1.149-1.25a.5.5 0 0 1 .722-.016"></path>
+</svg>
+</a>
+</div>
+<div class="icon-bar horizontal">
+<a class="linkedin" href="https://www.linkedin.com/feed/?linkOrigin=LI_BADGE&amp;shareActive=true&amp;shareUrl=http://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html">
+<svg class="bi bi-linkedin" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854zm4.943 12.248V6.169H2.542v7.225zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248S2.4 3.226 2.4 3.934c0 .694.521 1.248 1.327 1.248zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016l.016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225z"></path>
+</svg>
+</a>
+<a class="twitter" href="https://twitter.com/intent/tweet?url=http://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html&amp;text=Learn%20how%20ATOMesh%20disaggregates%20prefill%20and%20decode%20for%20coding%20agents%20on%20AMD%20Instinct%C3%A2%C2%84%C2%A2%20MI355X%20GPUs,%20with%20GLM-5.2%20on%20InferenceX%20AgentX.">
+<svg class="bi bi-twitter-x" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M12.6.75h2.454l-5.36 6.142L16 15.25h-4.937l-3.867-5.07-4.425 5.07H.316l5.733-6.57L0 .75h5.063l3.495 4.633L12.601.75Zm-.86 13.028h1.36L4.323 2.145H2.865z"></path>
+</svg>
+</a>
+<a class="reddit" href="https://www.reddit.com/submit?url=http://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html&amp;title=Compute%20Less,%20Hold%20More:%20Prefill/Decode%20Disaggregation%20for%20Coding%20Agents%20with%20ATOMesh%20on%20AMD%20Instinct%20MI355X%20GPUs%20|%20ROCm%20Blogs">
+<svg class="bi bi-reddit" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M6.167 8a.83.83 0 0 0-.83.83c0 .459.372.84.83.831a.831.831 0 0 0 0-1.661m1.843 3.647c.315 0 1.403-.038 1.976-.611a.23.23 0 0 0 0-.306.213.213 0 0 0-.306 0c-.353.363-1.126.487-1.67.487-.545 0-1.308-.124-1.671-.487a.213.213 0 0 0-.306 0 .213.213 0 0 0 0 .306c.564.563 1.652.61 1.977.61zm.992-2.807c0 .458.373.83.831.83s.83-.381.83-.83a.831.831 0 0 0-1.66 0z"></path>
+<path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.828-1.165c-.315 0-.602.124-.812.325-.801-.573-1.9-.945-3.121-.993l.534-2.501 1.738.372a.83.83 0 1 0 .83-.869.83.83 0 0 0-.744.468l-1.938-.41a.2.2 0 0 0-.153.028.2.2 0 0 0-.086.134l-.592 2.788c-1.24.038-2.358.41-3.17.992-.21-.2-.496-.324-.81-.324a1.163 1.163 0 0 0-.478 2.224q-.03.17-.029.353c0 1.795 2.091 3.256 4.669 3.256s4.668-1.451 4.668-3.256c0-.114-.01-.238-.029-.353.401-.181.688-.592.688-1.069 0-.65-.525-1.165-1.165-1.165"></path>
+</svg>
+</a>
+<a class="facebook" href="https://www.facebook.com/sharer/sharer.php?u=http://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html&amp;quote=Learn%20how%20ATOMesh%20disaggregates%20prefill%20and%20decode%20for%20coding%20agents%20on%20AMD%20Instinct%C3%A2%C2%84%C2%A2%20MI355X%20GPUs,%20with%20GLM-5.2%20on%20InferenceX%20AgentX.">
+<svg class="bi bi-facebook" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M16 8.049c0-4.446-3.582-8.05-8-8.05C3.58 0-.002 3.603-.002 8.05c0 4.017 2.926 7.347 6.75 7.951v-5.625h-2.03V8.05H6.75V6.275c0-2.017 1.195-3.131 3.022-3.131.876 0 1.791.157 1.791.157v1.98h-1.009c-.993 0-1.303.621-1.303 1.258v1.51h2.218l-.354 2.326H9.25V16c3.824-.604 6.75-3.934 6.75-7.951"></path>
+</svg>
+</a>
+<a class="google" href="mailto:?subject=http://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html&amp;body=Learn%20how%20ATOMesh%20disaggregates%20prefill%20and%20decode%20for%20coding%20agents%20on%20AMD%20Instinct%C3%A2%C2%84%C2%A2%20MI355X%20GPUs,%20with%20GLM-5.2%20on%20InferenceX%20AgentX.">
+<svg class="bi bi-envelope-arrow-up" fill="currentColor" height="16" viewbox="0 0 16 16" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M0 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4.5a.5.5 0 0 1-1 0V5.383l-7 4.2-1.326-.795-5.64 3.47A1 1 0 0 0 2 13h5.5a.5.5 0 0 1 0 1H2a2 2 0 0 1-2-1.99zm1 7.105 4.708-2.897L1 5.383zM1 4v.217l7 4.2 7-4.2V4a1 1 0 0 0-1-1H2a1 1 0 0 0-1 1"></path>
+<path d="M12.5 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7m.354-5.354 1.25 1.25a.5.5 0 0 1-.708.708L13 12.207V14a.5.5 0 0 1-1 0v-1.717l-.28.305a.5.5 0 0 1-.737-.676l1.149-1.25a.5.5 0 0 1 .722-.016"></path>
+</svg>
+</a>
+</div>
+ 计算更少，容纳更多：在 AMD Instinct MI355X GPU 上使用 ATOMesh 对编码代理进行预填充/解码分解 | ROCm 博客
+ 了解 ATOMesh 如何在 AMD Instinct™ MI355X GPU 上使用 InferenceX AgentX 上的 GLM-5.2 分解编码代理的预填充和解码。
+<p>编码代理以一种不寻常的方式加载服务器。每轮都会重新发送一个长对话，仅预填充新部分并生成几百个令牌；在轮流之间，会话会暂停工具和子代理，然后返回，期望服务器仍保留其历史记录。 <a class="reference external" href="https://inferencex.semianalysis.com/">推理X</a>SemiAnalysis 是用于比较跨硬件供应商的推理系统的开放基准，通过以下方法来衡量这一点： <a class="reference external" href="https://github.com/SemiAnalysisAI/agentx-harness">特工X</a>: 它重播 <a class="reference external" href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126">公共语料库</a> 393 个记录的 Claude Code 会话，总共 98,827 个模型调用，以及针对实时服务器的共享前缀和子代理扇出。中值请求携带 142K 个输入令牌，其中完美的前缀缓存留下大约 1.7K 来计算，中值答案是 444 个令牌。</p>
+<p>在相同的 GPU 上通过预填充和解码来服务此流量会遇到三个问题：</p>
+<ul class="simple">
+<li><p><strong>预填充中断解码。</strong> 新会话、子代理生成和逐出历史记录均会带来 100K 令牌或更多预填充，并且每个预填充步骤都会暂停或延长每个正在运行的代理的解码。阻止预填充只会将成本转移到第一个令牌 (TTFT) 的时间上。</p></li>
+<li><p><strong>没有单一的并行性适合这两种角色。</strong> 在代理负载下，两者都需要比一个 GPU 拥有的更多的 KV，但它们花费的步骤不同。预填充步骤会计算数千个令牌，因此每个步骤的固定延迟影响不大，但每个令牌的开销（例如在每个 GPU 上重复的工作或它们之间交换的数据）会增加。解码步骤为每个正在运行的代理计算一个令牌，因此反过来也成立：每个令牌的开销保持很小，但添加到步骤的任何延迟都会落在每个代理的下一个令牌上。在一台发动机上，两者之一总是付费。</p></li>
+<li><p><strong>历史记录会从缓存中消失。</strong> 当会话暂停时，其历史记录会在 HBM 中等待，但正在运行的会话需要 HBM 作为其自己的上下文，因此在负载下，暂停的历史记录将被逐出。当会话返回时，服务器会在一个较长的预填充中重新计算其整个历史记录，而不仅仅是新令牌，从而停止每个正在运行的代理。</p></li>
+</ul>
+<p>ATOMesh 是 ATOM 的预填充/解码 (P/D) 服务堆栈，在不同的引擎上运行这两个角色。然后，新的预填充不再暂停正在生成的代理，每个角色都可以运行其瓶颈所需的并行性，并且暂停的历史记录不再与 HBM 的运行上下文竞争。代价是每个请求的 KV 必须从预填充移动到解码，而不会阻止任何一方。</p>
+<p>我们以 AMD Instinct MI355X GPU 上的 GLM-5.2/GLM-5.3 为例，展示如何优化代理工作负载的 P/D 分解，并指出选择取决于模型的注意力； InferenceX 结果是在 GLM-5.2 上测量的。在 InferenceX AgentX 上，我们的 ATOMesh 部署在每个预填充一次解码 (1P1D) 的情况下，每个 GPU 的总令牌数高达 42.1K/s，在 p90 下，每个用户在 3 个解码器 (1P3D) 下的令牌数高达 150 个令牌/秒。在这篇博客中，您将了解到：</p>
+<ul class="simple">
+<li><p><strong>如何选择每个角色的并行度。</strong> Prefill 运行分块管道并行性；解码在低负载下运行张量并行，并解码超出它的上下文并行。</p></li>
+<li><p><strong>每个预填充应提供多少个解码。</strong> 凭借较高的前缀缓存命中率，一次预填充可以跟上多次解码，并且该比率以每个 GPU 的令牌换取交互性。</p></li>
+<li><p><strong>如何保留历史并移动KV。</strong> 暂停的历史记录从预填充 HBM 溢出到主机 DRAM 中的 Mooncake Store 池中，这也可以利用解码端的空闲主机 DRAM，并且每个请求的 KV 在几次大型写入中达到其解码。</p></li>
+</ul>
+<section id="solutions">
+<h2>解决方案<a class="headerlink" href="#solutions" title="Link to this heading">#</a></h2>
+<section id="atomesh-architecture">
+<h3>ATOMesh架构<a class="headerlink" href="#atomesh-architecture" title="Link to this heading">#</a></h3>
+<p>ATOMesh 由三个部分组成（图 1）：</p>
+<ul class="simple">
+<li><p><strong>路由器</strong> (<a class="reference external" href="https://github.com/ROCm/ATOM/tree/main/atom/mesh"><code class="docutils literal notranslate"><span class="pre">原子/网格</span></code></a>）。工作人员面前的 Rust 服务，为每个请求选择一个预填充和一个解码。其缓存感知策略将下一轮会话发送给已经拥有大部分前缀的工作线程；它还提供常用的服务功能，例如重试、速率限制和指标。</p></li>
+<li><p><strong>预填充和解码工作人员。</strong> 每个都是一个独立的ATOM引擎。这两个池分别调整大小和并行化：两者都可以运行张量或解码上下文并行性，预填充还可以运行管道并行性，并且都可以通过 MoE 模型的专家并行性添加数据并行注意力。预填充与解码的比率和每个角色的并行性是部署选择，而不是由堆栈固定的。</p></li>
+<li><p><strong>KV连接器。</strong> 它沿着两条路径移动 KV：将历史记录保存到前缀池并在下一轮加载它们，并将每个请求的 KV 从预填充移动到解码，当两侧并行度不同时重新布局。池及其下的传输是可插拔的：用于池的 Mooncake Store 或 LMCache，正在使用 MoRI-UMBP 连接器，以及用于传输的 Mooncake Transfer Engine 或 MoRI-IO。</p></li>
+</ul>
+<figure class="align-center" id="id1">
+<a class="reference internal image-reference" href="assets/2026-12-04-atomesh-pd-serving/02-atomesh-stack.svg"><img alt="ATOMesh architecture: a router over ATOM prefill and decode engines, each sized and parallelized separately; between them, a KV connector moves KV over a pluggable RDMA transport and saves and loads prefixes in a pluggable prefix pool in the host DRAM of prefill nodes, and optionally of decode nodes" src="assets/2026-12-04-atomesh-pd-serving/02-atomesh-stack.svg" width="100%"/></a>
+<figcaption>
+<p><span class="caption-text">图 1. ATOMesh 架构。前缀池可以跨越预填充和解码节点；这篇文章中测量的部署将其放置在预填充节点上。</span><a class="headerlink" href="#id1" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+</section>
+<section id="parallelism-for-prefill-and-decode">
+<h3>预填充和解码的并行性<a class="headerlink" href="#parallelism-for-prefill-and-decode" title="Link to this heading">#</a></h3>
+<p>由于每个角色都可以自由选择自己的并行性，因此对于代理工作负载来说最重要的是它如何分割 KV：这设置了角色可以容纳多少 KV、填充的均匀程度以及每个步骤的成本。下表比较了 N 个 GPU 上的常见并行度：</p>
+<table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>并行性</p></th>
+<th class="head"><p>KV如何分割</p></th>
+<th class="head"><p>优势</p></th>
+<th class="head"><p>弱点</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>张量并行性 (TP)</p></td>
+<td><p>通过 KV 头，但 MLA 有单个 KV 头，因此每个 GPU 都保存完整的 KV</p></td>
+<td><p>每步延迟最低</p></td>
+<td><p>KV 不超过一个 GPU，并且每一层都进行 all-reduce</p></td>
+</tr>
+<tr class="row-odd"><td><p>数据并行注意力（DPA）</p></td>
+<td><p>按请求：每个GPU保存自己请求的KV</p></td>
+<td><p>大约N倍KV，在N个私有池中</p></td>
+<td><p>平衡请求，而不是工作或字节，因此一个长请求会让其他 GPU 等待或它们的池半空</p></td>
+</tr>
+<tr class="row-even"><td><p>解码上下文并行性 (DCP)</p></td>
+<td><p>按令牌计算：每个 GPU 上每个上下文的 1/N</p></td>
+<td><p>大约N倍KV，在一个充满均匀的池中</p></td>
+<td><p>在每个 GPU 上重复工作并在每一层中添加数据交换。两种成本都随着每步令牌数量的增加而增加。</p></td>
+</tr>
+<tr class="row-odd"><td><p>管道并行度（PP）</p></td>
+<td><p>按层：每个 GPU 上的 1/N 层</p></td>
+<td><p>约N倍KV，无重复工作</p></td>
+<td><p>每个令牌依次穿过各个阶段，因此单个请求速度较慢，并且只有在许多请求处于运行状态时阶段才会保持忙碌状态</p></td>
+</tr>
+</tbody>
+</table>
+<section id="prefill-chunked-pipeline-parallelism">
+<h4>预填充：分块管道并行性<a class="headerlink" href="#prefill-chunked-pipeline-parallelism" title="Link to this heading">#</a></h4>
+<p>对于预填充来说，计算少比计算快更重要，因此保留最多 KV 作为前缀缓存而不重复工作的并行性获胜。 TP 给出最快的第一个令牌，但它在每个 GPU 上保留 KV 的完整副本，因此它只缓存一个 GPU 保存的历史记录，即使在低并发情况下，代理历史记录也会超过该数量。 DPA 持有 N 倍的数据，但代理提示的范围从一些新令牌到整个未缓存的历史记录，并且一次长时间的缓存未命中会使其他 GPU 等待。 DCP 保留同样多的内容，并且会与 DCP 解码相匹配，从而避免重新布局，但预填充步骤会携带整个块，因此其重复工作和交换会减慢整个预填充的速度（参见结果）。 PP 保留同样多的内容，无需重复工作，但在一个片段中处理长提示会延迟第一个令牌。因此，我们的预填充运行分块管道并行 (CPP)，每个 GPU 作为一个管道阶段。</p>
+<p>这些块是恢复第一个令牌的内容。整个发送后，长提示一次占据一个阶段，而其他三个阶段则等待，并且只有在每个阶段依次处理整个提示后，它的第一个令牌才会出现（图 2，顶部）。 ATOMesh 会以块的形式进行流式传输：一旦管道已满，所有四个阶段都会同时处理不同的块，并且当最后一个块清除最后一个阶段时，第一个令牌就会出现（图 2，底部）。每个块都是一个步骤的代币预算，一个部署设置（<code class="docutils literal notranslate"><span class="pre">--最大数量批处理令牌</span></code> 在原子）。简短的请求（大多数 AgentX 轮流）都被打包到相同的预算中，并填满了长提示（最后一块）留下的房间。</p>
+<figure class="align-center" id="id2">
+<a class="reference internal image-reference" href="assets/2026-12-04-atomesh-pd-serving/03-cpp-chunk-pipeline.svg"><img alt="One long prompt running alone on four pipeline stages, sent whole so that one stage works while three wait, and streamed in chunks so that all four stages overlap and the first token comes sooner; the last chunk shares its step with short requests" src="assets/2026-12-04-atomesh-pd-serving/03-cpp-chunk-pipeline.svg" width="100%"/></a>
+<figcaption>
+<p><span class="caption-text">图 2. 长提示通过四个管道阶段整体发送并分块传输。</span><a class="headerlink" href="#id2" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>在负载下，块还使各个阶段保持同步：每个步骤都具有相同的令牌预算，因此没有阶段会等待仍在整个长提示中工作的邻居。仅当预算成本大致相同时，这一点才成立，并且 GLM-5.2/GLM-5.3 的 DeepSeek 稀疏注意力 (DSA) 提供了这一点：每个查询最多关注 2,048 个选定的标记，并且只有选择它们的轻量级索引器才会扫描整个上下文。因此，无论位于长提示中的哪个块，其成本都大致相同，这使得 CPP 成为一个自然的选择。</p>
+</section>
+<section id="decode-tp-at-low-load-dcp-beyond">
+<h4>解码：TP 低负载，DCP 超出<a class="headerlink" href="#decode-tp-at-low-load-dcp-beyond" title="Link to this heading">#</a></h4>
+<p>Decode 保存了 HBM 中的每个运行上下文，因此它的并行性必须保存最多的 KV，均匀地填充它，并且仍然步速快。虽然运行上下文适合一个 GPU，但 TP 给出了最快的步骤。除此之外，其他三个的持有量是其 N 倍。 PP 会减慢每一步，并且 DPA 池填充不均匀，因为代理上下文跨越两个数量级并在会话内增长（请参阅结果）。 DCP 均匀地填充其池，并且每步仅需要几个令牌，其重复工作仍然很小，因此一旦上下文超出一个 GPU 的容量，我们的解码就会切换到 DCP，仅在注意力方面，而 MoE 层保留在 TP 上。</p>
+<p>DCP 通过在每个解码步骤的每一层中进行交换来为其池付费。对于 GLM-5.2/GLM-5.3，一项更改使交换更便宜，另一项更改则保持 DSA 准确。首先，每个 GPU 都会计算所有查询头，并在合并之前投影每个头的输出，这会将每层的三个集合削减为一个全对全（图 3）。其次，DSA 的 top-2,048 选择在分片 KV 上保持精确：每个 GPU 保留本地 top-2,048，并且小型、固定大小的候选交换为每个 GPU 提供全局选择。</p>
+<figure class="align-center" id="id3">
+<a class="reference internal image-reference" href="assets/2026-12-04-atomesh-pd-serving/04-dcp-decode-layer.svg"><img alt="One DCP decode layer before and after the collective redesign" src="assets/2026-12-04-atomesh-pd-serving/04-dcp-decode-layer.svg" width="100%"/></a>
+<figcaption>
+<p><span class="caption-text">图 3. TP4 × DCP4 解码上的一个 GLM-5.2/GLM-5.3 注意力层，集体重新设计之前和之后。</span><a class="headerlink" href="#id3" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+</section>
+<section id="deployment-one-prefill-feeding-m-decodes">
+<h4>部署：一次预填充馈送 M 解码<a class="headerlink" href="#deployment-one-prefill-feeding-m-decodes" title="Link to this heading">#</a></h4>
+<p>每个部署将一个 CPP 预填充与 M 个解码配对（图 4）。由于前缀缓存命中率较高，预填充每回合的计算量很小，因此一次预填充可以跟上多个解码：更多的解码将相同的负载拆分为更小的批次并提高交互性；每个 GPU 筹集的代币更少。命中率较低或输出较短的工作负载会将比率转向预填充。</p>
+<figure class="align-center" id="id4">
+<a class="reference internal image-reference" href="assets/2026-12-04-atomesh-pd-serving/05-pd-layouts.svg"><img alt="GLM-5.2 deployment: a TP1 x PP4 CPP prefill that splits KV by layers feeds M TP4 x DCP4 decodes, as at 1P1D and 1P2D, that split KV by tokens, with the KV connector re-laying KV out between them" src="assets/2026-12-04-atomesh-pd-serving/05-pd-layouts.svg" width="100%"/></a>
+<figcaption>
+<p><span class="caption-text">图 4. 我们在 1P1D 和 1P2D 上的 GLM-5.2 部署：一个 CPP 预填充提供 M 个 DCP 解码。</span><a class="headerlink" href="#id4" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+</section>
+</section>
+<section id="kv-cache-storage-and-transfer">
+<h3>KV缓存存储和传输<a class="headerlink" href="#kv-cache-storage-and-transfer" title="Link to this heading">#</a></h3>
+<p>每个角色的并行性决定了 KV 的位置；在两侧之间并跨过转弯，它穿过连接器的两条路径。我们之前的帖子， <a class="reference external" href="https://kvcache.ai/blog/atom-meets-mooncake/">ATOM遇见月饼</a>，详细介绍了月饼；在这里，我们总结了它们，并添加了 ATOMesh 构建的内容：将每个回合路由到已经保存其历史记录的解码器，并在预填充仍在计算时流式传输 KV 进行解码。</p>
+<section id="kv-cache-storage">
+<h4>KV缓存存储<a class="headerlink" href="#kv-cache-storage" title="Link to this heading">#</a></h4>
+<p>分解可以防止运行上下文逐出暂停的历史记录，但仅预填充 HBM 仍然会填满：每个暂停的会话都保存历史记录，下一回合将重用，因此值得保留的 KV 随着每个并发会话而增长。下一层是主机 DRAM，分解使解码端的共享几乎空闲，因为解码将其 KV 保留在 HBM 中。将两侧主机 DRAM 集中到一个存储中可以为前缀缓存提供更大的第二层。在此测量的部署中，Store 在预填充节点上运行；只有 1P1D 部署（将两个角色放置在一个节点上）也使用解码角色的共享。三个池在 ATOMesh 中保存 KV，每个池都保存其放置的内容：</p>
+<ul class="simple">
+<li><p><strong>预填充 HBM</strong> 保留最近的历史，第一层，通过 CPP 对 KV 的逐层分割而扩大。</p></li>
+<li><p><strong>月饼店</strong> 保留暂停会话的历史记录。</p></li>
+<li><p><strong>解码HBM</strong> 保留每个运行上下文，以及空间允许的最近历史记录。</p></li>
+</ul>
+<p>在下一个回合中，预填充会在其 HBM 中查找历史记录，对于不存在的内容，每个管道阶段仅通过 RDMA 从 Store 加载自己的层。然后 Prefill 仅计算新标记。</p>
+<p>解码 HBM 还可以缩短下一回合的切换时间。解码会在空间允许的情况下保留最近的历史记录，并且仅传输尚未保存的 KV 块，因此当会话返回到为其上一轮服务的解码时，传输所携带的内容只不过是新的令牌 – KV。因此，通过多次解码，路由器通过缓存关联进行路由：它保留发送给每个工作程序的提示的前缀树，并将每个请求发送到与其大部分提示匹配的工作程序，当队列变得不平衡时，回退到负载最小的工作程序。</p>
+</section>
+<section id="kv-cache-transfer">
+<h4>KV缓存传输<a class="headerlink" href="#kv-cache-transfer" title="Link to this heading">#</a></h4>
+<p>在从预填充到解码的过程中，每个请求的 KV 都会更改布局：预填充阶段保存其自己层的每个令牌，而 DCP 解码 GPU 保存所有层的每个第 N 个令牌（图 4）。直接复制 KV 需要每层每个令牌一次 576 字节的 RDMA 写入。每次写入都太小，无法保持网络繁忙。相反，KV 连接器将每个解码 GPU 绑定的行收集到连续的缓冲区中，将它们发送到一些大型 RDMA 写入中，并将它们分散到解码的 KV 页面中：对于一个 20 层阶段的 8K 令牌，写入 12 次，而不是 163,840 次（详细信息请参见 <a class="reference external" href="https://kvcache.ai/blog/atom-meets-mooncake/">ATOM遇见月饼</a>).</p>
+<p>大量写入使每次传输变得高效，但在默认中继路径上，ATOMesh 仅在预填充完成后才发送解码请求，因此传输会等待整个预填充以及通过路由器的往返行程（图 5，顶部）。</p>
+<p>分块传输将每个请求立即发送到预填充和解码。 Decode 在预填充启动请求之前为整个提示保留空间，这可以防止两侧死锁，并且每个管道阶段在完成计算该块后立即发送一个块的 KV，同时计算下一个块（图 5，底部）。块的传输仍然可以在较早的传输（例如历史记录或前一个块）之后排队，因此当预填充结束时，最后一个块和仍在排队的任何传输仍处于运行状态。</p>
+<p>成本是在预填充仍在计算时为整个提示保留的解码内存，因此现在选择分块传输（请参阅结果）。</p>
+<figure class="align-center" id="id5">
+<a class="reference internal image-reference" href="assets/2026-12-04-atomesh-pd-serving/06-chunked-transfer.svg"><img alt="Timeline of one request under the relay path and under chunked transfer" src="assets/2026-12-04-atomesh-pd-serving/06-chunked-transfer.svg" width="100%"/></a>
+<figcaption>
+<p><span class="caption-text">图 5. 中继路径下和分块传输下的一个请求。</span><a class="headerlink" href="#id5" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+</section>
+</section>
+</section>
+<section id="results">
+<h2>结果<a class="headerlink" href="#results" title="Link to this heading">#</a></h2>
+<figure class="align-center" id="id6">
+<a class="reference internal image-reference" href="assets/2026-12-04-atomesh-pd-serving/07-inferencex-tokens-per-dollar.png"><img alt="InferenceX GLM-5.2 AgentX total tokens per dollar of TCO against p90 interactivity, with the MI355X ATOM curve whose points from c24 up are ATOMesh deployments" src="assets/2026-12-04-atomesh-pd-serving/07-inferencex-tokens-per-dollar.png" style="width: 80%;"/>
+</a>
+<figcaption>
+<p><span class="caption-text">图 6. 每美元 TCO 的 GLM-5.2 AgentX 代币与 p90 交互性。来自公共 InferenceX 仪表板的数据，于 2026 年 11 月 24 日更新。随着新运行的发布，InferenceX 结果会随着时间的推移而变化，因此实时仪表板可能与此快照不同。</span><a class="headerlink" href="#id6" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>图 6 显示了我们的官方 InferenceX 运行情况（<a class="reference external" href="https://github.com/SemiAnalysisAI/InferenceX/pull/5120">InferenceX #5120</a>, <a class="reference external" href="https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45336404306/attempts/2">运行45336404306</a>)：八分，AgentX 每一小时且没有失败的请求。六种是 ATOMesh 部署，从 c24 处的每个预填充 3 个解码到高吞吐量端的 1 个解码。在 c24 以下，单个节点的解码速度比任何预填充/解码拆分都快，因此 c1 和 c2 点运行一台带有 ATOM GLM-5.2 单声道解码的 TP8 ATOM 服务器（<a class="reference external" href="https://github.com/ROCm/ATOM/pull/3266">原子#3266</a>），这就是仪表板标记曲线 ATOM 的原因。此处，cN 表示正在运行的 N 个会话，每个 GPU 的吞吐量计算部署中每个 GPU 上的所有提示令牌（无论是否缓存）以及生成的令牌。</p>
+<p>六个 ATOMesh 点共享一个基本配方：8,192 个代币预填充块；发货重量 <code class="docutils literal notranslate"><span class="pre">AMD/GLM-5.2-MXFP4</span></code>，与 MXFP4 专家合作； FP8 KV 和索引器缓存； InferenceX 修复了接受长度的 MTP；和带分块传输功能的月饼传输引擎。他们还共享 GLM-5.2/GLM-5.3 的 ATOM 和 AITER 工作：具有自己的索引器的 MTP 层、针对每个并行性进行调整的内核以及融合的全归约、RMSNorm 和 FP8 量化。其余部分随并发性而变化：</p>
+<table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>并发性</p></th>
+<th class="head"><p>点:D</p></th>
+<th class="head text-right"><p>GPU</p></th>
+<th class="head text-right"><p>MTP 草案代币</p></th>
+<th class="head"><p>预填充</p></th>
+<th class="head"><p>解码</p></th>
+<th class="head"><p>安置</p></th>
+<th class="head"><p>解码路由</p></th>
+<th class="head"><p>前缀层</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>24</p></td>
+<td><p>1P3D</p></td>
+<td class="text-right"><p>16</p></td>
+<td class="text-right"><p>5</p></td>
+<td><p>TP1 × PP4</p></td>
+<td><p>三个TP4</p></td>
+<td><p>每个工作节点一个节点</p></td>
+<td><p>缓存感知</p></td>
+<td><p>四个每 NIC 存储池，每个 349 GiB</p></td>
+</tr>
+<tr class="row-odd"><td><p>56</p></td>
+<td><p>1P2D</p></td>
+<td class="text-right"><p>12</p></td>
+<td class="text-right"><p>4</p></td>
+<td><p>TP1 × PP4</p></td>
+<td><p>两个 TP4 × DCP4</p></td>
+<td><p>每个工作节点一个节点</p></td>
+<td><p>缓存感知</p></td>
+<td><p>四个每 NIC 存储池，每个 349 GiB</p></td>
+</tr>
+<tr class="row-even"><td><p>56â112</p></td>
+<td><p>1P1D</p></td>
+<td class="text-right"><p>8</p></td>
+<td class="text-right"><p>3</p></td>
+<td><p>TP1 × PP4</p></td>
+<td><p>1 个 TP4 × DCP4</p></td>
+<td><p>一个节点，每个角色一个 NUMA 节点</p></td>
+<td><p>循环赛</p></td>
+<td><p>一个存储池，2 × 768 GiB</p></td>
+</tr>
+</tbody>
+</table>
+<p>交互性随着每次预填充解码数量的增加而增加，p90 时每用户高达 150 个令牌/秒，c24 时为 1P3D；单节点 TP8 点在 c1 处达到每个用户 284 个代币/秒。在 c56 中，1P2D 为每个用户提供的令牌比 1P1D 快 41%，每个 GPU 的令牌减少了 21%，因为每次解码运行一半的批次，尽管表格显示两者的差异不仅仅是比率。</p>
+<p>在 c96 下，1P1D 的峰值为每个 GPU 42.1K 令牌/秒，解码的 KV 池接近满（p90 99%）。除此之外，新会话仅排队：在 c112 处，每个 GPU 的吞吐量降至 39.1K 令牌/秒，TTFT 中值从 2.9 秒攀升至 12.3 秒。前缀缓存不是原因：在本配方的早期扫描中 <a class="reference external" href="https://github.com/SemiAnalysisAI/InferenceX/pull/4045">InferenceX #4045</a>，前缀缓存命中率在 c128 之前保持在 94% 至 97%，月饼店的份额从 c56 时的 16% 上升到 c128 时的 68%（<a class="reference external" href="https://kvcache.ai/blog/atom-meets-mooncake/">ATOM遇见月饼</a> 分析这些点）。在每次部署的峰值之前，都会保留一个预填充，然后解码通过其批量大小和 KV 池来设置结果。</p>
+<section id="prefill-performance-with-different-parallelisms">
+<h3>不同并行度下的预填充性能<a class="headerlink" href="#prefill-performance-with-different-parallelisms" title="Link to this heading">#</a></h3>
+<figure class="align-center" id="id7">
+<a class="reference internal image-reference" href="assets/2026-12-04-atomesh-pd-serving/08-pp-queue-drain.svg"><img alt="Total tokens/s and TTFT p50 against concurrency for TP1 x PP4 and TP4 prefill" src="assets/2026-12-04-atomesh-pd-serving/08-pp-queue-drain.svg" width="100%"/></a>
+<figcaption>
+<p><span class="caption-text">图 7. 四个 MI355X GPU 上的 TP1 × PP4 与 TP4 预填充，合成 8K 输入/1K 输出负载。</span><a class="headerlink" href="#id7" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>前缀缓存命中使预填充几乎不需要计算，管道耗尽了其余部分。中的 A/B <a class="reference external" href="https://github.com/ROCm/ATOM/pull/1552">原子 #1552</a> 单独测试管道：没有提示共享前缀，并且两个预填充提供相同的解码。 TP4 从 c128 开始趋于接近 29K 令牌/秒，其中值 TTFT 在 c256 处达到 37.9 秒，而管道继续扩展到 46.0K 令牌/秒，中值 TTFT 为 1.6 秒（图 7）。 TP4 的上限是 KV 容量：管道可容纳 3.68 个 KV 缓存块，少于 4 个，因为最大的阶段可容纳 78 层中的 20 个，并且每个管道 GPU 留给 KV 的内存大约少 6%。 TP4 仍然在低负载时首先回答，最高可达 c32（c4 时为 484 毫秒 vs 704 毫秒），并且深入到长提示时，一个块的成本几乎不会增加：在 85K 上下文标记下，下一个 8K 块的成本比之前的大约高 1.4%。</p>
+<p>DCP 预填充也落后了。在 c96 AgentX 中，ATOM CI 的 16 个 GPU 上运行，均采用 TP8 → DCP8 解码，PP8 预填充以 2.4 秒的 TTFT 中位数交付 410.5K 令牌/秒，而 TP8 → DCP8 预填充则为 284.1K 令牌/秒和 18.7 秒（<a class="reference external" href="https://github.com/ROCm/ATOM/actions/runs/36581829947">运行36581829947</a>, <a class="reference external" href="https://github.com/ROCm/ATOM/actions/runs/36580420350">运行36580420350</a>）。两次运行都早于 DCP 预填充修复 <a class="reference external" href="https://github.com/ROCm/ATOM/pull/2437">原子#2437</a>, <a class="reference external" href="https://github.com/ROCm/ATOM/pull/2506">#2506</a> 和 <a class="reference external" href="https://github.com/ROCm/ATOM/pull/2496">#2496</a>.</p>
+</section>
+<section id="decode-performance-with-different-parallelisms">
+<h3>不同并行度的解码性能<a class="headerlink" href="#decode-performance-with-different-parallelisms" title="Link to this heading">#</a></h3>
+<p>在四个解码 GPU 上，解码服务器启动日志显示 TP4 下有大约 310 万个 GLM-5.2/GLM-5.3 KV 令牌，以及 TP4 – DCP4 下有一个大约 1260 万个池。尽管每一步都需要做更多的工作，但容量是有回报的。在8-GPU长上下文测试中 <a class="reference external" href="https://github.com/ROCm/ATOM/pull/2001">原子#2001</a> （32K 令牌提示，8K 令牌答案，256 个请求，无 MTP），TP8 在 KV 中保存了 53 个此类请求，TP8 — DCP8 保存了 413 个，因此所有 256 个请求都保留在常驻位置；第二次通过相同的提示时，只有 DCP 池仍然保留，TP8 — DCP8 提供了 2.74 — TP8 的吞吐量。添加到每一层的交换 DCP 是单交换重新设计（图 3）的目标，它又赢回了 11% - 16% 的吞吐量。 AgentX 需要容量，因为它的解码在耗尽计算之前就会耗尽 KV，正如 1P1D 的峰值所示。</p>
+<figure class="align-center" id="id8">
+<a class="reference internal image-reference" href="assets/2026-12-04-atomesh-pd-serving/09-dpa-vs-dcp-kv.svg"><img alt="KV needed by each decode GPU's sessions under DPA4 at c32, as a share of its KV pool, with the mean that DCP4 would put on every GPU" src="assets/2026-12-04-atomesh-pd-serving/09-dpa-vs-dcp-kv.svg" width="70%"/></a>
+<figcaption>
+<p><span class="caption-text">图 8. 每个解码 GPU 会话在 c32 处的 DPA4 下所需的 KV，作为其 KV 池的共享；蓝线是 DCP4 将在每个 GPU 上执行的平均值。</span><a class="headerlink" href="#id8" title="Link to this image">#</a></p>
+</figcaption>
+</figure>
+<p>单凭容量并不能将 DCP 与 DPA 区分开来，DPA 还拥有相当于 4 个 GPU 的 KV；平衡确实如此。在使用 CPP 预填充和 DPA4 解码运行的 c32 AgentX 中，四个 GPU 接收的会话数量几乎相同，但一个 GPU 的会话需要其池的大约一半，而其他三个 GPU 需要的会话数量比它们多（图 8）。每个等待 KV 的请求都会适合负载最少的 GPU； DCP 将每个会话分布在所有四个 GPU 上，因此每个 GPU 都会保持平均值，并且不会溢出。</p>
+</section>
+<section id="kv-transfer-performance-with-different-optimizations">
+<h3>不同优化下的 KV 传输性能<a class="headerlink" href="#kv-transfer-performance-with-different-optimizations" title="Link to this heading">#</a></h3>
+<p>两种传输更改均在一个 MI355X 节点上作为 1P1D AgentX 的 A/B 进行测试，并使用 TP1 – PP4 预填充、TP4 – DCP4 解码和 LMCache CPU 缓存（而不是 Mooncake Store）作为预填充的前缀层。</p>
+<p>大写（<a class="reference external" href="https://github.com/ROCm/ATOM/pull/2431">原子#2431</a>）是根据基线进行测量的，该基线已经在预填充上收集了行，但仍然将每个解码页作为其自己的写入发送。在 c72 中，他们将吞吐量提高了 3.9%，并将平均 TTFT 降低了 20.6%：解码的 KV 池已满，并且请求会保留其解码页面直到其 KV 到达，因此较短的传输会留下更少的等待页面的请求。</p>
+<p>分块传输 A/B (<a class="reference external" href="https://github.com/ROCm/ATOM/pull/2425">原子#2425</a>）在每个点运行一小时的 AgentX，其两个臂的不同之处仅在于 <code class="docutils literal notranslate"><span class="pre">“enable_chunked_transfer”：</span> <span class="pre">真实</span></code> 在预填充的 KV 连接器配置中。该标志的变化大于重叠：分块路径会跳过上面的大型写入，并且空闲管道阶段每毫秒轮询一次，因此 A/B 将分块传输作为一个整体进行测量。</p>
+<table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>公制</p></th>
+<th class="head text-right"><p>c32继电器</p></th>
+<th class="head text-right"><p>c32 分块</p></th>
+<th class="head text-right"><p>改变</p></th>
+<th class="head text-right"><p>c48继电器</p></th>
+<th class="head text-right"><p>c48 分块</p></th>
+<th class="head text-right"><p>改变</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TTFT 平均值（毫秒）</p></td>
+<td class="text-right"><p>1,201</p></td>
+<td class="text-right"><p>1,056</p></td>
+<td class="text-right"><p>â12.1%</p></td>
+<td class="text-right"><p>2,271</p></td>
+<td class="text-right"><p>1,516</p></td>
+<td class="text-right"><p>â33.2%</p></td>
+</tr>
+<tr class="row-odd"><td><p>p90 交互性（tok/s/用户）</p></td>
+<td class="text-right"><p>45.06</p></td>
+<td class="text-right"><p>46.62</p></td>
+<td class="text-right"><p>+3.5%</p></td>
+<td class="text-right"><p>29.61</p></td>
+<td class="text-right"><p>35.48</p></td>
+<td class="text-right"><p>+19.8%</p></td>
+</tr>
+<tr class="row-even"><td><p>输出令牌/秒</p></td>
+<td class="text-right"><p>1,057</p></td>
+<td class="text-right"><p>1,060</p></td>
+<td class="text-right"><p>+0.3%</p></td>
+<td class="text-right"><p>1,501</p></td>
+<td class="text-right"><p>1,530</p></td>
+<td class="text-right"><p>+1.9%</p></td>
+</tr>
+</tbody>
+</table>
+<p>增益随着负载的增加而增加，因为中继路径的等待时间也随之增加，而输出吞吐量几乎没有变化。这里的交互性涵盖了每个请求的整个时间，包括第一个令牌，因此它无法与 InferenceX 点进行比较。</p>
+<p>分块传输仍然是可选的：在 1P1D 的高峰期，解码没有多余的 KV 来保留整个提示，而在后来的 c64 运行中，当 KV 切换超时时，0.59% 的请求失败，原因仍在调查中。我们建议在低到中等并发情况下使用它，并保留解码 KV。</p>
+</section>
+</section>
+<section id="summary">
+<h2>总结<a class="headerlink" href="#summary" title="Link to this heading">#</a></h2>
+<p>在本博客中，您探讨了 ATOMesh 如何通过在单独的引擎上运行预填充和解码来为 AMD Instinct MI355X GPU 上的 InferenceX AgentX 提供编码代理流量。您了解了为什么预填充运行分块管道并行性，而解码在低负载下运行 TP 并在低负载下运行 DCP，一个预填充如何提供多个解码，Mooncake Store 前缀池如何使暂停的历史记录不妨碍运行上下文，以及大型写入和分块传输如何将每个请求的 KV 移动到其解码。通过这些选择，我们的部署在 1P1D 下每个 GPU 的总令牌数/秒达到了 42.1K 总令牌数/秒，在 1P3D 下的 p90 下每个用户的令牌数达到了 150 个令牌/秒。</p>
+<p>解码 KV，它限制分块传输，贯穿了本文中的每个选择。 GLM-5.2/GLM-5.3 之外的四个课程可以帮助您规划自己的代理工作负载分类部署：</p>
+<ul class="simple">
+<li><p><strong>对于预填充来说，跳过工作比快速完成工作更重要。</strong> 代理的大部分提示都是前缀缓存已保存的历史记录，因此保留最多缓存的预填充所做的工作最少。 CPP 将每个 KV 块存储一次并且不重复计算，这就是为什么一个预填充能够跟上多次解码的原因。</p></li>
+<li><p><strong>解码KV池必须很大并且填充均匀。</strong> DCP 击败 TP 并不是因为步伐更快，而是因为同时掌握了更多上下文。 DPA 总共持有与 DCP 一样多的 KV，但它将每个会话绑定到一个 GPU，因此一个 GPU 溢出，而另一个 GPU 半空； DCP 将每个会话分散到其所有 GPU 上，因此不会首先发生溢出。</p></li>
+<li><p><strong>首先大小解码KV。</strong> 解码 KV 在其他任何事情完成之前就耗尽了。当解码的 KV 池填满时，1P1D 停止缩放，而不是在预填充落后时停止缩放。较大的写入会提高吞吐量，因为请求会保留其解码页直到其 KV 到达，因此更快的传输会更快地释放它们。分块传输必须预先为整个提示保留解码 KV，因此只有当解码有空闲 KV 时才有效。</p></li>
+<li><p><strong>选择并行度后的 P:D 比率。</strong> 一旦并行性让一个预填充跟上多个解码的速度，比率就不再决定系统是否跟上，而是决定相同会话的传播方式。每次预填充的解码次数越多，意味着每次解码的批次越小，总 KV 越大，因此每个用户获得令牌的速度更快，而每个 GPU 生成的令牌更少。比例是两者之间的选择。</p></li>
+</ul>
+<p>我们在 ATOMesh 上的工作仍在继续。接下来，我们计划使分块传输足够强大，以便在默认情况下打开，完成 MoRI-UMBP 前缀池连接器，并使用 ATOM 中现在的修复重新访问 DCP 预填充。遵循 <a class="reference external" href="https://github.com/ROCm/ATOM">ATOM存储库</a> 了解这些更新，请继续关注 ROCm 博客，了解有关在 AMD Instinct GPU 上提供代理工作负载的未来帖子。</p>
+</section>
+<section id="acknowledgments">
+<h2>致谢<a class="headerlink" href="#acknowledgments" title="Link to this heading">#</a></h2>
+<p>这篇文章中的设计和测量来自全文链接的 ATOM Pull 请求及其作者。我们感谢 AMD 的 ATOM、AITER、FlyDSL 和 ROCm 团队为这项工作构建的服务引擎、内核和软件；传输引擎和商店的月饼社区；以及我们早期运行中的 CPU 缓存的 LMCache 社区。我们还感谢 SemiAnalysis InferenceX 团队提供的 InferenceX 和 AgentX，这是本文所围绕的基准。</p>
+</section>
+<section id="additional-resources">
+<h2>其他资源<a class="headerlink" href="#additional-resources" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>原子： <a class="github reference external" href="https://github.com/ROCm/ATOM">原子/原子</a></p></li>
+<li><p>艾特： <a class="github reference external" href="https://github.com/ROCm/aiter">ROCm/艾特</a></p></li>
+<li><p>ATOMesh路由器： <a class="github reference external" href="https://github.com/ROCm/ATOM/tree/main/atom/mesh">原子/原子</a></p></li>
+<li><p>ATOM 遇上月饼： <a class="reference external" href="https://kvcache.ai/blog/atom-meets-mooncake/">https://kvcache.ai/blog/atom-meets-mooncake/</a></p></li>
+<li><p>月饼项目： <a class="github reference external" href="https://github.com/kvcache-ai/Mooncake">kvcache-ai/月饼</a></p></li>
+<li><p>推论X： <a class="reference external" href="https://inferencex.semianalysis.com/">https://inferencex.semianalysis.com/</a></p></li>
+<li><p>AgentX 基准测试： <a class="github reference external" href="https://github.com/SemiAnalysisAI/agentx-harness">SemiAnalysisAI/agentx-harness</a></p></li>
+<li><p>AgentX 跟踪语料库： <a class="reference external" href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126">https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126</a></p></li>
+<li><p>此部署的 InferenceX 结果： <a class="github reference external" href="https://github.com/SemiAnalysisAI/InferenceX/pull/5120">半分析AI/InferenceX#5120</a> （当前点）和 <a class="github reference external" href="https://github.com/SemiAnalysisAI/InferenceX/pull/4045">半分析AI/InferenceX#4045</a> （第一次提交）</p></li>
+</ul>
+</section>
+<section id="disclaimers">
+<h2>免责声明<a class="headerlink" href="#disclaimers" title="Link to this heading">#</a></h2>
+<p>性能结果基于本博客中描述的具体测试配置，包括硬件、软件版本、模型和基准设置。实际结果可能有所不同。测试于2026年7月至11月期间进行：图6中的InferenceX AgentX结果是在2026年11月24日测量的（<a class="reference external" href="https://github.com/SemiAnalysisAI/InferenceX/actions/runs/45336404306/attempts/2">运行 45336404306，尝试 2</a>）； 2026 年 9 月 29 日 ATOM CI 中的 PP8 和 TP8 → DCP8 预填充比较；以及 A/B 测试 <a class="reference external" href="https://github.com/ROCm/ATOM/pull/1552">原子 #1552</a>, <a class="reference external" href="https://github.com/ROCm/ATOM/pull/2001">#2001</a>, <a class="reference external" href="https://github.com/ROCm/ATOM/pull/2431">#2431</a> 和 <a class="reference external" href="https://github.com/ROCm/ATOM/pull/2425">#2425</a> 2026 年 7 月至 10 月期间。</p>
+<p>本文档中提供的信息仅供参考，可能包含技术错误、遗漏和印刷错误。本文包含的信息可能会发生变化，并且可能因多种原因而变得不准确，包括但不限于产品和路线图变化、组件和主板版本变化、新型号和/或产品版本、不同制造商之间的产品差异、软件变化、BIOS 刷新、固件升级等。任何计算机系统都存在无法完全预防或减轻的安全漏洞风险。 AMD 不承担更新或以其他方式更正或修改此信息的义务。
+但是，AMD 保留修改此信息以及不时更改其内容的权利，而 AMD 没有义务将此类修订或更改通知任何人。
+本信息按原样提供。AMD 不对本文内容做出任何陈述或保证，并且对本信息中可能出现的任何不准确、错误或遗漏不承担任何责任。 AMD 明确否认对非侵权、适销性或针对任何特定用途的适用性提供任何默示保证。在任何情况下，AMD 均不对任何人因使用本文中包含的任何信息而造成的任何依赖、直接、间接、特殊或其他后果性损害承担责任，即使 AMD 已明确告知发生此类损害的可能性。
+AMD、AMD 箭头徽标、AMD Instinct、ROCm 及其组合是 Advanced Micro Devices, Inc. 的商标。本出版物中使用的其他产品名称仅用于识别目的，可能是其各自公司的商标。
+© 2026 Advanced Micro Devices, Inc. 保留所有权利</p>
+<div>
+<div class="giscus"><p><a href="https://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/assets/2026-12-04-atomesh-pd-serving/interactive/iframe-1.html">单独打开本地交互页面</a></p></div>
+</div>
+</section>
+</section>
+<div class="section ablog__blog_comments">
+</div>
+</article></div><p class="original">本文由 Codex 根据官方英文原文翻译；图片与可本地化资源已保存到文章资产目录。</p></article><nav class="toc"><strong>目录</strong><ol id="toc"></ol></nav></main><script>(()=>{const hs=[...document.querySelectorAll('.article-body h2,.article-body h3')],ol=document.getElementById('toc');hs.forEach((h,i)=>{h.id=h.id||'section-'+i;const li=document.createElement('li'),a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;li.append(a);ol.append(li)})})()</script></body></html>

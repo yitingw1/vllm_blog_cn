@@ -4,6 +4,8 @@ AMD 技术博客、ROCm 博客及精选技术文章的中文翻译；自动监�
 
 ## 文章
 
+- [AMD Instinct GPU 上的 Qwen4-35B-A3B：首日支持与优化](2026-12-04-day-0-support-for-qwen-4-0-on-amd-instinct-gpus-zh.html)（作者：Lingpeng Jin 等；[英文原文](https://www.amd.com/en/developer/resources/technical-articles/2026/day-0-support-for-qwen-4-0-on-amd-instinct-gpus.html)）
+- [少算、多存：在 AMD Instinct MI355X GPU 上使用 ATOMesh 为编程智能体实现预填充/解码分离](2026-12-04-atomesh-pd-serving-zh.html)（作者：Hattie Wu、Lingpeng Jin 等；[英文原文](https://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html)）
 - [让智能体保持“热态”：ATOM 如何在 AMD Instinct MI355X GPU 上服务 AgentX 工作负载](2026-11-17-agentx-atom-serving-zh.html)（[英文原文](https://rocm.blogs.amd.com/software-tools-optimization/agentx-atom-serving/README.html)）
 - [Kimi K3.1 Pro 登陆 AMD Instinct GPU：首日支持与优化](2026-11-04-kimi-k3-1-pro-on-amd-instinct-gpus-zh.html)（[英文原文](https://www.amd.com/en/developer/resources/technical-articles/2026/kimi-k3-1-pro-on-amd-instinct-gpus.html)）
 - [用于 ATOM 高交互式 LLM 服务的 FlyDSL 单体内核](2026-11-03-flydsl-mono-atom-zh.html)（[英文原文](https://rocm.blogs.amd.com/software-tools-optimization/flydsl-mono-atom/README.html)）

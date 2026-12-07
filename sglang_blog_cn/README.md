@@ -4,6 +4,7 @@ SGLang 官方博客的中文翻译与本地交互版本。
 
 ## 文章
 
+- [SGLang 与 Miles 为 Amazon Ergo 提供首日支持](2026-12-01-amazon-ergo-day0-support-zh.html)（[英文原文](https://www.sglang.io/blog/amazon-ergo-day0-support)）
 - [说话是一种动作：把 TTS 变成交互模型的工具](2026-11-24-tts-as-a-tool-zh.html)（[英文原文](https://www.sglang.io/blog/tts-as-a-tool)）
 - [SGLang 与 Miles 为 Inkling 2 Small 提供首日支持](2026-11-12-inkling-2-small-day0-support-zh.html)（[英文原文](https://www.sglang.io/blog/inkling-2-small-day0-support)）
 - [Kimi K3.1 Pro：SGLang 与 Miles 首日支持推理和强化学习](2026-11-04-kimi-k3.1-pro-day0-support-zh.html)（[英文原文](https://www.sglang.io/blog/kimi-k3.1-pro-day0-support)）
