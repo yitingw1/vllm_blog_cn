@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="vLLM Sleep 让训练器独占整张 GPU，休眠后仅占 3 MiB">
+  <title>vLLM Sleep 让训练器独占整张 GPU，休眠后仅占 3 MiB</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>vLLM Sleep 让训练器独占整张 GPU，休眠后仅占 3 MiB</h1>
+        <p class="original-title">vLLM Sleep Now Gives the Trainer the Whole GPU, Leaving Just 3 MiB</p>
+        <div class="meta">
+          <span>作者：Zhixin Huo（阿里云）、Nils Matteson（Inferact）、NVIDIA 团队、Ao Shen（Inferact）与 Pengrong Xie（按字母顺序）</span>
+          <span>发布日期：2026-12-07</span>
+          <a href="https://vllm.ai/blog/2026-12-07-sleep-whole-gpu">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p><img src="assets/2026-12-07-sleep-whole-gpu/hero.png" alt="vLLM Sleep 将休眠时的单 GPU 显存占用降至 3 MiB"></p>
+<p>在训推共置强化学习（colocated RL）中，vLLM 会在两轮 rollout（采样）之间休眠，把 GPU 交给训练器使用。vLLM 休眠后仍留在 GPU 上的任何内容，都会占用训练器本可使用的显存。我们与 NVIDIA 和阿里云合作，在一台 GB300 节点（驱动 610）上运行采用 DP4EP4 的 DeepSeek-V4.1-Flash，将一级休眠期间最繁忙 GPU 的显存占用从 <strong>16,730 MiB</strong> 降至 <strong>3 MiB</strong>。一级休眠会把权重保留在主机内存中并释放 KV 缓存。完成第一次循环后，休眠耗时 3～6 秒，唤醒耗时 4～7 秒，模型精度保持不变。</p>
+<iframe class="vllm-embed" src="assets/2026-12-07-sleep-whole-gpu/interactive/sleep-whole-gpu-memory-steps.html" title="引擎休眠时每张 GPU 的显存占用" loading="lazy" scrolling="no" style="display:block;width:100%;height:640px;border:1px solid #dce2ea;border-radius:12px;overflow:hidden"></iframe>
+
+<p><a href="assets/2026-12-07-sleep-whole-gpu/interactive/sleep-whole-gpu-memory-steps.html" target="_blank" rel="noopener">单独打开图 1 的本地页面</a></p>
+
+<details><summary>查看图 1 的静态备用图</summary><img src="assets/2026-12-07-sleep-whole-gpu/fallback-memory-steps.png" alt="休眠显存逐步降至 3 MiB 的静态备用图"></details>
+
+<p><em>图 1：DeepSeek-V4.1-Flash DP4EP4 休眠时每张 GPU 的显存占用；每一行都建立在上一行的改动之上。</em></p>
+<p><strong>vLLM 当前已有的实现。</strong> 已合入主分支的改动包括：API 服务器不再创建 CUDA 上下文（<a href="https://github.com/vllm-project/vllm/pull/67756">vllm#67756</a>）、使用 <code>cudaHostAlloc</code> 创建权重备份（<a href="https://github.com/vllm-project/vllm/pull/72037">vllm#72037</a>）、释放 CUDA Graph 内存池（<a href="https://github.com/vllm-project/vllm/pull/59909">vllm#59909</a>）、通过 <code>--enable-nccl-comm-suspend</code> 暂停 NCCL 通信器，以及面向单节点 TP 的 <code>CUDACheckpointExecutor</code>（<a href="https://github.com/vllm-project/vllm/pull/64186">vllm#64186</a>）。仍未合入的 vLLM 改动包括：锁定权重备份和工作进程内存（<a href="https://github.com/vllm-project/vllm/pull/72093">vllm#72093</a>、<a href="https://github.com/vllm-project/vllm/pull/67898">vllm#67898</a>）、固定页中转缓冲区（<a href="https://github.com/vllm-project/vllm/pull/67899">vllm#67899</a>），以及执行器的 NUMA 绑定（<a href="https://github.com/vllm-project/vllm/pull/67900">vllm#67900</a>）。下文 DeepSeek 实验所用的 DP+EP 检查点支持，以及<a href="#%E6%AD%A5%E9%AA%A4-4%E4%B8%8E-nvidia-%E5%85%B1%E5%90%8C%E6%89%A9%E5%B1%95%E5%88%B0%E5%8D%95%E8%8A%82%E7%82%B9-tp-%E4%B9%8B%E5%A4%96">步骤 4</a>中的其他配置，还需要我们在 <code>aoshen02/vllm</code> 分支中的补丁和仍处于开放状态的 NCCL PR。<a href="#%E5%8A%A8%E6%89%8B%E8%AF%95%E7%94%A8">动手试用</a>一节说明了当前主分支可以直接运行的配置。</p>
+<h2>这项改进带来了什么</h2>
+<p>训练器可以取回每一个字节。我们在同样的 4 张 GPU 上，使用 FSDP2、序列长度 8,192，训练了一个 460 亿参数的稠密模型（Qwen3 架构、64 层、隐藏维度 6,144）：</p>
+<table>
+<thead>
+<tr>
+<th>vLLM 休眠时每张 GPU 的占用</th>
+<th align="right">微批次</th>
+<th align="right">每张 GPU 的 token/s</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>16.3 GiB（每夜构建版）</td>
+<td align="right">1</td>
+<td align="right">3,041</td>
+</tr>
+<tr>
+<td>12.6 GiB（步骤 1 的中间状态）</td>
+<td align="right">2</td>
+<td align="right">3,235</td>
+</tr>
+<tr>
+<td>4.8 GiB（步骤 1 完成后）</td>
+<td align="right">2</td>
+<td align="right">3,236</td>
+</tr>
+<tr>
+<td>3～129 MiB（步骤 2 完成后）</td>
+<td align="right">2</td>
+<td align="right">3,257</td>
+</tr>
+</tbody></table>
+<p>当 vLLM 的休眠占用降至 12.6 GiB 或更低时，微批次 2 就能装入 GPU，吞吐收益为 6%～7%；继续释放显存带来的额外收益不到 1%。</p>
+<p>唤醒也比重启快得多。重启需要重新加载权重（135～175 秒），并重新捕获 118 个 CUDA Graph（79～118 秒，每张 GPU 占用 9 GiB）。完成第一次循环后，下文表格中的唤醒只需 2～7 秒，而且会保留 CUDA Graph；启用检查点后的第一次唤醒最长为 17.1 秒。</p>
+<p>我们还在较小模型上运行了完整的训推共置强化学习步骤：同一组 GPU 上使用 vLLM TP4 运行 Qwen3-8B，并运行一个 4 rank 的 PyTorch 训练器。休眠耗时 1.7 秒，唤醒耗时 2.2～3.0 秒；每次权重同步后，vLLM 计算的对数概率都与训练器一致。</p>
+<h2>步骤 1：释放 vLLM 自己持有的资源（降至 4,887 MiB）</h2>
+<p>两项 vLLM 修复先在最繁忙的 GPU 上释放了 3,779 MiB，其中 3,410 MiB 来自原本只驻留在 GPU 0 上的 CUDA 上下文：API 服务器不再创建 CUDA 上下文（<a href="https://github.com/vllm-project/vllm/pull/67756">vllm#67756</a>）；主机端权重备份改用 <code>cudaHostAlloc</code> 分配并锁定（<a href="https://github.com/vllm-project/vllm/pull/72037">vllm#72037</a>、<a href="https://github.com/vllm-project/vllm/pull/72093">vllm#72093</a>）。一级休眠本来就会丢弃工作区，并把运行时状态移到主机端，因此每张 GPU 上还剩三类内容。图 2 逐项展示如何处理它们。最后的 4,887 MiB 包含 CUDA 上下文、CUDA Graph 可执行对象和驱动状态，只能通过检查点或重启释放。</p>
+<iframe class="vllm-embed" src="assets/2026-12-07-sleep-whole-gpu/interactive/sleep-whole-gpu-step1.html" title="一级休眠期间仍留在 GPU 上的内容" loading="lazy" scrolling="no" style="display:block;width:100%;height:620px;border:1px solid #dce2ea;border-radius:12px;overflow:hidden"></iframe>
+
+<p><a href="assets/2026-12-07-sleep-whole-gpu/interactive/sleep-whole-gpu-step1.html" target="_blank" rel="noopener">单独打开图 2 的本地交互页面</a></p>
+
+<details><summary>查看图 2 的静态备用图</summary><img src="assets/2026-12-07-sleep-whole-gpu/fallback-step1.png" alt="一级休眠期间 GPU 显存组成的静态备用图"></details>
+
+<p><em>图 2：单张 GPU 休眠时的显存组成，可通过控件逐步释放各组件。</em></p>
+<p>权重仍会备份在主机内存中。二级休眠则会连权重一起丢弃，因此训练器需要在每次唤醒时重新发送权重。</p>
+<h2>步骤 2：为每个工作进程建立检查点（4,887 MiB → 3 MiB）</h2>
+<p>CUDA 驱动可以为进程建立检查点：它把进程剩余的 GPU 内存复制到主机内存，之后再恢复到完全相同的地址，因此已经捕获的 CUDA Graph 仍能继续使用。vLLM 的 <code>CUDACheckpointExecutor</code> 会在正常的一级休眠后，对每个工作进程执行这一操作。阿里云的 @AlanFokCo 基于我们的单 GPU 原型（<a href="https://github.com/vllm-project/vllm/pull/56373">vllm#56373</a>）完成了该实现（<a href="https://github.com/vllm-project/vllm/pull/64186">vllm#64186</a>）。</p>
+<p>这里有一个限制：检查点不能包含任何指向其他进程、GPU 或 NIC 的对象，例如从另一张 GPU 导入的内存，或已向 NIC 注册的缓冲区。本文把它们称为“链接”。已合入的执行器通过关闭自定义 All-Reduce、NVLS 和对称内存来避开这些链接。我们的方案则保留自定义 All-Reduce 和 NVLS：在 Checkpoint 前释放链接，但保留其虚拟地址；Restore 后再在原地址重建链接，如图 3 所示。跨节点 NCCL 对称内存目前仍必须关闭，详见<a href="#%E9%99%90%E5%88%B6%E4%B8%8E%E5%90%8E%E7%BB%AD%E5%B7%A5%E4%BD%9C">限制与后续工作</a>。</p>
+<iframe class="vllm-embed" src="assets/2026-12-07-sleep-whole-gpu/interactive/sleep-whole-gpu-ckpt.html" title="单个工作进程的检查点与恢复流程" loading="lazy" scrolling="no" style="display:block;width:100%;height:620px;border:1px solid #dce2ea;border-radius:12px;overflow:hidden"></iframe>
+
+<p><a href="assets/2026-12-07-sleep-whole-gpu/interactive/sleep-whole-gpu-ckpt.html" target="_blank" rel="noopener">单独打开图 3 的本地交互页面</a></p>
+
+<details><summary>查看图 3 的静态备用图</summary><img src="assets/2026-12-07-sleep-whole-gpu/fallback-checkpoint.png" alt="工作进程检查点与恢复流程的静态备用图"></details>
+
+<p><em>图 3：单个工作进程的 Checkpoint 与 Restore。</em></p>
+<p>此时 <code>nvidia-smi</code> 会显示每张 GPU 占用 3 MiB，但没有任何进程拥有这部分显存，工作进程本身不再持有 GPU 内存。实测的 2.5 MiB 来自 UVM 状态；UVM 是 NVIDIA 驱动中管理 CPU 与 GPU 共享内存的组件。只要主机上的任意进程初始化过 CUDA——这里是 vLLM 的检查点辅助进程——这部分状态就会存在；完全空闲的 GPU 则显示 0。许多 GPU 还会多出约 128 MiB（第一次实验中 28 张 GPU 里有 24 张出现），步骤 3 会清除这部分残留。</p>
+<h2>步骤 3：清除 128 MiB 残留（每张 GPU 降至 3 MiB）</h2>
+<p>额外的 128 MiB 属于 NVIDIA 的 UVM 驱动。当 GPU 反复读取同一块可分页、未固定的主机内存时，它就可能出现。<a href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E9%83%A8%E5%88%86-gpu-%E4%BC%9A%E6%AE%8B%E7%95%99-128-mib">为什么部分 GPU 会残留 128 MiB</a>一节解释了具体机制。以下三项改动可以清除它：</p>
+<ul>
+<li><strong>固定页中转缓冲区。</strong> 权重加载器原先会在每一层重复使用可分页的 CPU 缓冲区。<a href="https://github.com/vllm-project/vllm/pull/67899">vllm#67899</a>让复制操作先经过固定页内存。存在残留的 GPU 数量由 28 张中的 24 张降至 40 张中的 6 张。</li>
+<li><strong>为工作进程设置 NUMA 内存策略。</strong> 该策略把每个工作进程的内存绑定到对应 NUMA 节点。在两台主机内存压力较低的节点上，它清除了全部残留：使用策略时 88 张 GPU 中没有一张出现残留；不使用时，24 张中有 5 张出现，见<a href="#%E7%BB%93%E6%9E%9C">结果</a>中的第二张表。在主机内存压力最大的两台节点上，严格绑定后仍有 40 张 GPU 中的 3 张出现残留，见第一张结果表。<a href="https://github.com/vllm-project/vllm/pull/67900">vllm#67900</a>合入后，vLLM 自动绑定会为检查点执行器设置软策略，参见<a href="#%E5%8A%A8%E6%89%8B%E8%AF%95%E7%94%A8">动手试用</a>。</li>
+<li><strong>驱动设置。</strong> 加载 <code>nvidia_uvm</code> 时设置 <code>uvm_disable_sam_migration=1</code>，可以阻止驱动把普通主机内存迁移到 GPU 内存。即使主机内存压力很大，该设置也能彻底消除残留：两台节点上 33 次休眠、共 132 个 GPU 样本全部保持 3 MiB。它需要在每台主机上重新加载内核模块，因此 vLLM 无法代为完成。</li>
+</ul>
+<h2>步骤 4：与 NVIDIA 共同扩展到单节点 TP 之外</h2>
+<p>已合入的执行器支持单节点 TP，但要求关闭自定义 All-Reduce。我们还需要支持 DP+EP、跨节点 IB 与 RoCE、MNNVL（NVL72 机架节点间的 NVLink）、NVLS（NVLink SHARP 集合通信）、自定义 All-Reduce，以及驱动 580。每种配置都会以不同方式破坏检查点。我们把每个失败案例缩减成小型 CUDA 驱动程序，与 NVIDIA 的 CUDA 和 NCCL 工程师逐一分析；大多数问题最终都通过在所属库中释放并重建资源解决。</p>
+<p>其中一个问题是驱动缺陷：Restore 后，进程会丢失对 IMEX 的订阅。IMEX 是 NVIDIA 用于协调 FABRIC 内存的服务，FABRIC 内存即通过 MNNVL 在节点之间共享的 GPU 内存。订阅丢失后，进程无法分配或导入 FABRIC 内存（<a href="https://github.com/NVIDIA/cuda-checkpoint/issues/64">NVIDIA/cuda-checkpoint#64</a>）。现已正式发布的 r620 驱动修复了该问题，并支持 MNNVL 检查点。在 610 上，可以使用非官方的 <a href="https://github.com/aoshen02/cuda-ckpt-fabric-restore"><code>LD_PRELOAD</code> 适配层</a>绕过它。</p>
+<p>NCCL 现在能够自行处理它负责的资源。开发分支新增了 <code>ncclCommSuspend(comm, NCCL_SUSPEND_GPU)</code>（<a href="https://github.com/NVIDIA/nccl/commit/314a8723de1559a1b75e5296ad5c347ffd2ad1b9">提交</a>）：在 Checkpoint 前释放对等映射，之后在相同地址重建。NVIDIA 已用它运行 DeepSeek-V4 TP4。目前尚未覆盖 NVLS、使用 FABRIC 句柄的 MNNVL，以及 GIN（GPU 发起的网络通信）。</p>
+<iframe class="vllm-embed" src="assets/2026-12-07-sleep-whole-gpu/interactive/sleep-whole-gpu-partners.html" title="各项修复所在的软件层及其状态" loading="lazy" scrolling="no" style="display:block;width:100%;height:820px;border:1px solid #dce2ea;border-radius:12px;overflow:hidden"></iframe>
+
+<p><a href="assets/2026-12-07-sleep-whole-gpu/interactive/sleep-whole-gpu-partners.html" target="_blank" rel="noopener">单独打开图 4 的本地页面</a></p>
+
+<details><summary>查看图 4 的静态备用图</summary><img src="assets/2026-12-07-sleep-whole-gpu/fallback-partners.png" alt="vLLM、NCCL 与 CUDA 驱动修复状态的静态备用图"></details>
+
+<p><em>图 4：各项修复所在的软件层及当前状态。</em></p>
+<h3>哪些配置可配合检查点运行</h3>
+<p>应用下列补丁后，只剩驱动限制：</p>
+<p>✅ 已在 vLLM 中完成端到端测试 · 🧪 仅使用驱动 API 或 NCCL 程序测试 · ❌ 被驱动阻塞 · – 未测试</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>驱动 580</th>
+<th>驱动 610</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>单节点 TP</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>DP + EP</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>跨节点 IB / RoCE</td>
+<td>🧪</td>
+<td>✅ RoCE</td>
+</tr>
+<tr>
+<td>MNNVL</td>
+<td>❌</td>
+<td>✅，需 IMEX 适配层</td>
+</tr>
+<tr>
+<td>NVLS</td>
+<td>❌</td>
+<td>✅ 原型</td>
+</tr>
+<tr>
+<td>自定义 All-Reduce</td>
+<td>–</td>
+<td>✅</td>
+</tr>
+</tbody></table>
+<p>相关补丁目前均未合入。我们的 vLLM 分支包含：<a href="https://github.com/aoshen02/vllm/pull/216">aoshen02/vllm#216</a>（DP+EP、跨节点 IB）、<a href="https://github.com/aoshen02/vllm/pull/215">aoshen02/vllm#215</a>（适配大模型复制阶段的超时时间）、<a href="https://github.com/aoshen02/vllm/pull/220">aoshen02/vllm#220</a>（自定义 All-Reduce）、<a href="https://github.com/aoshen02/vllm/pull/239">aoshen02/vllm#239</a>（NVLink 多播缓冲区、融合 All-Reduce/mHC）、<a href="https://github.com/aoshen02/vllm/pull/221">aoshen02/vllm#221</a>（驱动 580），以及 <a href="https://github.com/aoshen02/vllm/pull/222">aoshen02/vllm#222</a>（结合 DP 的 Engram All-to-All）。NCCL 侧包括：<a href="https://github.com/NVIDIA/nccl/pull/2530">NVIDIA/nccl#2530</a>（IB/GDR）、<a href="https://github.com/NVIDIA/nccl/pulls?q=is%3Apr+author%3Aaoshen02">NVIDIA/nccl#2533～#2536</a>（MNNVL、对等导入、驱动 580），以及 <a href="https://github.com/NVIDIA/nccl/pull/2537">NVIDIA/nccl#2537</a>（NVLS）；其中部分补丁今后可能由 <code>NCCL_SUSPEND_GPU</code> 取代。在驱动 610 上，MNNVL 还需要上述 IMEX 适配层。</p>
+<h3>面向库作者</h3>
+<p>DeepEP、NVSHMEM、PyTorch SymmetricMemory，以及会向 NIC 注册内存的 KV 连接器，也需要同样的“释放并重建”钩子。驱动错误码并不直观，下表只列出我们实际观察到的情况：</p>
+<table>
+<thead>
+<tr>
+<th>错误</th>
+<th>出现场景</th>
+<th>解决方法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Checkpoint 304（610）/ 999（r615）</td>
+<td>传统 <code>cudaIpc</code> 导出</td>
+<td>释放它，或通过文件描述符共享 cuMem 内存</td>
+</tr>
+<tr>
+<td>Checkpoint 卡住</td>
+<td>NVLink 多播对象</td>
+<td>检查点前释放，之后重建</td>
+</tr>
+<tr>
+<td>Checkpoint 2（显存不足）</td>
+<td>某个通信器从未暂停</td>
+<td>暂停所有通信器</td>
+</tr>
+<tr>
+<td>Restore 2（显存不足）</td>
+<td>导入的 FABRIC 句柄</td>
+<td>检查点前释放导入</td>
+</tr>
+<tr>
+<td>Restore 1（610）/ 801（580）</td>
+<td>已映射的对等内存导入</td>
+<td>检查点前释放</td>
+</tr>
+<tr>
+<td>Restore 801（580）</td>
+<td>固定页主机内存</td>
+<td>在检查点前后取消注册并重新注册</td>
+</tr>
+<tr>
+<td>Restore 后 FABRIC 800</td>
+<td>IMEX 订阅丢失（驱动缺陷）</td>
+<td>使用驱动 620，或在 610 上使用 IMEX 适配层</td>
+</tr>
+<tr>
+<td>Restore 后重新导入 FABRIC 时错误 400</td>
+<td>再次导入同一块 FABRIC 内存</td>
+<td>尚无解决方法</td>
+</tr>
+</tbody></table>
+<h2>结果</h2>
+<p>主实验使用一台 GB300 节点上的 DeepSeek-V4.1-Flash DP4EP4。每次运行包含 3 个休眠/唤醒循环，在第一次休眠前和每次唤醒后都运行 gsm8k（1,319 道题）。休眠和唤醒时间按“第一次/第二次/第三次”列出；多次运行的行则列出“第一次/后续”。<code>--numa-bind</code> 是 vLLM 对工作进程进行严格 NUMA 绑定的参数。这些实验早于“启动时锁定工作进程内存”的改动（<a href="https://github.com/vllm-project/vllm/pull/67898">vllm#67898</a>），因此第一次唤醒会暴露该改动所解决的慢速问题。软件环境为 vLLM 每夜镜像 <code>vllm/vllm-openai:nightly-153dc046</code>，加上 <a href="https://github.com/aoshen02/vllm/tree/blog-validation-fin9"><code>aoshen02/vllm:blog-validation-fin9</code></a> 中的修改（143e7db7d）、NVIDIA 驱动 610.43.02、Linux 6.14.0-1013-nvidia-64k（64 KiB 页）。</p>
+<table>
+<thead>
+<tr>
+<th>配置</th>
+<th align="right">每张 GPU 休眠占用</th>
+<th>休眠（秒）</th>
+<th>唤醒（秒）</th>
+<th>gsm8k：休眠前 → 各次唤醒后</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>每夜构建版，一级休眠</td>
+<td align="right">16,730 MiB（第一次休眠）</td>
+<td>6.9（第一次循环）</td>
+<td>145（第一次循环）</td>
+<td>0.908 → 0.906 / 0.903 / 0.897</td>
+</tr>
+<tr>
+<td>+ 步骤 1</td>
+<td align="right">4,887 MiB</td>
+<td>8.5 / 2.0 / 1.8</td>
+<td>4.4 / 2.3 / 2.2</td>
+<td>0.912 → 0.911 / 0.904 / 0.904</td>
+</tr>
+<tr>
+<td>+ 步骤 2（检查点）</td>
+<td align="right"><strong>3 MiB</strong>（部分 GPU 为 125～129）</td>
+<td>9.9 / 4.1 / 4.3</td>
+<td>5.6 / 6.1 / 6.2</td>
+<td>0.904 → 0.896 / 0.908 / 0.908</td>
+</tr>
+<tr>
+<td>+ 步骤 3：固定页中转，10 次运行</td>
+<td align="right"><strong>3 MiB</strong>（40 张中有 6 张为 129）</td>
+<td>10.8～14.7 / 3.6～5.6</td>
+<td>4.9～14.0 / 4.6～6.7</td>
+<td>0.894～0.913</td>
+</tr>
+<tr>
+<td>+ 步骤 3：固定页中转与 <code>--numa-bind</code>，10 次运行</td>
+<td align="right"><strong>3 MiB</strong>（40 张中有 3 张为 129）</td>
+<td>9.8～10.9 / 3.1～4.1</td>
+<td>4.7～13.5 / 4.4～6.5</td>
+<td>0.895～0.912</td>
+</tr>
+</tbody></table>
+<p>对于每夜构建版，表中只列出第一次循环的显存与时间。它的 145 秒唤醒是<a href="#%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%94%A4%E9%86%92%E7%BC%93%E6%85%A2">第一次唤醒缓慢</a>问题最严重的情况：每夜构建版把主机端权重备份放在通过 <code>cudaHostRegister</code> 注册的可分页内存中，但没有锁定这些页面；内存回收使页面老化后，把 80 GiB 权重复制回 GPU 会非常慢。步骤 1 中锁定的 <code>cudaHostAlloc</code> 备份解决了这一问题。使用 <code>--numa-bind</code> 后仍保留 129 MiB 的实验，运行在主机内存压力最大的两台节点上。</p>
+<p>在另外两台主机内存压力较低的节点上，我们逐次交替使用三种 NUMA 策略，并在 200 道 gsm8k 题目上测试。严格策略（<code>--numa-bind</code>）只从工作进程所属 NUMA 节点分配内存；vLLM 自动绑定采用软策略，优先使用该节点，但允许溢出到其他节点。</p>
+<table>
+<thead>
+<tr>
+<th>NUMA 策略</th>
+<th align="right">运行次数</th>
+<th align="right">每张 GPU 休眠占用</th>
+<th>休眠（秒）</th>
+<th>唤醒（秒）</th>
+<th>gsm8k</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>无</td>
+<td align="right">6</td>
+<td align="right"><strong>3 MiB</strong>（24 张中有 5 张为 129）</td>
+<td>9.9～15.3 / 4.1～5.6</td>
+<td>5.6～16.6 / 5.1～6.6</td>
+<td>0.865～0.910</td>
+</tr>
+<tr>
+<td>严格，<code>--numa-bind</code></td>
+<td align="right">14</td>
+<td align="right"><strong>3 MiB</strong>（全部 56 张）</td>
+<td>10.0～15.1 / 3.1～3.8</td>
+<td>4.8～17.1 / 4.6～6.2</td>
+<td>0.860～0.920</td>
+</tr>
+<tr>
+<td>软策略，自动绑定</td>
+<td align="right">8</td>
+<td align="right"><strong>3 MiB</strong>（全部 32 张）</td>
+<td>11.5～13.6 / 3.4～4.3</td>
+<td>4.7～6.5 / 4.9～6.8</td>
+<td>0.855～0.910</td>
+</tr>
+</tbody></table>
+<p>在完整的 1,319 道题上，同一引擎的 gsm8k 得分在不同运行之间约有 ±0.01～0.02 的波动，无论是否休眠都是如此；一个标准误为 0.008。200 道题的运行波动约为 ±0.04，也与是否使用 NUMA 策略无关。因此我们认为精度没有变化。</p>
+<p>其他启用检查点的配置如下：</p>
+<table>
+<thead>
+<tr>
+<th>驱动</th>
+<th>配置</th>
+<th align="right">每张 GPU 休眠占用</th>
+<th>gsm8k：休眠前 → 各次唤醒后</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>610</td>
+<td>DP8EP8，2 节点，MNNVL</td>
+<td align="right">3～129 MiB</td>
+<td>0.904 → 0.900 / 0.905 / 0.906</td>
+</tr>
+<tr>
+<td>610</td>
+<td>DP8EP8，2 节点，RoCE</td>
+<td align="right">3～129 MiB</td>
+<td>0.898 → 0.908 / 0.901 / 0.903</td>
+</tr>
+<tr>
+<td>580</td>
+<td>TP4</td>
+<td align="right">3 MiB</td>
+<td>0.904 → 0.908 / 0.897 / 0.904</td>
+</tr>
+<tr>
+<td>580</td>
+<td>DP4EP4</td>
+<td align="right">3 MiB</td>
+<td>0.898 → 0.901 / 0.898 / 0.895</td>
+</tr>
+</tbody></table>
+<p><strong>速度。</strong> 已合入的执行器要求关闭自定义 All-Reduce，这会让 TP4 在并发 1 时的解码速度降低 41%（每 token 6.02 毫秒，对比 4.26 毫秒）。<a href="https://github.com/aoshen02/vllm/pull/220">aoshen02/vllm#220</a>恢复自定义 All-Reduce 后为 5.03 毫秒；<a href="https://github.com/aoshen02/vllm/pull/239">aoshen02/vllm#239</a>进一步保留融合 All-Reduce/mHC 内核，达到与默认实现相当的 4.20 毫秒。</p>
+<h3>主分支上的第二个模型：MiniMax-M3.1-Flash</h3>
+<p>我们还在第二个模型上测试了已合入的执行器：在单台 GB300 节点（驱动 610.43.02）上以 TP4 运行 MiniMax-M3.1-Flash，使用 vLLM 每夜构建版 <code>3d7020db</code>，并加入三项修改。第一，<code>--disable-custom-all-reduce</code> 现在还会关闭 MiniMax 融合 MoE-finalize 内核，否则该内核的 NVLink 多播缓冲区会让 Checkpoint 卡住（<a href="https://github.com/vllm-project/vllm/pull/71959">vllm#71959</a>，已合入）。第二，加入步骤 1 中锁定的 <code>cudaHostAlloc</code> 备份（<a href="https://github.com/vllm-project/vllm/pull/72037">vllm#72037</a>已在该每夜版之后合入，另见 <a href="https://github.com/vllm-project/vllm/pull/72093">vllm#72093</a>）。第三，稀疏注意力预热修复会阻止每个工作进程在 GPU 0 上创建 CUDA 上下文（<a href="https://github.com/vllm-project/MSA/pull/54">vllm-project/MSA#54</a>，未合入）。实验使用 BF16 KV 缓存，没有使用 NVFP4，因为后者的预填充路径需要比镜像中更新的 CUDA 工具包。</p>
+<table>
+<thead>
+<tr>
+<th>配置</th>
+<th align="right">每张 GPU 休眠占用</th>
+<th>休眠（秒）</th>
+<th>唤醒至首个 token（秒）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>每夜构建版 + 三项修改</td>
+<td align="right">一张为 3 MiB，三张为 127～129 MiB</td>
+<td>3.1～3.7</td>
+<td>4.3～6.0</td>
+</tr>
+<tr>
+<td>+ <a href="https://github.com/vllm-project/vllm/pull/67898">vllm#67898</a>、<a href="https://github.com/vllm-project/vllm/pull/67900">vllm#67900</a>、<a href="https://github.com/aoshen02/vllm/pull/215">aoshen02/vllm#215</a></td>
+<td align="right">每张均为 <strong>3 MiB</strong></td>
+<td>2.6～3.1</td>
+<td>4.2～4.4</td>
+</tr>
+</tbody></table>
+<p>每一行都包含 5 个休眠/唤醒循环，请求到达速率为每秒 0.5 个。在这些节点上，正常启动需要 270～350 秒。每次唤醒后，8 个提示词产生的 token、被选 token 的对数概率和 Top-5 token 都与第一次休眠前相同，KV 缓存容量也没有变化。每个工作进程的 Checkpoint 与 Restore 均在 0.9～2.0 秒内完成，远低于主分支的 30 秒期限。关闭融合 finalize 内核会使并发 1、8、32 下的输出吞吐再下降 5.8%～6.1%，此外还要计算关闭自定义 All-Reduce 的代价。在主分支中，如果客户端在引擎休眠期间断开连接，引擎会停止；<a href="https://github.com/vllm-project/vllm/pull/71958">vllm#71958</a>修复了该问题。</p>
+<h3>休眠与唤醒时间花在哪里</h3>
+<p>以下为上述检查点实验中每个 rank 的第 2～3 次循环：</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th align="right">时间（秒）</th>
+<th>执行内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>休眠</strong></td>
+<td align="right"><strong>4.1～4.3</strong></td>
+<td></td>
+</tr>
+<tr>
+<td>把权重复制到主机</td>
+<td align="right">0.75～1.26</td>
+<td>80 GiB</td>
+</tr>
+<tr>
+<td>解除映射、释放 KV 缓存和 CUDA Graph 内存池、暂停 NCCL</td>
+<td align="right">0.6～0.8</td>
+<td></td>
+</tr>
+<tr>
+<td>Checkpoint</td>
+<td align="right">1.8～2.2</td>
+<td>复制 4.8 GiB 并销毁 CUDA 上下文</td>
+</tr>
+<tr>
+<td><strong>唤醒</strong></td>
+<td align="right"><strong>6.1～6.2</strong></td>
+<td></td>
+</tr>
+<tr>
+<td>Restore</td>
+<td align="right">2.2～3.0</td>
+<td>重建上下文并复制回 4.8 GiB</td>
+</tr>
+<tr>
+<td>映射权重内存</td>
+<td align="right">0.9～1.2</td>
+<td>532 次 <code>cuMemMap</code>/<code>cuMemSetAccess</code> 调用</td>
+</tr>
+<tr>
+<td>把权重复制到 GPU</td>
+<td align="right">0.5～1.1</td>
+<td></td>
+</tr>
+<tr>
+<td>恢复 NCCL</td>
+<td align="right">1.1～1.9</td>
+<td>重新注册通信器缓冲区</td>
+</tr>
+</tbody></table>
+<p>第一次休眠会额外耗时 5～12 秒，因为它需要为每张 GPU 分配并锁定 86 GB（80 GiB）的主机端备份。Restore 的大部分时间用于逐页重新访问工作进程通过 <code>cudaHostRegister</code>/<code>cudaHostAlloc</code> 向 GPU 注册的主机内存，因此耗时随注册的主机内存总量增长，而不是随实际复制量增长。使用 NUMA 绑定后，权重的单向复制耗时从 0.5～1.3 秒降至 0.4～0.5 秒。</p>
+<p>第一次唤醒有时会很慢：上表中最长为 17.1 秒，而后续检查点唤醒只需 4.4～6.8 秒。<a href="#%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%94%A4%E9%86%92%E7%BC%93%E6%85%A2">第一次唤醒缓慢</a>一节解释其原因。</p>
+<h2>原因：Grace 上的 GPU 使用 CPU 页表</h2>
+<p>在 Grace 上，GPU 通过 CPU 自己的页表读取主机内存。内核会不断修改页表项：NUMA 平衡会短暂地让页不可访问，以判断哪个处理器在访问该页；内存回收则会清除访问标志，以寻找长期未使用的页，这一过程称为老化。数据本身没有移动，但 GPU 侧必须同步这些变化。剩余的两个问题——128 MiB 残留和第一次唤醒缓慢——都源于此；对应的修复都在尽量避免内核触碰工作进程的内存。</p>
+<h3>为什么部分 GPU 会残留 128 MiB</h3>
+<p>当 GPU 访问刚被 NUMA 平衡或老化修改过的页表项时，会触发缺页。UVM 驱动像处理其他可分页内存缺页一样处理它，并可能把页面迁移到 GPU 内存。为此，驱动会一次取得 128 MiB GPU 内存（64 × 2 MiB），并保留到进程退出。设置 NUMA 内存策略后，内核会跳过该进程的 NUMA 平衡，从而移除这一触发因素；但在主机内存压力很大时，老化仍可能触发它。驱动 580 不会出现残留，因为它总是把发生缺页的页面放在 CPU 内存中。</p>
+<h3>第一次唤醒缓慢</h3>
+<p>第一次休眠会分配数百 GB 主机内存。节点内存不足时，内存回收会让工作进程已注册的主机内存老化。唤醒时，Restore 会遍历全部内存。对每个老化页面，内核都要重新设置访问标志并刷新 TLB（页表项缓存）。在 Grace 上，每次刷新还要等待 SMMU 和 GPU 中的无效化完成；SMMU 负责转换 GPU 对主机内存的访问。在一个测试程序中，让 16 GiB 已注册内存老化，会把 Restore 时间从 0.41 秒增加到 2.43 秒。</p>
+<p>是否发生这一问题取决于三件事：</p>
+<ul>
+<li><strong>交换空间。</strong> 内存回收只会老化那些可以移入交换空间的内存。在交换空间已经用满的节点上，第一次唤醒从未变慢。要让单个容器获得相同效果，可以禁用交换空间：<code>docker run --memory X --memory-swap X</code>。</li>
+<li><strong>何时锁定。</strong> <code>mlock</code> 会把页面保留在内存中，已锁定页面不会老化；但如果页面已经老化，再锁定也无法撤销。<a href="https://github.com/vllm-project/vllm/pull/67898">vllm#67898</a>会在启动时立即锁定每个工作进程的内存。</li>
+<li><strong>严格绑定。</strong> 严格绑定只从工作进程自己的 NUMA 节点分配内存，因此回收也集中发生在那里；软绑定允许溢出到其他节点。严格绑定反而更容易触发慢速唤醒：14 次严格绑定实验中有 8 次第一次唤醒较慢，而 8 次软绑定实验中一次都没有。</li>
+</ul>
+<h2>动手试用</h2>
+<p>要让每张 GPU 都保持 3 MiB，并避免第一次唤醒缓慢，请应用 <a href="https://github.com/vllm-project/vllm/pull/72093">vllm#72093</a>、<a href="https://github.com/vllm-project/vllm/pull/67898">vllm#67898</a>、<a href="https://github.com/vllm-project/vllm/pull/67899">vllm#67899</a> 和 <a href="https://github.com/vllm-project/vllm/pull/67900">vllm#67900</a>，再加上<a href="#%E5%93%AA%E4%BA%9B%E9%85%8D%E7%BD%AE%E5%8F%AF%E9%85%8D%E5%90%88%E6%A3%80%E6%9F%A5%E7%82%B9%E8%BF%90%E8%A1%8C">步骤 4</a>中与你的配置对应的补丁。设置 <code>VLLM_WORKER_MULTIPROC_METHOD=spawn</code>，让 vLLM 把工作进程绑定到对应 NUMA 节点；在 Docker 中加入 <code>--cap-add SYS_NICE</code> 和 <code>--ulimit memlock=-1</code>。日志应显示 <code>numactl --cpunodebind=N --preferred=N</code>。如果主机启用了交换空间，还应让容器禁用交换空间（<code>--memory X --memory-swap X</code>）。在主机内存压力很大时，还需加载带 <code>uvm_disable_sam_migration=1</code> 的 <code>nvidia_uvm</code>。</p>
+<p>目前主分支可直接运行的配置是驱动 610 上、不使用专家并行的单节点 TP。大模型可能超过主分支 30 秒的 Restore 期限，参见 <a href="https://github.com/aoshen02/vllm/pull/215">aoshen02/vllm#215</a>。执行器会在启动时检查下面的 NCCL 与 All-Reduce 设置，并明确列出缺少的配置；在 <a href="https://github.com/NVIDIA/nccl/pull/2537">NVIDIA/nccl#2537</a>合入前，NVLS 必须保持关闭：</p>
+<pre><code class="language-bash">export VLLM_SERVER_DEV_MODE=1 NCCL_IB_DISABLE=1 NCCL_NVLS_ENABLE=0 \
+  NCCL_CUMEM_ENABLE=1 NCCL_CUMEM_HOST_ENABLE=0 VLLM_USE_NCCL_SYMM_MEM=0 \
+  VLLM_ALLREDUCE_USE_SYMM_MEM=0 VLLM_ALLREDUCE_USE_FLASHINFER=0 \
+  VLLM_ALLREDUCE_USE_FLASHINFER_PCIE_IPC=0 VLLM_FLASHINFER_ALLREDUCE_BACKEND=trtllm
+vllm serve deepseek-ai/DeepSeek-V4.1-Flash --tensor-parallel-size 4 \
+  --enable-sleep-mode --enable-nccl-comm-suspend --disable-custom-all-reduce \
+  --distributed-executor-backend vllm.v1.executor.cuda_checkpoint_executor.CUDACheckpointExecutor
+</code></pre>
+<p>服务器启动后，在另一个终端中执行：</p>
+<pre><code class="language-bash">curl -X POST &#39;localhost:8000/sleep?level=1&#39;
+curl -X POST &#39;localhost:8000/wake_up&#39;
+</code></pre>
+<h2>限制与后续工作</h2>
+<ul>
+<li><strong>驱动限制。</strong> Restore 后，进程无法再次导入来自另一节点的同一块 FABRIC 内存（错误 400）；带对等访问映射的 FABRIC 内存也无法恢复，因此跨节点 NCCL 对称内存必须保持关闭。</li>
+<li><strong>适用范围。</strong> 这里实现的是同一主机上的原地休眠，不是迁移。NCCL 计划支持 CRIU（Checkpoint/Restore In Userspace），并支持在另一节点恢复。</li>
+<li><strong>不使用驱动设置时的残留。</strong> 主机内存压力很大时，仅使用 NUMA 策略仍可能让某张 GPU 残留 128 MiB。</li>
+<li><strong>罕见的第一次唤醒缓慢。</strong> 即使在启动时锁定工作进程内存，4 台节点上的 32 次运行中仍有 2 次出现第一次唤醒缓慢，目前尚未确定哪些页面先发生了老化。禁用交换空间可以完全避免老化。</li>
+<li><strong>下一步。</strong> 合入 vLLM PR，把 NCCL 侧迁移到 <code>NCCL_SUSPEND_GPU</code>，并在驱动 580 上通过 IB 运行 DP8EP8。</li>
+</ul>
+<h2>致谢</h2>
+<p>感谢 Wizard Intelligence Learning Lab（WILL）的 <a href="https://github.com/penguin-wwy">@penguin-wwy</a>提交最初的问题（<a href="https://github.com/vllm-project/vllm/issues/59055">vllm#59055</a>），也感谢 vLLM 维护者参与评审。</p>
+<h2>附录：实现细节</h2>
+<p><strong>运行时状态。</strong> 它继续卸载在主机端（每张 GPU 对应 438 MiB），因为其中既有暂存缓冲区，也有启动时构建的常量。其中 168 MiB 从不变化，另有 247 MiB 是每步索引缓冲区，补齐后的 CUDA Graph 行会读取这些缓冲区。因此，如果要在休眠时丢弃它们，就必须在唤醒时清零，并修改每一个注意力后端，而最多只能节省 247 MiB 主机内存。</p>
+<p><strong>128 MiB 残留的来源。</strong> 我们通过拦截 <code>cudaMemcpyAsync</code> 找到了加载器复制操作：路由专家分片由 <code>copy_</code> 中转；MXFP8 缩放因子加载器的 <code>repeat_interleave</code> 会创建可分页 CPU 临时内存，而分配器又会在每一层把相同地址交还给它们。加入固定页中转后，其余缺页来自工作进程 <code>malloc</code> 堆中的小型可分页张量：每个工作进程在启动期间约产生 7,700 次可分页内存 GPU 缺页；在有残留的 GPU 上，其中一次会取得 128 MiB。准确占用 125～129 MiB，等于 2.5 MiB 驱动状态，再加上批次中每个未使用块的 2 MiB。对测试缓冲区清除访问位（<code>madvise(MADV_COLD)</code>），可在 24 张 GPU 中全部复现；把页面移到另一 NUMA 节点则一张也不会复现。启动时锁定内存也不能完全解决（8 张中仍有 2 张出现），因为 NUMA 平衡同样会扫描已锁定内存。在另外两台页面缓存达到 630～670 GB、压力很高的节点上，不绑定时 24 张中有 5 张残留，严格绑定时为 0，软绑定时为 1。设置 <code>uvm_disable_sam_migration=1</code> 后，测试程序从 16 张中 15 张残留降至 0；完整配置在两台节点上的 33 次休眠全部保持 3 MiB，gsm8k 和耗时没有变化。</p>
+<p><strong>为什么驱动 580 没有残留。</strong> 两个驱动都让 Grace 内存运行在 CDMM 模式，由驱动管理 GPU 内存，而不是把它作为 NUMA 节点交给 Linux。在驱动 580 中，UVM 缺页路径总是为发生缺页的页面选择最近的 CPU 节点（<code>uvm_ats_faults.c</code>）；驱动 610 则可能选择 GPU 内存。</p>
+<p><strong>第一次唤醒缓慢的测量结果。</strong> 如果主机端备份和工作进程内存都没有锁定，启用检查点时第一次唤醒需要 18～24 秒，每夜构建版则达到 145 秒。我们用 bpftrace 以 499 Hz 采样驱动检查点线程，两次慢速运行（16.9 秒和 15.9 秒）约有 10 秒耗在 CPU 上；额外样本中的 66% 位于标志位重置和 TLB 刷新路径，快速运行中则没有。在 16 GiB 测试中，无效化次数从 1.78 万次增至 28 万次，约等于每个 64 KiB 页面一次。把 swappiness 设为 0 后进行同样的老化操作——即交换空间已满时内核的行为——Restore 仍只需 0.42 秒。从不变慢的节点有 8 GB 已用满的交换空间；出现变慢的节点则有 7.6 GB 空闲交换空间，但没有任何工作进程页面真正被换出。先锁定再老化耗时 0.40 秒，先老化再锁定则为 2.45 秒。vllm#67898 的第一个版本在第一次休眠时才锁定内存，28 次第一次唤醒中仍有 3 次较慢；改为启动时执行 <code>mlockall(MCL_CURRENT | MCL_FUTURE | MCL_ONFAULT)</code> 后——这也覆盖检查点镜像——慢速节点上的 4 次运行全部正常。严格绑定使 <code>numa_miss</code> 接近 0，因此所有内存回收都集中在一个节点上。</p>
+<p><strong>Restore 时间的去向。</strong> 每次恢复时，每个工作进程约产生 900 万次次要缺页。4 个工作进程执行 3 次恢复的一次完整运行共约 1.072 亿次，6 次追踪运行之间的差异不到 0.1%。每次缺页都只是重新建立一个已经存在页面的页表状态，耗时不到 1 微秒。其中 69% 来自 DeepSeek-V4.1 Engram 内存模块的两张表，它们位于 <code>/dev/shm</code> 的主机内存中（94 GiB，通过 <code>cudaHostRegister</code> 注册）；30% 来自 <code>cudaHostAlloc</code> 缓冲区，例如权重备份。</p>
+<p><strong>启用检查点后的解码速度。</strong> 并发 1、驱动 610 条件下，启用检查点与默认配置的单输出 token 时间（TPOT）如下：保留自定义 All-Reduce 和融合 All-Reduce/mHC 的 TP4 为 4.20 对 4.26 毫秒（aoshen02/vllm#239）；原型测试中，启用 NVLS 的 TP4 为 5.60 对 5.60 毫秒；保留 Engram 对等交换的 DP4EP4 为 7.15 对 7.13 毫秒（另一原型；aoshen02/vllm#222 会关闭该交换）。关闭自定义 All-Reduce 后，TP4 为 6.02 毫秒。</p>
+<p><strong>自动 NUMA 绑定。</strong> 它最初没有生效有三个原因：Docker 默认 seccomp 配置会阻止 <code>get_mempolicy</code> 和 <code>set_mempolicy</code>，而 <code>--cap-add SYS_NICE</code> 可以放行；它要求使用 <code>spawn</code> 启动方法；它原本只接受名为 <code>mp</code> 和 <code>uni</code> 的执行器，<a href="https://github.com/vllm-project/vllm/pull/67900">vllm#67900</a>把支持扩展到这些执行器的子类。否则 vLLM 会记录“Automatic NUMA binding unavailable on this host”，并以未绑定方式启动。如果不应用 vllm#67900，<code>--numa-bind</code> 仍能通过严格绑定达到 3 MiB，但在主机内存紧张时会出现更多第一次唤醒缓慢的情况。</p>
+<script>
+(function () {
+  window.addEventListener('message', function (event) {
+    var d = event.data;
+    if (!d || d.type !== 'vllm-embed-resize' || typeof d.height !== 'number') return;
+    var frames = document.querySelectorAll('iframe.vllm-embed');
+    for (var i = 0; i < frames.length; i++) {
+      if (frames[i].contentWindow === event.source) frames[i].style.height = Math.ceil(d.height) + 'px';
+    }
+  });
+})();
+</script>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>

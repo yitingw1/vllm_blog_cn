@@ -13,6 +13,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 ## 文章
 
 - [vLLM 与 NVIDIA NIM 如何加速开放模型推理](2026-12-09-vllm-nvidia-nim-open-model-inference-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-09-vllm-nvidia-nim-open-model-inference)）
+- [vLLM Sleep 让训练器独占整张 GPU，休眠后仅占 3 MiB](2026-12-07-sleep-whole-gpu-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-07-sleep-whole-gpu)）
 - [发布 vLLM-GR：面向生成式推荐的高效推理](2026-11-24-vllm-gr-announcement-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-24-vllm-gr-announcement)）
 - [vLLM 首日支持 ERNIE 5.5 Flash Preview：插件部署与端到端推理加速](2026-11-24-ernie-5-5-flash-preview-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-24-ernie-5-5-flash-preview)）
 - [跳过 DRAM 层：MoRI UMBP 在 NVMe 上运行智能体 KV 缓存](2026-11-23-skip-the-dram-tier-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-23-skip-the-dram-tier)）
