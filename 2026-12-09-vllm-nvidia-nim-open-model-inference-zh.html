@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="vLLM 与 NVIDIA NIM 如何加速开放模型推理">
+  <title>vLLM 与 NVIDIA NIM 如何加速开放模型推理</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>vLLM 与 NVIDIA NIM 如何加速开放模型推理</h1>
+        <p class="original-title">How vLLM and NVIDIA NIM Accelerate Open Model Inference</p>
+        <div class="meta">
+          <span>作者：NVIDIA NIM 团队与 vLLM 团队</span>
+          <span>发布日期：2026-12-09</span>
+          <a href="https://vllm.ai/blog/2026-12-09-vllm-nvidia-nim-open-model-inference">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>vLLM 为多种开放语言模型和视觉语言模型的 NVIDIA NIM 部署提供推理引擎，包括 NVIDIA Nemotron 3.5 Super VL、MiniMax-M3、Qwen3.8-Flash-Next 和 Kimi K3。NVIDIA NIM 将 vLLM 与针对特定模型和 GPU 验证过的配置方案一并封装；如果存在兼容的优化配置，开发者可以直接从经过调优的服务配置起步。</p>
+<p><img src="assets/2026-12-09-vllm-nvidia-nim-open-model-inference/hero_vllm_nim.png" alt="vLLM 与 NVIDIA NIM：从 vLLM Recipes、经验证的 NIM 配置方案到企业级部署，加速开放模型推理"></p>
+<h2>社区部署配方与联合工程投入</h2>
+<p>开放模型权重发布后，每个团队紧接着都会面对一个棘手问题：怎样在自己的硬件上，针对自己的工作负载，高效运行并服务这个模型？以往，要回答这个问题，通常需要阅读模型卡片、反复猜测引擎参数、执行基准测试，再不断调整，直到结果达到可接受的水平。</p>
+<p>通过 <a href="https://recipes.vllm.ai/">vLLM Recipes</a>，社区为每个模型维护结构化的服务指南，明确给出特定模型与硬件目标所需的准确配置，覆盖 NVIDIA H100、H200、B200、B300 和 Grace Blackwell 系统。每份配方都会记录实际部署中真正重要的内容：量化格式、并行策略、上下文长度、是否采用推测解码，以及是否需要将预填充与解码分离部署。开发者只需选择模型和硬件目标，然后复制可以直接运行的 <code>vllm serve</code> 命令。配方还会以机器可读的 JSON 发布，供工具和智能体直接使用；<a href="https://github.com/vllm-project/vllm/blob/main/tools/recipes/README.md"><code>serve_with_recipe.sh</code></a> 则会在运行时获取最新配方，并一步启动推理引擎。</p>
+<p>这些配方所体现的性能，很大程度上来自 vLLM 与 NVIDIA 工程团队的联合开发。为了在 vLLM 中支持 NVIDIA Blackwell，双方工程师共同完成了<a href="https://vllm.ai/blog/2025-10-09-blackwell-inferencemax">一百多个拉取请求</a>，涵盖用于 FP8 注意力和 NVFP4 GEMM 的 FlashInfer 内核、MoE 后端、FP8 KV 缓存、异步调度以及分离式服务。因此，当一份配方要求在 B200 上使用 NVFP4 时，它不是一项目标设想，而是一条已经过测试的路径，底层采用了双方共同开发的内核。</p>
+<h2>将 vLLM Recipes 封装为 NVIDIA NIM 配置方案</h2>
+<p>经过性能优化的 NVIDIA NIM 微服务构建在 vLLM 及其社区配方之上，把已经测试过的服务配置转化为默认配置。自动优化工作流从 vLLM 引擎默认值、现有 NIM 配置方案和已发布的配方出发，对每一种模型与 GPU 组合进行调优，再将结果作为开箱即用、经过验证的 NIM 配置方案发布。</p>
+<p><img src="assets/2026-12-09-vllm-nvidia-nim-open-model-inference/vllm_nim_recipe_pipeline_nvidia.png" alt="引擎默认值、现有 NIM 配置和 vLLM Recipes 进入优化搜索流程，生成经过验证的 NIM 配置与调优后的部署方案，并将发现回馈上游"></p>
+<p>启动时，基于 vLLM 的 NIM 会使用<a href="https://docs.nvidia.com/nim/large-language-models/latest/deployment/model-profiles-and-selection.html">硬件感知的配置选择机制</a>，根据检测到的硬件选择配置方案，并使用其中的设置启动 vLLM。如果存在兼容的优化配置，NIM 可以自动选用。NVIDIA 还按模型、GPU、精度和张量并行度发布<a href="https://docs.nvidia.com/nim/large-language-models/latest/reference/support-matrix.html">已验证的配置</a>。</p>
+<h2>扩展能力与企业部署选项</h2>
+<p>对于同一个模型，交互式助手与批量生成服务可能需要不同的 vLLM 设置。采用分离式部署时，还要分别放置并扩缩预填充工作进程与解码工作进程。NVIDIA Dynamo 将这一方法扩展到 Kubernetes：团队可以从适配其模型、引擎和硬件的<a href="https://docs.nvidia.com/dynamo/kubernetes-deployment/deploy-models/model-deployment-guide">调优部署清单</a>开始。Dynamo 能够跨节点编排 vLLM 工作进程；如果没有匹配的配方，它还可以在集群现有硬件上对模型进行性能分析，帮助生成部署配置。</p>
+<p>需要服务自有模型权重的团队，可以使用<a href="https://catalog.ngc.nvidia.com/orgs/nim/nvidia/collections/certified-nim-model-free/-">不内置模型的 vLLM NIM 容器</a>，前提是容器中的 vLLM 版本支持相应模型架构。该容器提供与 OpenAI 兼容的 API 和 vLLM 原生指标，开发者也可以根据自己的工作负载调整 <a href="https://docs.nvidia.com/nim/large-language-models/latest/reference/advanced-configuration.html">vLLM 设置</a>。</p>
+<p>面向生产环境，NVIDIA 在经过验证的 NIM 版本中封装 vLLM，并提供<a href="https://docs.nvidia.com/nim/large-language-models/latest/about-nim-llm/enterprise-grade.html">漏洞扫描与修复</a>。<a href="https://docs.nvidia.com/nim/large-language-models/latest/about-nim-llm/nim-offerings.html">Production Branch 镜像</a>为受监管环境提供固定的软件基线和每月安全修复。使用 NIM Certified Production Branch 需要有效的 <a href="https://docs.nvidia.com/ai-enterprise/planning-resource/licensing-guide/latest/licensing.html">NVIDIA AI Enterprise 订阅</a>，其中包含企业支持服务。</p>
+<h2>回馈 vLLM 上游</h2>
+<p>这些工作也会回流到上游。团队在受支持的 NVIDIA GPU 上验证 NIM 配置方案，有助于发现 vLLM 中的问题，并找出实际运行效果良好的服务设置。将引擎修复贡献给 vLLM，再通过 vLLM Recipes 分享经过测试的配置，可以让社区在下一款开放模型发布时拥有更可靠的起点。</p>
+<h2>开始使用</h2>
+<ul>
+<li><strong>直接使用 vLLM 提供服务。</strong> 浏览 <a href="https://recipes.vllm.ai/">vLLM Recipes</a>，获取针对你的模型和硬件调优过的服务命令；也可以使用<a href="https://github.com/vllm-project/vllm/blob/main/tools/recipes/README.md">配方启动器</a>自动获取并运行配方。</li>
+<li><strong>使用 NVIDIA NIM 部署。</strong> 查看 <a href="https://docs.nvidia.com/nim/large-language-models/latest/reference/support-matrix.html">NIM 支持矩阵</a>中的已验证配置；也可以使用<a href="https://catalog.ngc.nvidia.com/orgs/nim/nvidia/collections/certified-nim-model-free/-">不内置模型的 vLLM NIM 容器</a>服务自己的模型权重。</li>
+</ul>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
