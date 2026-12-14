@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="vLLM 首日支持 Amazon Ergo">
+  <title>vLLM 首日支持 Amazon Ergo</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>vLLM 首日支持 Amazon Ergo</h1>
+        <p class="original-title">Day 0 support for Amazon Ergo on vLLM</p>
+        <div class="meta">
+          <span>作者：Inferact and Amazon Frontier Model Research</span>
+          <span>发布日期：2026-12-01</span>
+          <a href="https://vllm.ai/blog/2026-12-01-amazon-ergo">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p><img src="assets/2026-12-01-amazon-ergo/hero.png" alt="vLLM 首日支持 Amazon Ergo"></p>
+<p>我们与 Amazon Frontier Model Research（FMR）合作，在发布首日将 <strong>Amazon Ergo</strong> 引入 vLLM。Amazon Ergo 是一款总参数 1.1T、每 token 激活 55B 参数的稀疏混合专家（MoE）模型，支持 1M-token 上下文，面向长程推理和编程智能体。它结合了非门控 ReLU² 专家、逐专家 RMSNorm、3:1 的滑动窗口/全局 NoPE 注意力、262K 词表，以及原生的 5 层 DSpark 推测模型。</p>
+<h2>亮点</h2>
+<ul>
+<li><strong>架构：</strong> 总参数 1.1T、激活参数 55B；共 64 层，包括 1 个稠密层和 63 个 MoE 层。每个 MoE 层有 256 个非门控 ReLU² 路由专家（top-8）和 1 个共享专家；采用 3:1 的 SWA-512/全局 NoPE 注意力、262K 词表和 1M-token 上下文窗口。</li>
+<li><strong>量化：</strong> 同时发布预量化的 MXFP4（<code>Amazon-FMR/Ergo</code>）、MXFP8（<code>Amazon-FMR/Ergo-mxfp8</code>）和 BF16（<code>Amazon-FMR/Ergo-bf16</code>）检查点；BF16 版本可在加载时在线量化为 MXFP8。</li>
+<li><strong>硬件与并行策略：</strong> 已验证 NVIDIA GB300、GB200、B300 和单节点 8× H200 的 Day-0 配方，由定制 DeepGEMM MegaMoE 与 Marlin kernel 提供支持。</li>
+<li><strong>长上下文 KV cache：</strong> 只对全局层和草稿模型层使用 FP8 KV cache，在保持 BF16 准确率一致的同时，GPU KV 容量接近翻倍；再通过 <code>--draft-kv-pool</code> 隔离滑动窗口 DSpark 草稿 KV cache。</li>
+<li><strong>推测解码与强化学习：</strong> 原生 5 层 DSpark 草稿模型为 <code>Amazon-FMR/Ergo-dspark</code>。在 8× B300 上，默认 DSpark 几乎把单用户解码速度提高到 3 倍，并在 SPEED-Bench 并发 256 时实现 1.66 倍汇总吞吐量；可选的自适应验证进一步提高到 1.89 倍。SkyRL 也已支持 Day-0 LoRA 强化学习。</li>
+</ul>
+<h2>使用方法</h2>
+<p>Day-0 提供同时支持 <code>x86_64</code> 和 <code>arm64</code> 的预构建镜像：</p>
+<ul>
+<li><strong>NVIDIA：</strong> <code>vllm/vllm-openai:amazon-fmr-ergo</code></li>
+</ul>
+<p>全部配方默认启用 Rust 前端（<code>VLLM_USE_RUST_FRONTEND=1</code>）。在 <code>vllm/vllm-openai:amazon-fmr-ergo</code> 容器中，可使用下面的最小单节点 8× B300（TP8、EP8）命令。多 tray GB300/GB200、H200 和完整调优参数见 <a href="https://recipes.vllm.ai/Amazon-FMR/Ergo">Amazon Ergo 配方</a>：</p>
+<pre><code class="language-bash">export VLLM_USE_RUST_FRONTEND=1
+
+vllm serve Amazon-FMR/Ergo \
+    --tensor-parallel-size 8 \
+    --enable-expert-parallel \
+    --moe-backend deep_gemm_mega_moe \
+    --attention-backend FLASHINFER \
+    --attention-config &#39;{&quot;disable_flashinfer_q_quantization&quot;:true,&quot;use_trtllm_attention&quot;:true,&quot;flashinfer_balanced_decode&quot;:true,&quot;flash_attn_balanced_decode&quot;:true}&#39; \
+    --kv-cache-dtype fp8 \
+    --kv-cache-dtype-skip-layers sliding_window \
+    --draft-kv-pool \
+    --enable-batch-sharded-sampling \
+    --reasoning-parser ergo \
+    --tool-call-parser ergo --enable-auto-tool-choice \
+    --speculative-config &#39;{&quot;method&quot;:&quot;dspark&quot;,&quot;model&quot;:&quot;Amazon-FMR/Ergo-dspark&quot;,&quot;num_speculative_tokens&quot;:8,&quot;attention_backend&quot;:&quot;FLASH_ATTN&quot;,&quot;draft_sample_method&quot;:&quot;probabilistic&quot;,&quot;rejection_sample_method&quot;:&quot;block&quot;}&#39;
+</code></pre>
+<p>发送 chat completion 请求。如果多个 DP rank 位于 <code>vllm-router</code> 后方，应传入 <code>X-Session-ID</code>，把多轮会话固定在同一个 DP rank 上，以便复用前缀缓存：</p>
+<pre><code class="language-bash">curl http://localhost:8000/v1/chat/completions \
+  -H &#39;Content-Type: application/json&#39; \
+  -d &#39;{
+    &quot;model&quot;: &quot;Amazon-FMR/Ergo&quot;,
+    &quot;messages&quot;: [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;Refactor this module.&quot;}]
+  }&#39;
+</code></pre>
+<h3>支持的硬件配置</h3>
+<table>
+<thead>
+<tr>
+<th align="left">硬件</th>
+<th align="left">默认规模</th>
+<th align="left">并行策略</th>
+<th align="left">主要能力</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>GB300</strong></td>
+<td align="left">2 个 tray（8 张 GPU）；可选 4 个 tray</td>
+<td align="left">DP2×TP4、EP8（4 tray：DP4×TP4、EP16）</td>
+<td align="left">DeepGEMM MegaMoE；选择性 FP8 KV；<code>--draft-kv-pool</code></td>
+</tr>
+<tr>
+<td align="left"><strong>GB200</strong></td>
+<td align="left">2 个 tray（MXFP4）；4 个 tray（MXFP8/BF16）</td>
+<td align="left">DP2×TP4、EP8（4 tray：DP4×TP4、EP16）</td>
+<td align="left">DeepGEMM MegaMoE；选择性 FP8 KV</td>
+</tr>
+<tr>
+<td align="left"><strong>B300</strong></td>
+<td align="left">单节点（8 张 GPU）</td>
+<td align="left">TP8、EP8</td>
+<td align="left">DeepGEMM MegaMoE；选择性 FP8 KV；均衡解码</td>
+</tr>
+<tr>
+<td align="left"><strong>H200</strong></td>
+<td align="left">单节点（8 张 GPU，MXFP4）</td>
+<td align="left">DP2×TP4、EP8</td>
+<td align="left">Marlin W4A16；融合 Triton MXFP8 激活模拟</td>
+</tr>
+</tbody></table>
+<h2>实现细节</h2>
+<h3>模型架构</h3>
+<p><img src="assets/2026-12-01-amazon-ergo/figure-1-decoder-layer.png" alt="图 1：Amazon Ergo 解码器层，采用夹心式 RMSNorm 和保持方差的门控 FP32 残差"></p>
+<p>Amazon Ergo 是一个 64 层稀疏 MoE 解码器（<code>d_model = 8192</code>，<code>vocab = 262,144</code>），总参数 1,105.6B，每 token 激活约 55B。第 0 层是稠密 ReLU² MLP；第 1～63 层为 MoE，每层包含 256 个路由专家（top-8）和 1 个共享专家：</p>
+<table>
+<thead>
+<tr>
+<th align="left">组件</th>
+<th align="left">参数量</th>
+<th align="left">运行时精度</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">路由专家（63 × 256）</td>
+<td align="left">1,082.5B</td>
+<td align="left">MXFP4 / MXFP8（1×32 UE8M0）</td>
+</tr>
+<tr>
+<td align="left">注意力（64 层，GQA 64Q / 8KV）</td>
+<td align="left">9.7B</td>
+<td align="left">BF16</td>
+</tr>
+<tr>
+<td align="left">共享专家（63 个）</td>
+<td align="left">8.5B</td>
+<td align="left">BF16</td>
+</tr>
+<tr>
+<td align="left">Embedding 与 LM head（不共享权重）</td>
+<td align="left">4.3B</td>
+<td align="left">FP32</td>
+</tr>
+<tr>
+<td align="left">稠密 MLP（第 0 层）与归一化层</td>
+<td align="left">0.67B</td>
+<td align="left">BF16 / FP32</td>
+</tr>
+<tr>
+<td align="left"><strong>总计</strong></td>
+<td align="left"><strong>1,105.6B</strong></td>
+<td align="left"></td>
+</tr>
+</tbody></table>
+<p><strong>夹心式归一化与门控 FP32 残差。</strong> 每个注意力和 FFN block 都使用 FP32 的前置、后置 RMSNorm，并通过逐通道可学习门控参数 <code>s</code> 更新 FP32 残差流：<code>h &lt;- sigmoid(s) * post_norm(x) + sqrt(1 - sigmoid(s)^2) * h</code>。该设计使 64 层中的残差方差保持稳定。</p>
+<p><img src="assets/2026-12-01-amazon-ergo/figure-2-attention-block.png" alt="图 2：Amazon Ergo 注意力 block，采用逐 head Q/K RMSNorm，以及 3:1 的滑动窗口/全局 NoPE 周期"></p>
+<p><strong>3:1 混合 SWA-512/全局 NoPE 注意力。</strong> 每 4 层中的 3 层使用窗口为 512 token、带 FP32 RoPE 的滑动窗口注意力；第 4 层使用不含位置编码的全局注意力，共有 16 个全局层。所有层均使用逐 head Q/K RMSNorm。由于只有 16 层保存长距离 KV，1M 上下文的 KV 存储量只相当于全局注意力堆栈的四分之一。</p>
+<p><img src="assets/2026-12-01-amazon-ergo/figure-3-moe-block.png" alt="图 3：Amazon Ergo 的非门控 ReLU² MoE block，包含逐专家输出 RMSNorm 与单次启动的 DeepGEMM MegaMoE"></p>
+<p><strong>非门控 ReLU² MoE 与逐专家 RMSNorm。</strong> 路由专家和共享专家都使用双矩阵 <code>relu(x W_up)^2 W_down</code> FFN，通过 sigmoid 路由并重新归一化 top-8 权重。每个激活专家的输出会先使用该专家自己的可学习 scale 做 RMSNorm，然后才进行加权求和，因此 GEMM2 不能在归一化之前把路由权重折叠进去。</p>
+<p><strong>预量化 MXFP4/MXFP8 权重。</strong> 接近 98% 的权重位于路由专家中。Amazon 同时提供 MXFP4（626 GB）、MXFP8（1.17 TB）预量化版本，以及 BF16（2.22 TB，可在加载时量化为 MXFP8）。注意力和共享专家保持 BF16，262K embedding/LM head 保持 FP32。</p>
+<h3>优化</h3>
+<h4>Blackwell（GB300、GB200、B300）</h4>
+<ul>
+<li><strong>单次启动的 DeepGEMM MegaMoE：</strong> 标准 SwiGLU MoE kernel 无法表达 Ergo 的非门控 ReLU² 专家和逐专家输出 RMSNorm。在 Blackwell 上，每个 MoE 层只需一次 DeepGEMM MegaMoE 启动，即可融合对称内存 EP 分发/合并、MXFP4 或 MXFP8 路由专家、逐专家 RMSNorm 收尾和 BF16 共享专家；同时让残差流按 token 分片保留在各 TP rank 上，消除 MoE TP all-reduce。</li>
+<li><strong>预填充 GEMM 与 collective 融合：</strong> 在注意力边界，大规模预填充 step 会把按 token 分片的 all-gather 融合到 <code>wqkv</code>，并把 <code>wo</code> 与 NVSwitch reduce-scatter（GEMM-RS）融合，从而降低长提示词的预填充延迟，同时不影响解码性能。</li>
+<li><strong>选择性 FP8 KV cache 与独立草稿 KV 池：</strong> 只把 16 个全局目标模型层和 5 个 DSpark 草稿层的 KV 量化为 FP8；48 个滑动窗口层和 query 仍保持 BF16。这样在 BF16 准确率一致的前提下，GPU KV 容量扩大 <strong>1.91 倍</strong>。<code>--draft-kv-pool</code> 进一步把滑动窗口 DSpark 层放入独立 block pool，避免为匹配 16 层目标模型分组而进行 padding。</li>
+<li><strong>均衡解码、batch 分片采样与 Rust 前端：</strong> 均衡解码（<code>flashinfer_balanced_decode</code>，以及 B300 上的 FA4 balanced decode）可以避免混合长度 batch 中单个 1M 上下文请求阻塞其他 rank。面对 262K FP32 词表和 K=8 验证，<code>--enable-batch-sharded-sampling</code> 通过 all-to-all 在 TP rank 之间分片 logits；<code>vllm-rs</code> 则负责 tokenizer，以及 Ergo 的推理和工具调用解析器。</li>
+</ul>
+<h4>Hopper（H200）</h4>
+<p>使用预量化 MXFP4 检查点 <code>Amazon-FMR/Ergo</code> 时，单节点 8× H200 可以直接通过 Marlin W4A16 部署 Ergo，并搭配融合 Triton MXFP8 激活量化—反量化 kernel，以匹配参考激活数值。2 个 8× H200 节点的 MXFP8 配置也已验证。</p>
+<p>在 <code>vllm-router --policy sticky_least_loaded</code> 后方部署时，多轮轨迹会固定到一个 DP rank；对于 DeepSWE 等智能体工作负载，前缀缓存命中率约为 98%。</p>
+<h3>DSpark</h3>
+<p>Amazon Ergo 单独发布了一个 5 层滑动窗口 DSpark 草稿模型（<code>Amazon-FMR/Ergo-dspark</code>，SWA-32768，带已训练的置信度 head）。它使用概率式草稿和无损 block 拒绝采样，每次前向提出 8 个 token；<code>--draft-kv-pool</code> 会隔离其滑动窗口 KV cache。</p>
+<p><img src="assets/2026-12-01-amazon-ergo/figure-4-dspark-pareto.png" alt="图 4：8× NVIDIA B300 上的汇总输出吞吐量与每用户解码速度（TP8、EP8、MXFP4），比较 DSpark 固定 K=8、K=8 + 自适应验证和不使用推测解码，覆盖 c1～c256"></p>
+<p><em>图 4. 在 8× NVIDIA B300（TP8、EP8、MXFP4）上，每个并发等级 c1～c256 对应一个点，展示汇总输出吞吐量与每用户解码速度。</em></p>
+<iframe src="assets/2026-12-01-amazon-ergo/dspark-throughput.html" title="Amazon Ergo DSpark 吞吐量与每用户解码速度交互图" loading="lazy" style="display:block;width:100%;height:640px;border:1px solid #dce2ea;border-radius:12px"></iframe>
+
+<p><a href="assets/2026-12-01-amazon-ergo/dspark-throughput.html" target="_blank" rel="noopener">单独打开本地 DSpark 交互图</a></p>
+<p>在 8× B300（MXFP4、K=8）的 SPEED-Bench qualitative 测试中，DSpark 扩展了整条吞吐量—延迟 Pareto 前沿：</p>
+<ul>
+<li><strong>单用户（<code>c=1</code>）：</strong> 固定 K=8 把解码速度从 101.4 提高到 300.9 tok/s/user（2.97 倍）；K=8 + 自适应验证达到 301.9 tok/s/user（2.98 倍）。</li>
+<li><strong>高并发（<code>c=256</code>）：</strong> 固定 K=8 把汇总吞吐量从 7,600 提高到 12,590 tok/s（1.66 倍），每用户为 69.6 tok/s。batch 进入计算受限阶段后，自适应验证会裁剪低置信度尾部草稿 token，使汇总吞吐量进一步达到 14,368 tok/s：相对不使用推测解码为 1.89 倍；每用户速度达到 81.7 tok/s，相对不使用推测解码为 2.01 倍。与固定 K=8 相比，每用户速度提高 17.3%，汇总吞吐量提高 14.1%。</li>
+</ul>
+<p>Day-0 默认配方保持固定 K=8，使 <code>flashinfer_balanced_decode</code> 能继续用于混合长度、1M 上下文的智能体服务。对于计算受限的高并发工作负载，可以选择启用自适应验证。</p>
+<p>通过以下配置启用 DSpark；如需自适应验证，在 JSON 中增加 <code>&quot;enable_adaptive_verification&quot;:true</code>：</p>
+<pre><code class="language-bash">--speculative-config &#39;{&quot;method&quot;:&quot;dspark&quot;,&quot;model&quot;:&quot;Amazon-FMR/Ergo-dspark&quot;,&quot;num_speculative_tokens&quot;:8,&quot;attention_backend&quot;:&quot;FLASH_ATTN&quot;,&quot;draft_sample_method&quot;:&quot;probabilistic&quot;,&quot;rejection_sample_method&quot;:&quot;block&quot;}&#39; \
+    --draft-kv-pool
+</code></pre>
+<h2>vLLM 中的强化学习</h2>
+<p>vLLM 还支持 Amazon Ergo 的 Day-0 LoRA 强化学习：vLLM 作为 rollout 引擎，与 <a href="https://github.com/NovaSky-AI/SkyRL">SkyRL</a> 和 Megatron-Bridge 配合，在共置的 16 个 GB200 tray（64 张 GPU）上运行。</p>
+<p>rollout 侧使用 4 个 DP4×TP4 vLLM 引擎，通过 Rust 前端部署 MXFP8 专家，启用 DSpark 推测解码（<code>K=7</code>），并在基础模型上应用 LoRA adapter。训练侧使用相匹配的 Triton kernel，通过 Megatron-Bridge 更新 adapter，重放 rollout 中的 MoE 路由（R3），应用 token 级截断重要性采样（truncated importance sampling，TIS），并在每个 step 后通过 NCCL 把更新后的 LoRA 权重同步回 vLLM。</p>
+<p>在端到端验证中，团队使用 DAPO-Math-17K 训练了 50 个 step。AIME-2024 准确率（<code>mean@8</code>，每个回答最多 4K token）从 step 0 的 30.4% 提高到 step 50 的 37.5%，增加 7.08 个百分点；step 40 的峰值为 38.8%。整个运行过程中，在线训练—推理 log-probability MAE 始终稳定在约 0.027。</p>
+<p>实现细节和启动脚本见 <a href="https://github.com/skyrl-project/SkyRL/pull/2841">SkyRL PR #2841</a>。验证版本为提交 <code>d62611d</code>；还需要在 <code>PYTHONPATH</code> 中提供包含 <code>megatron.bridge.models.ergo</code> 的 Megatron-Bridge build。</p>
+<p><img src="assets/2026-12-01-amazon-ergo/figure-5-skyrl-rl.png" alt="图 5：Amazon Ergo 在 SkyRL 上的 Day-0 LoRA 强化学习结果，包括 AIME-2024 准确率与在线训练—推理 log-probability MAE"></p>
+<h2>致谢</h2>
+<p>感谢 Amazon Frontier Model Research（FMR）团队和 vLLM 社区共同完成 Amazon Ergo 的 Day-0 支持。</p>
+<p>贡献者：</p>
+<ul>
+<li><strong>Inferact：</strong> David Cheung、Ao Shen</li>
+<li><strong>Amazon：</strong> Hao Liu、Younggyo Seo、Justin Chiu</li>
+</ul>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
