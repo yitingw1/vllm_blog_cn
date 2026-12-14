@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AMD Instinct GPU 上的 Qwen4-35B-A3B：Day-0 支持与性能优化">
+  <title>AMD Instinct GPU 上的 Qwen4-35B-A3B：Day-0 支持与性能优化</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">AMD Blog · 中文翻译</div>
+        <h1>AMD Instinct GPU 上的 Qwen4-35B-A3B：Day-0 支持与性能优化</h1>
+        <p class="original-title">Qwen4-35B-A3B on AMD Instinct GPUs: Day 0 support and optimization</p>
+        <div class="meta">
+          <span>作者：Hongxia Yang、Bill He、Haonan Wang、Lingpeng Jin、Jacky Zhao、Bowen Bao、Andy Luo、Peng Sun、Chuan (Richard) Li</span>
+          <span>发布日期：2026-12-04</span>
+          <a href="https://www.amd.com/en/developer/resources/technical-articles/2026/day-0-support-for-qwen-4-0-on-amd-instinct-gpus.html">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 4 日</p>
+<p><img src="assets/2026-12-04-day-0-support-for-qwen-4-0-on-amd-instinct-gpus/01-header-qwen-1200x628.jpg" alt="Qwen4-35B-A3B 在 AMD Instinct GPU 上的 Day-0 支持与优化"></p>
+<h4>要点速览</h4>
+<ul>
+<li>Qwen4-35B-A3B 是 Qwen4 系列首个开放模型：它是一款原生多模态 MoE，激活参数量为 3B，带有 N-gram embedding、内置多 token 预测（Multi-Token Prediction，MTP）和 1M token 上下文。无论使用 BF16 还是 FP8 checkpoint，发布首日即可通过 vLLM 或 ATOM 在单张 AMD Instinct™ MI350X 或 MI355X GPU 上运行。</li>
+<li>两个 checkpoint 都通过 AITER 的 MXFP4 融合 MoE 内核运行路由专家；在 vLLM 中，只需一个参数即可在模型加载时完成量化。64 路并发请求下，MXFP4 专家的输出吞吐量比 BF16 专家高 54%。</li>
+<li>vLLM：模型每个 token 仅激活 3B 参数，但通用 ROCm 路径的一次 decode step 约需启动 1,000 个小 kernel。新的 <code>--monokernel</code> 模式把 40 层压缩为 12 次持久化 FlyDSL kernel 启动，支持最多 16 行的 step；单请求时每 token 解码延迟降低 30%，4 请求时降低 33%。</li>
+<li>vLLM：使用 3 个 draft token 的 MTP 会遵循目标模型的量化覆盖规则，并为 draft <code>lm_head</code> 使用 FP8。面向 hyper-connection、稀疏注意力和线性注意力的模型专用 FlyDSL kernel，使 128K token 的 prefill 速度提升到 1.37 倍。</li>
+<li>vLLM 综合结果：本文配方相对 Day-0 基线，在单请求下将输出吞吐量提升到 1.47 倍，在 4 请求下提升到 1.72 倍；完整的 1M token 上下文可装入单张 GPU。</li>
+<li>ATOM：使用 3 个 draft token 的 MTP 为每个请求维护一份循环状态，并在 FP8 KV cache 旁保留 BF16 draft cache。相较于不使用 MTP 的解码，单请求输出吞吐量提升到 1.55 倍，4 请求提升到 1.80 倍。</li>
+<li>ATOM：融合 hyper-connection kernel 已覆盖该模型的张量形状；不启用推测解码时，单请求输出吞吐量提升到 1.16 倍，2 请求提升到 1.18 倍。</li>
+<li>下文分别给出两个推理引擎、两个 checkpoint 的服务命令。</li>
+</ul>
+<h2>简介</h2>
+<p>我们宣布 Qwen4-35B-A3B 在 AMD Instinct MI350 系列 GPU 上获得 AMD 推理软件栈的 Day-0 支持：ROCm™ 版 vLLM 与 AMD 推理引擎 ATOM 均可运行该模型，两者都基于 ROCm，并使用 AITER 和 FlyDSL kernel。Qwen4-35B-A3B 是 Qwen4 系列首个开放模型。它是一款原生多模态 Mixture-of-Experts（MoE）模型，总参数量为 35B、每个 token 激活 3B 参数，另有一张 20B 参数的 N-gram embedding 表和一个 2B 参数的多 token 预测（MTP）模块。模型原生支持 1M token 上下文、可选择推理强度的内置推理能力，以及原生工具调用。</p>
+<p>这个规模的模型就是为单 GPU 部署而设计的。一张配备 288 GB HBM3E 的 MI350X 或 MI355X，可以同时容纳 BF16 checkpoint、MTP 模块、视觉编码器和完整的 1M token KV cache。不过，高效运行它与运行前沿规模的 MoE 是两类不同的问题。由于每个 token 仅激活 3B 参数，每个 decode step 的算术量很小，却要通过大量细粒度操作来完成：</p>
+<ul>
+<li>线性注意力的循环计算；</li>
+<li>稀疏注意力 indexer；</li>
+<li>256 专家路由器；</li>
+<li>包围每个子层的四路门控残差连接。</li>
+</ul>
+<p>本文将介绍：</p>
+<ul>
+<li>如何把架构的各个部分映射到 MI350 系列 kernel；</li>
+<li>如何在加载模型时把专家量化为 MXFP4；</li>
+<li>vLLM 中 <code>--monokernel</code> 的持久化解码路径；</li>
+<li>vLLM 的 MTP 修复和模型专用 prefill kernel；</li>
+<li>ATOM 集成；</li>
+<li>两个推理引擎、两个 checkpoint 的服务配方。</li>
+</ul>
+<h2>Qwen4-35B-A3B 架构概览</h2>
+<p>Qwen4-35B-A3B 使用 Qwen3.8-Flash-Next 首次引入的 Qwen4 架构。对推理而言，以下五项特性最关键：</p>
+<ul>
+<li><strong>三层线性注意力加一层稀疏注意力。</strong> 40 层组成 10 个 block，每个 block 包含三层 <a href="https://arxiv.org/abs/2412.06464">Gated DeltaNet</a>（GDN）和一层 Qwen Sparse Attention（QSA）。GDN 把上下文压缩到固定大小的循环状态中，因此只有 10 个 QSA 层需要保存 KV cache。</li>
+<li><strong>Qwen Sparse Attention。</strong> Indexer 以 4-token block 为单位对上下文评分。随后，每个 query 关注得分最高的 512 个 block 以及当前尚未填满的 block；模型包含 16 个 query head 和 2 个 KV head，head dimension 为 256。注意力每次读取的预算固定在约 2,050 个位置，因此 decode 成本几乎不随上下文长度增长。</li>
+<li><strong>每层都有 MoE。</strong> 每层包含 256 个路由专家，每个 token 激活其中 8 个专家（intermediate size 为 512），另有一个带门控的共享专家。</li>
+<li><strong>门控残差连接。</strong> 残差路径包含 4 路 stream，也就是 <a href="https://arxiv.org/abs/2409.19606">hyper-connection</a>。每个注意力和 MoE 子层周围都有一个 rank-256 gate：先把多路 stream 混合为子层输入，再把输出写回这些 stream。一次 decode step 会经过 78 个这样的连接点。</li>
+<li><strong>N-gram embedding 与 MTP。</strong> 在第 2 层，模型会从一张保存在主机内存中的 20B 参数表里查找经过哈希的 bigram 和 trigram。一个 MTP 层会在每一步提出 3 个 draft token，再由主模型并行验证。</li>
+</ul>
+<h2>AMD Instinct GPU 的 Day-0 支持</h2>
+<p>Qwen4-35B-A3B 从发布首日起，就能通过 vLLM 和 ATOM 两个推理引擎在 AMD Instinct MI350 系列 GPU 上运行。两者都可以用单张 MI350X GPU 服务该模型。</p>
+<h4>支持的 checkpoint</h4>
+<table>
+<thead>
+<tr>
+<th>Checkpoint</th>
+<th>路由专家</th>
+<th>其余部分</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Qwen4-35B-A3B（BF16）</td>
+<td>文件中为 BF16，加载时量化为 OCP MXFP4（vLLM：<code>--quantization mxfp4</code>）</td>
+<td>保持 BF16，按原精度运行</td>
+</tr>
+<tr>
+<td>Qwen4-35B-A3B-FP8</td>
+<td>文件中为 block FP8，加载时重新量化为 OCP MXFP4（vLLM：<code>--quantization-config '{"moe":"mxfp4"}'</code>）</td>
+<td>保持 checkpoint 原有的 block FP8</td>
+</tr>
+</tbody></table>
+<p>两个 checkpoint 都包含 MTP 模块，也都会默认加载视觉编码器。FP8 checkpoint 可以直接使用文件中自带的专家权重运行；不过，本文配方会把专家转换为 MXFP4，原因见下一节。</p>
+<h2>使用 vLLM 服务模型</h2>
+<h3>优化内容</h3>
+<p><strong>MXFP4 路由专家。</strong> 低并发时，专家权重格式的影响很小：整个 step 受 kernel launch 开销限制，专家计算只占其中一小部分。从 16 路并发开始，融合 MoE 在每一步都会读取 256 个专家中的大多数专家（64 个 token 会触及其中 222 个），瓶颈转为显存带宽，因此权重格式会直接决定吞吐量。</p>
+<p>64 路请求下，MXFP4 专家的输出吞吐量比 BF16 专家高 54%，比 checkpoint 原始的 block FP8 专家高 31%。继续调优 BF16 和 block FP8 的 MoE 查表实现也无法消除这一差距，因为 BF16 kernel 已经接近 GPU 显存带宽上限。因此，本文配方在加载两个 checkpoint 时都把路由专家量化为 MXFP4，同时让注意力层和其他所有线性层保持 checkpoint 原有精度。</p>
+<p><strong>融合 hyper-connection 连接点。</strong> 未融合时，一次 step 中的 78 个门控残差连接点，每个都需要三个小 kernel 和两个 BF16 GEMM。新的 FlyDSL kernel 把一个连接点融合为：不超过 16 行的 step 仅需两次启动，不超过 256 行时仅需四次启动。step 只有一行时，单个连接点耗时降低 36%。</p>
+<p><strong>基于 FlyDSL 的稀疏注意力。</strong> QSA decode 直接从 vLLM 的 paged KV cache 中原地读取被选中的 KV block。在 128K 上下文下，对单请求、4 行的 MTP 验证 step，FlyDSL kernel 的速度是 Triton 实现的 2.1 倍。Indexer 则使用 AITER 的 MFMA scorer 对 key 评分。</p>
+<p><strong><code>--monokernel</code>：40 层只需 12 次 kernel 启动。</strong> 对纯解码或纯 MTP 验证 step，只要行数不超过 16，<code>--monokernel</code> 就会把一段连续层整体放进一次持久化 FlyDSL kernel 启动中。每次启动使用 256 个 workgroup，每个计算单元一个，并覆盖这些层中的全部计算：</p>
+<ul>
+<li>GDN projection 和循环状态的原地更新；</li>
+<li>门控残差连接点；</li>
+<li>路由器、MXFP4 MoE 和共享专家；</li>
+<li>对每个 QSA 层，覆盖其 output projection 和 MoE 部分。</li>
+</ul>
+<p>40 层由此压缩为 12 次 kernel 启动。在这些启动之间，vLLM 只保留 QSA projection、indexer 和稀疏注意力。Embedding、最终的 stream mixing 和 MTP draft 也仍由 vLLM 执行，所有计算都处在同一张完整 CUDA Graph 中。行数更宽的 step、混合 step 和 prefill 会自动回退到标准编译路径，因此可以对所有工作负载持续开启这个参数。</p>
+<p>下图展示在 1、4、8、16 个请求下，开启 <code>--monokernel</code> 后的 TPOT 中位数相对于标准编译路径的比例。</p>
+<p><img src="assets/2026-12-04-day-0-support-for-qwen-4-0-on-amd-instinct-gpus/02-figure1.jpg" alt="图 1：开启 --monokernel 后，相对于标准编译路径的每输出 token 时间中位数。"></p>
+<p><em>图 1：单张 MI350X、MXFP4 专家、未启用推测解码、随机 1K token 输入/1K token 输出时，开启 <code>--monokernel</code> 后的每输出 token 时间（TPOT）中位数，相对于标准编译路径的比例。step 越小，收益越大；行数逐渐接近 16 行上限时，收益会收窄。</em></p>
+<p>启用 MTP 后，<code>--monokernel</code> 可将单请求验证 step 的耗时降低 27%。FP8 checkpoint 的专家转换为 MXFP4 后，也会使用同一组 kernel；即使视觉编码器保持加载状态，这些 kernel 仍然生效。启用图像输入时，单请求的推测 step 比标准路径缩短 22%。</p>
+<p><strong>MTP。</strong> 使用 3 个 draft token 的 MTP 是单项收益最大的解码优化，以下两项修改进一步扩大了收益：</p>
+<ul>
+<li><strong>Draft 模型遵循目标模型的量化覆盖规则。</strong> 修复前，draft 模型继承了 <code>--quantization mxfp4</code>，却没有继承“仅量化路由专家”的逐层覆盖规则，结果把自己的 projection 也量化成了 4-bit 权重和激活。修复后，draft token 在真实文本上的平均接受长度提升 6%；输出吞吐量在单请求下提升 6%，在 16 请求下提升 15%。这个问题并非 ROCm 独有：任何通过逐层量化覆盖规则服务的 MTP 模型都会受到影响。</li>
+<li><strong>FP8 draft <code>lm_head</code>。</strong> 包含 248,320 行的 <code>lm_head</code> 会在一个推测 step 中运行四次，分别对应三次 draft 和一次验证。在推测配置中设置 <code>draft_lm_head_quantization: fp8</code> 后，每次 draft 调用耗时减半，单请求推测 step 缩短 5%，接受长度不变。</li>
+</ul>
+<p><strong>Prefill。</strong> 当采用 8,192-token chunk 时，同一批算子进入计算密集区间，模型专用 kernel 能直接带来收益。以下三项修改替换了通用路径：</p>
+<ul>
+<li>BF16 QSA 稀疏 prefill：在每个 tile 所选 block 的并集上原地读取 K 和 V。根据 prefix 长度不同，单次调用比 Triton 快 3.1 到 5.7 倍；</li>
+<li>融合 GDN chunked prefill：每层只启动一次 kernel，原地更新状态，不需要 staging copy；</li>
+<li>使用 AITER 的 FlyDSL scorer 执行 indexer 评分。</li>
+</ul>
+<p>在单张 MI355X 上，以 16 路并发处理 64 个长度为 128K token 的 prompt 时，基准测试整体加速到 1.37 倍，平均首 token 延迟（time to first token，TTFT）降低 27%。按本文配方启用 prefix caching 后，当一个 step 导出 prefix cache 状态时，也会使用融合 GDN kernel。这使冷启动的 8K-token prompt 的 TTFT 降低 9%。</p>
+<h3>运行方法</h3>
+<p>以下命令在单张 MI350X 或 MI355X 上的 ROCm vLLM 容器内执行。上游 vLLM 配方见 <a href="https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B">vLLM recipes：Qwen4-35B-A3B</a>；包含本文 Qwen4 支持的容器镜像为 <code>vllm/vllm-openai-rocm:qwen4</code>。</p>
+<pre><code class="language-bash">docker pull vllm/vllm-openai-rocm:qwen4
+docker run -it --device /dev/dri --device /dev/kfd \
+  --network host --ipc host --group-add video \
+  --cap-add=SYS_PTRACE --security-opt seccomp=unconfined \
+  --shm-size=64G -v /models:/models \
+  --entrypoint bash vllm/vllm-openai-rocm:qwen4
+</code></pre>
+<p><strong>配方 1：BF16 checkpoint。</strong> 路由专家在模型加载时量化为 MXFP4；<code>--quantization-config</code> 让其他所有线性层保持 BF16，MTP draft 也遵循这套配置。</p>
+<pre><code class="language-bash">VLLM_ROCM_USE_AITER=1 \
+vllm serve /models/Qwen4-35B-A3B \
+  --trust-remote-code --enable-prefix-caching \
+  --tensor-parallel-size 1 --max-model-len auto \
+  --quantization mxfp4 --quantization-config &#39;{&quot;linear&quot;:{&quot;activation&quot;:null,&quot;weight&quot;:null}}&#39; \
+  --speculative-config &#39;{&quot;method&quot;:&quot;mtp&quot;,&quot;num_speculative_tokens&quot;:3,&quot;index_share_for_mtp_iteration&quot;:true,&quot;draft_lm_head_quantization&quot;:&quot;fp8&quot;}&#39; \
+  --monokernel \
+  --enable-auto-tool-choice --tool-call-parser qwen4 --reasoning-parser qwen4
+</code></pre>
+<p><strong>配方 2：FP8 checkpoint。</strong> 命令主体相同，只需把模型路径换成 FP8 checkpoint。量化参数也从两个变为一个覆盖规则：把 block FP8 专家重新量化为 MXFP4，同时让其他层保持 checkpoint 原有的 FP8 精度。</p>
+<pre><code class="language-bash">VLLM_ROCM_USE_AITER=1 \
+vllm serve /models/Qwen4-35B-A3B-FP8 \
+  --trust-remote-code --enable-prefix-caching \
+  --tensor-parallel-size 1 --max-model-len auto \
+  --quantization-config &#39;{&quot;moe&quot;:&quot;mxfp4&quot;}&#39; \
+  --speculative-config &#39;{&quot;method&quot;:&quot;mtp&quot;,&quot;num_speculative_tokens&quot;:3,&quot;index_share_for_mtp_iteration&quot;:true,&quot;draft_lm_head_quantization&quot;:&quot;fp8&quot;}&#39; \
+  --monokernel \
+  --enable-auto-tool-choice --tool-call-parser qwen4 --reasoning-parser qwen4
+</code></pre>
+<p>注意事项：</p>
+<ul>
+<li><code>--monokernel</code> 支持不超过 16 行的 step：使用 MTP-3 时对应最多 4 个请求，不使用 MTP-3 时对应最多 16 个请求。更宽的 step 会自行回退到标准路径，因此无论并发量多少，都可以保持开启。遇到不支持的配置时，它会拒绝启动并列出原因，包括：使用 MI350 系列以外的 GPU、其他 tensor parallel size，或专家精度既不是 MXFP4 也不是 BF16。</li>
+<li><code>--max-model-len auto</code> 会在 KV cache 容量允许时启用完整的 1M token 窗口，并在日志中记录实际选择的长度。若要固定上限，请显式传入数值。</li>
+<li>对纯文本工作负载，可添加 <code>--language-model-only</code>，跳过视觉编码器，把更多显存留给 KV cache。</li>
+<li><code>--kv-cache-dtype fp8</code> 相比默认的 BF16 cache 可多容纳 47% 的 token，但在 1K 到 8K 上下文范围内速度会降低 1% 到 10%。只有确实需要更大容量时再使用。</li>
+</ul>
+<p>快速验证：</p>
+<pre><code class="language-bash">curl http://localhost:8000/v1/chat/completions -H &quot;Content-Type: application/json&quot; -d &#39;{
+  &quot;model&quot;: &quot;/models/Qwen4-35B-A3B&quot;,
+  &quot;messages&quot;: [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;What is 17*23? Answer briefly.&quot;}],
+  &quot;max_tokens&quot;: 2000, &quot;temperature&quot;: 0}&#39;
+</code></pre>
+<p>推理过程通过 <code>reasoning_content</code> 返回，答案 391 则位于 <code>content</code>。默认开启思考模式。可把 <code>reasoning_effort</code> 设为 <code>xhigh</code>、<code>high</code>（默认）或 <code>low</code>，也可以设为 <code>none</code> 关闭思考。</p>
+<h2>使用 ATOM 服务模型</h2>
+<p>ATOM 支持两个已发布的 checkpoint：Qwen4-35B-A3B（BF16）和 Qwen4-35B-A3B-FP8（block FP8），并支持文本与图像输入、工具调用、结构化输出和 MTP。默认情况下，ATOM 会按 checkpoint 发布时的精度加载：FP8 checkpoint 保留 block FP8 权重，包括路由专家；checkpoint 中没有量化的层则保持 BF16。使用 <code>--online_quant_config</code> 后，ATOM 会在加载时重新量化：路由专家和共享专家转换为 MXFP4，GDN 与注意力 projection 转换为 per-token FP8；hyper-connection、indexer、N-gram memory、视觉编码器、输出头和 MTP draft 则保持 BF16。</p>
+<h4>运行方法</h4>
+<p>以下命令在单张 MI355X GPU 上的 ATOM 容器内执行。</p>
+<pre><code class="language-bash">docker pull rocm/atom-dev:qwen4-35b-a3b-20261204
+docker run -it --device /dev/dri --device /dev/kfd \
+  --network host --ipc host --group-add video \
+  --cap-add=SYS_PTRACE --security-opt seccomp=unconfined \
+  --shm-size=64G -v /models:/models \
+  rocm/atom-dev:qwen4-35b-a3b-20261204
+</code></pre>
+<p><strong>配方 1：FP8 checkpoint。</strong> 权重按 checkpoint 原有格式运行，并使用 FP8 KV cache 和 MTP。</p>
+<pre><code class="language-bash">python -m atom.entrypoints.openai_server \
+  --model /models/Qwen4-35B-A3B-FP8 \
+  --trust-remote-code -tp 1 \
+  --kv_cache_dtype fp8 --index-cache-dtype bf16 --block-size 64 \
+  --method mtp --num-speculative-tokens 3
+</code></pre>
+<p><strong>配方 2：BF16 checkpoint。</strong> 把模型路径换为 BF16 checkpoint，并添加以下参数，在加载时把专家量化为 MXFP4，把 GDN 和注意力 projection 量化为 per-token FP8：</p>
+<pre><code class="language-bash">python -m atom.entrypoints.openai_server \
+  --model /models/Qwen4-35B-A3B \
+  --trust-remote-code -tp 1 \
+  --kv_cache_dtype fp8 --index-cache-dtype bf16 --block-size 64 \
+  --method mtp --num-speculative-tokens 3 \
+  --online_quant_config &#39;{&quot;global_quant_config&quot;:&quot;ptpc_fp8&quot;,&quot;layer_quant_config&quot;:{&quot;*mlp.experts*&quot;:&quot;mxfp4&quot;,&quot;*mlp.shared_expert*&quot;:&quot;mxfp4&quot;},&quot;exclude_layer&quot;:[&quot;lm_head&quot;,&quot;*mlp.gate&quot;,&quot;*shared_expert_gate&quot;,&quot;*hyper_connection*&quot;,&quot;*indexer*&quot;,&quot;*.ple.*&quot;,&quot;model.visual.*&quot;,&quot;mtp.*&quot;]}&#39;
+</code></pre>
+<p>快速验证：</p>
+<pre><code class="language-bash">curl http://localhost:8000/v1/chat/completions -H &quot;Content-Type: application/json&quot; -d &#39;{
+  &quot;model&quot;: &quot;/models/Qwen4-35B-A3B-FP8&quot;,
+  &quot;messages&quot;: [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;What is 17*23? Answer briefly.&quot;}],
+  &quot;max_tokens&quot;: 2000, &quot;temperature&quot;: 0}&#39;
+</code></pre>
+<h2>致谢</h2>
+<p>感谢 Qwen 和 Inferact 团队提供模型并开展 Day-0 协作，也感谢 AMD vLLM 与 ATOM 的贡献者为本次发布完成适配和优化。</p>
+<h2>测试配置与免责声明</h2>
+<p>vLLM 结果于 2026 年 12 月测得：使用一台包含 8 张 AMD Instinct MI350X 的节点中的单张 GPU，软件环境为 ROCm 10.0、PyTorch 2.13、Triton 3.8、AITER 0.1.29 和 FlyDSL 0.5.0，运行包含本文 Qwen4-35B-A3B 优化的 ROCm vLLM build。vLLM 的 128K prefill 结果使用一台 8× AMD Instinct MI355X 节点中的单张 GPU 测得，软件栈相同。</p>
+<p>ATOM 结果使用一台 8× AMD Instinct MI355X 节点中的单张 GPU测得，软件环境为 ROCm 7.2.4、PyTorch 2.10、Triton 3.9、FlyDSL 0.5.5，以及 v0.1.30 之后的 AITER main build；运行的 ATOM 镜像为 <code>rocm/atom-dev:qwen4-35b-a3b-20261204</code>，测试时间为 2026 年 12 月。Hyper-connection kernel、KV cache 和 GSM8K 的结果在同一节点上测得，但使用 11 月 30 日的 ATOM nightly 镜像（Triton 3.8、FlyDSL 0.5.3）。</p>
+<p>服务性能倍率来自 vLLM serving benchmark，使用长度精确固定的随机 prompt；kernel 性能倍率来自相同 GPU 上的 CUDA Graph replay。不同硬件、软件版本、配置或工作负载可能得到不同结果。本文数据仅用于说明，不构成性能保证。</p>
+<h2>附录：vLLM 参数与环境变量</h2>
+<table>
+<thead>
+<tr>
+<th>参数或变量</th>
+<th>设定值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>VLLM_ROCM_USE_AITER</code></td>
+<td><code>1</code></td>
+<td>为融合 MoE、GEMM、indexer scorer 和 GDN prefill 启用 AITER kernel</td>
+</tr>
+<tr>
+<td><code>--quantization mxfp4</code> + <code>--quantization-config '{"linear":{"activation":null,"weight":null}}'</code></td>
+<td>BF16 checkpoint</td>
+<td>加载时仅把路由专家量化为 MXFP4</td>
+</tr>
+<tr>
+<td><code>--quantization-config '{"moe":"mxfp4"}'</code></td>
+<td>FP8 checkpoint</td>
+<td>加载时把 block FP8 路由专家重新量化为 MXFP4</td>
+</tr>
+<tr>
+<td><code>--monokernel</code></td>
+<td>开启</td>
+<td>对不超过 16 行的 step 使用持久化 FlyDSL decode kernel；其他 step 自动回退</td>
+</tr>
+<tr>
+<td><code>draft_lm_head_quantization</code>（位于 <code>--speculative-config</code> 中）</td>
+<td><code>fp8</code></td>
+<td>为 MTP draft 的 <code>lm_head</code> 使用 FP8 权重</td>
+</tr>
+<tr>
+<td><code>index_share_for_mtp_iteration</code>（位于 <code>--speculative-config</code> 中）</td>
+<td><code>true</code></td>
+<td>MTP draft step 复用第一步的 indexer 选择结果</td>
+</tr>
+<tr>
+<td><code>--max-model-len</code></td>
+<td><code>auto</code></td>
+<td>KV cache 容量允许时使用完整 1M token 窗口，否则选择能够容纳的最大窗口</td>
+</tr>
+</tbody></table>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
