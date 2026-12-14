@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Qwen4-35B-A3B 登陆 vLLM：Day-0 支持">
+  <title>Qwen4-35B-A3B 登陆 vLLM：Day-0 支持</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>Qwen4-35B-A3B 登陆 vLLM：Day-0 支持</h1>
+        <p class="original-title">Qwen4-35B-A3B on vLLM: Day-0 Support</p>
+        <div class="meta">
+          <span>作者：vLLM Team and Inferact</span>
+          <span>发布日期：2026-12-04</span>
+          <a href="https://vllm.ai/blog/2026-12-04-qwen4-35b-a3b">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p><img src="assets/2026-12-04-qwen4-35b-a3b/hero.png" alt="Qwen4-35B-A3B 登陆 vLLM：由三个 Gated DeltaNet 层和一个 Qwen Sparse Attention 层组成的 block 重复 10 次"></p>
+<p>Qwen 今天发布了 Qwen4 系列首个开放模型 <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen4-35B-A3B</a>，vLLM 同步在 NVIDIA Blackwell 与 Hopper、AMD MI350X 与 MI355X，以及阿里巴巴平头哥镇武 PPU 上提供 Day-0 支持。</p>
+<p>Qwen4-35B-A3B 是一款多模态 MoE，总参数 35B、激活参数 3B，另有 20B 参数的 N-gram embedding 和 2B 参数的 MTP 模块，原生支持 1M-token 上下文。单张 B300 使用 FP8 检查点和推荐采样参数运行 SPEED-Bench 提示词时，单请求生成速度达到 514 tokens/s。</p>
+<h2>摘要</h2>
+<ul>
+<li><strong>单张 GPU 支持 1M 上下文。</strong> vLLM 把 20B 参数的 N-gram 表放在主机内存中，使模型和完整 1M-token 上下文可以同时装入一张 GPU。</li>
+<li><strong>每条 1M-token 上下文只需 8 GiB NVFP4 cache。</strong> 只有 10 个 Qwen Sparse Attention（QSA）层保留 KV cache，并使用模型训练时采用的 NVFP4 精度；30 个 Gated DeltaNet 层只维护固定大小状态。如果 40 层全部使用 BF16 全局注意力，同一上下文需要 80 GiB。</li>
+<li><strong>小模型会暴露系统开销。</strong> 激活参数只有 3B，CPU 工作、kernel 启动和采样在每个解码 step 中占比很高。vLLM 把后续 MTP 草稿 step 合并为一次 CUDA Graph 重放，把 top-k/top-p mask 分散到多个 SM，并通过 PDL 重叠相互依赖的 kernel。</li>
+<li><strong>发布首日即支持零不匹配强化学习。</strong> 在 NVIDIA GB200 上设置 <code>VLLM_BATCH_INVARIANT=1</code> 后，vLLM rollout 与 Megatron-LM（mLite）训练可得到逐 bit 一致的 logprob：10 个 DAPO RL step、682,536 个位置中，bit 不匹配数为 0。NVFP4 KV、FP8 indexer、MTP-3、前缀缓存和 CUDA Graph 仍全部启用；吞吐量保持在标准 RL rollout 的 92.7%，单张 GB200 达到 6,322 tokens/s。代码和配方见 <a href="https://github.com/Inferact/zero-mismatch-rl">Inferact/zero-mismatch-rl</a>。</li>
+</ul>
+<p>我们提供包含 Qwen4 支持的 Docker 镜像：NVIDIA 使用 <code>vllm/vllm-openai:qwen4</code>，AMD 使用 <code>vllm/vllm-openai-rocm:qwen4</code>。</p>
+<p>NVIDIA 启动命令：</p>
+<pre><code class="language-bash">docker run --gpus all --ipc=host -p 8000:8000 \
+  -v ~/.cache/huggingface:/root/.cache/huggingface \
+  -e VLLM_USE_RUST_FRONTEND=1 \
+  vllm/vllm-openai:qwen4 Qwen/Qwen4-35B-A3B-FP8 \
+  --trust-remote-code --enable-prefix-caching --max-model-len auto --disable-flashinfer-autotune \
+  --kv-cache-dtype nvfp4 --attention-config.indexer_kv_dtype fp8 \
+  --enable-auto-tool-choice --tool-call-parser qwen4 --reasoning-parser qwen4 \
+  --speculative-config &#39;{&quot;method&quot;:&quot;mtp&quot;,&quot;num_speculative_tokens&quot;:3,&quot;index_share_for_mtp_iteration&quot;:true}&#39;
+</code></pre>
+<p>在 AMD MI350X 和 MI355X 上，以下命令使用 AITER kernel 部署 BF16 检查点，并通过 <code>--quantization mxfp4</code> 在加载时把路由专家量化为 MXFP4：</p>
+<pre><code class="language-bash">docker run --device=/dev/kfd --device=/dev/dri --group-add video --ipc=host -p 8000:8000 \
+  -v ~/.cache/huggingface:/root/.cache/huggingface \
+  -e VLLM_USE_RUST_FRONTEND=1 -e VLLM_ROCM_USE_AITER=1 \
+  vllm/vllm-openai-rocm:qwen4 Qwen/Qwen4-35B-A3B \
+  --trust-remote-code --enable-prefix-caching --max-model-len auto --monokernel \
+  --quantization mxfp4 --quantization-config &#39;{&quot;linear&quot;:{&quot;activation&quot;:null,&quot;weight&quot;:null}}&#39; \
+  --enable-auto-tool-choice --tool-call-parser qwen4 --reasoning-parser qwen4 \
+  --speculative-config &#39;{&quot;method&quot;:&quot;mtp&quot;,&quot;num_speculative_tokens&quot;:3,&quot;index_share_for_mtp_iteration&quot;:true,&quot;draft_lm_head_quantization&quot;:&quot;fp8&quot;}&#39;
+</code></pre>
+<p><a href="https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8">FP8 检查点</a>包含 39.7 GB 模型权重和 20.5 GB N-gram 表；<a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">BF16 检查点</a>分别为 72.7 GB 和 41 GB。其他硬件命令见<a href="https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B">配方</a>。</p>
+<h2>模型架构</h2>
+<p>Qwen4-35B-A3B 采用 <a href="https://huggingface.co/Qwen/Qwen3.8-Flash-Next">Qwen3.8-Flash-Next</a> 的架构；vLLM 从 8 月起已通过 <a href="https://github.com/vllm-project/vllm/pull/53896">#53896</a> 支持该架构。</p>
+<iframe src="assets/2026-12-04-qwen4-35b-a3b/qwen4-arch.html" title="Qwen4-35B-A3B 模型架构" loading="lazy" style="display:block;width:100%;height:640px;border:1px solid #dce2ea;border-radius:12px"></iframe>
+
+<p><a href="assets/2026-12-04-qwen4-35b-a3b/qwen4-arch.html" target="_blank" rel="noopener">单独打开本地 Qwen4 架构可视化</a></p>
+<details><summary>查看静态备用图</summary><img src="assets/2026-12-04-qwen4-35b-a3b/fallback-arch.png" alt="Qwen4 架构可视化静态备用图"></details>
+<p><em>图 1. Qwen4-35B-A3B。左：完整模型；右：10 个 block 中的一个。</em></p>
+<p><strong>三个线性层后接一个稀疏注意力层。</strong> 40 层组成 10 个 block，每个 block 含 3 个 <a href="https://arxiv.org/abs/2412.06464">Gated DeltaNet</a> 层和 1 个 QSA 层；每层后都跟随一个 MoE，包含 256 个路由专家（top-8）和 1 个共享专家。Gated DeltaNet 把上下文压缩到固定大小状态，因此只有 QSA 层需要 KV cache。</p>
+<p><strong>Qwen Sparse Attention。</strong> indexer 使用 4 个 query head 和 1 个 key head，以每 4 个 token 为一组给上下文 block 打分。随后每个 query 关注得分最高的 512 个 block（共 2,048 个 token）以及当前未满 block。正式注意力包含 16 个 query head、2 个 KV head，head dimension 为 256。模型针对 NVFP4 KV cache 训练。</p>
+<p><strong>N-gram embedding。</strong> 在第 2 层，模型根据 hash 在 20B 参数表中查询 bigram 和 trigram，再通过门控投影和短卷积把结果合入残差流。每个 token 只读取少数几行。</p>
+<p><strong>门控残差。</strong> 残差由 4 条流组成。在每个注意力和 MoE 子层前后，rank-256 gate 会把这些流混合为输入，并把输出写回。</p>
+<p><strong>MTP。</strong> 一个为多 step 训练的 MTP 层，每个解码 step 提出 3 个草稿 token，由主模型验证。</p>
+<h2>在 vLLM 中部署 Qwen4</h2>
+<p><strong>NVFP4 稀疏注意力。</strong> Qwen4 针对 NVFP4 KV cache 训练，其大小仅为 BF16 的约 1/3.6。vLLM 在 SM89、SM90、SM10x 和 SM12x 上均以 NVFP4 部署。结合 Gated DeltaNet 后，一条 1M-token 上下文只需 8 GiB。</p>
+<p>这些 kernel 来自 <a href="https://github.com/flashinfer-ai/flashinfer">FlashInfer</a>：在 SM10x（数据中心 Blackwell）上，小 batch 解码使用 CAKE <code>tcgen05</code> kernel，其余情况使用 PrimTS；SM89 与 SM90（Ada 和 Hopper）使用 FlashInfer 稀疏分页注意力；SM12x（RTX Pro Blackwell）使用 CAKE。</p>
+<p><strong>主机内存中的 N-gram 表。</strong> FP8 检查点中的 N-gram 表如果放在 GPU，会占用 20.5 GB。vLLM 将其保存在 pinned 主机内存。每个 token 只读取少量行；在 NVIDIA 上，vLLM 会使用独立 stream，在 N-gram 层之前的层运行期间并行 gather 所需数据。</p>
+<p><strong>AMD MI350X 与 MI355X。</strong> QSA 和预填充使用 <a href="https://github.com/ROCm/aiter">AITER</a> 与 <a href="https://github.com/ROCm/FlyDSL">FlyDSL</a> kernel；<code>--monokernel</code> 把小规模解码 step 作为持久化 kernel 启动执行。</p>
+<p><strong>阿里巴巴平头哥镇武。</strong> 平头哥团队通过 <a href="https://github.com/vllm-project/vllm-sail">vllm-sail</a> 插件，在镇武 PPU 上支持 Qwen4-35B-A3B：单张 M890 使用 TP1，两张 810E 使用 TP2 和专家并行。命令见<a href="https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B">配方</a>。</p>
+<h2>小模型使系统开销更加突出</h2>
+<p>激活参数只有 3B 时，一个解码 step 很短。单请求运行在一张 B300 上时，主模型验证 4 个位置、MTP 层提出 3 个草稿 token，总计约 4 ms。在这种尺度下，模型计算周围的所有工作都会反映到延迟中：step 之间的 CPU 工作、kernel 之间的启动间隙以及采样。大部分优化都集中在削减这些开销。</p>
+<p><strong>用一次 CUDA Graph 重放完成后续 MTP 草稿 step。</strong> 第一个草稿 step 会运行 MTP 层的 indexer 并提出 token 1；step 2 和 3 复用该 token 选择，但仍需要新的 indexer 元数据。过去 vLLM 会在 step 之间由 CPU 重建元数据，导致 GPU 空闲，而且每个 step 都要单独启动 graph。现在 vLLM 通过 <a href="https://github.com/vllm-project/vllm/pull/58449">#58449</a> 在 GPU 上原地更新元数据，使 step 2 和 3 可以合并为一次 CUDA Graph 重放。</p>
+<iframe src="assets/2026-12-04-qwen4-35b-a3b/qwen4-mtp-graph.html" title="MTP 草稿 step 优化前后对比" loading="lazy" style="display:block;width:100%;height:420px;border:1px solid #dce2ea;border-radius:12px"></iframe>
+
+<p><a href="assets/2026-12-04-qwen4-35b-a3b/qwen4-mtp-graph.html" target="_blank" rel="noopener">单独打开本地 MTP CUDA Graph 可视化</a></p>
+<details><summary>查看静态备用图</summary><img src="assets/2026-12-04-qwen4-35b-a3b/fallback-mtp.png" alt="MTP CUDA Graph 可视化静态备用图"></details>
+<p><em>图 2. 原地更新元数据前后，MTP 草稿 step 2 和 3 的执行方式。</em></p>
+<p><strong>并行采样 mask。</strong> 对如此小的模型，采样在 step 中占有可观比例。Qwen4 使用 top-k 20 和 top-p 0.95；MTP 验证必须在拒绝采样前精确应用两种 mask。旧 kernel 每个 token 只启动一个 program，因此验证 4 个位置时最多只能使用 B300 的 148 个 SM 中的 4 个。新 kernel 把每个 token 的词表拆分给多个 program，并保持结果精确一致，详见 <a href="https://github.com/vllm-project/vllm/pull/66792">#66792</a>。</p>
+<p><strong>PDL。</strong> 解码由一串短小且相互依赖的 kernel 组成，因此 vLLM 使用 <a href="https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/programmatic-dependent-launch.html">programmatic dependent launch</a> 让它们重叠执行。在这些链条中，每个 kernel 都会把不依赖前驱结果的工作移动到 <code>griddepcontrol.wait</code> 之前，并在安全的最早时间调用 <code>griddepcontrol.launch_dependents</code>。</p>
+<ul>
+<li><strong>门控残差：</strong> 每个子层之前，4 条残差流依次经过 combine + RMSNorm、带 SiLU 的 down-projection，以及与 gate 混合的 up-projection；如果下一个子层是 MoE，后续 kernel 是 router GEMM。combine-and-norm 在自身 wait 后立即发出信号，使 down-projection 在它执行时就能启动并准备。up-projection 先加载权重并发出信号，之后才等待 down-projection；router GEMM 也会在自身 wait 之前预取权重。同一时刻有 3 个 kernel 常驻：即将完成的 down-projection、等待它的 up-projection，以及正在加载权重的 router。</li>
+<li><strong>Gated DeltaNet：</strong> 执行链依次为投影、卷积、递归和输出投影。卷积会在等待前加载权重、bias 和状态历史，并在完成 store 后才发出信号，避免递归 block 提前占用它仍需要的 SM。递归 kernel 在等待前读取元数据，并依据状态布局提前搬运一部分递归状态。</li>
+</ul>
+<iframe src="assets/2026-12-04-qwen4-35b-a3b/qwen4-pdl.html" title="门控残差链上的 PDL" loading="lazy" style="display:block;width:100%;height:500px;border:1px solid #dce2ea;border-radius:12px"></iframe>
+
+<p><a href="assets/2026-12-04-qwen4-35b-a3b/qwen4-pdl.html" target="_blank" rel="noopener">单独打开本地 PDL 可视化</a></p>
+<details><summary>查看静态备用图</summary><img src="assets/2026-12-04-qwen4-35b-a3b/fallback-pdl.png" alt="PDL 可视化静态备用图"></details>
+<p><em>图 3. 一个 4-token 验证 step 中，MoE 层之前门控残差链上的 PDL。</em></p>
+<p>单张 B300 使用 FP8 检查点和上述命令时：</p>
+<table>
+<thead>
+<tr>
+<th align="right">并发请求数</th>
+<th align="right">每请求输出 tokens/s</th>
+<th align="right">P50 TPOT</th>
+<th align="right">P50 TTFT</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">1</td>
+<td align="right">514</td>
+<td align="right">1.91 ms</td>
+<td align="right">46 ms</td>
+</tr>
+<tr>
+<td align="right">4</td>
+<td align="right">336</td>
+<td align="right">2.81 ms</td>
+<td align="right">62 ms</td>
+</tr>
+</tbody></table>
+<p><em>SPEED-Bench qualitative 提示词；temperature 1.0、top-p 0.95、top-k 20。MTP 每 step 提出 3 个 token；单请求时平均每 step 接受 2.25 个 token。</em></p>
+<h2>零不匹配强化学习</h2>
+<p>关闭 batch invariance（<code>VLLM_BATCH_INVARIANT=0</code>，BI off）时，Qwen4-35B-A3B 在 vLLM rollout 与训练器之间有 97.8% 的生成 token 发生差异：4,096 个 token 中有 4,005 个不一致，<code>max_abs = 2.84</code>。</p>
+<p>使用 <a href="https://github.com/Inferact/zero-mismatch-rl/tree/main/skill">Inferact/zero-mismatch-rl</a> 中的工作流 skill，团队在 NVIDIA GB200 上完成了 Day-0 逐 bit 一致强化学习（<code>VLLM_BATCH_INVARIANT=1</code>，BI on），原生集成 SkyRL、vLLM 和 Megatron-LM（mLite），并继续启用全部推荐服务特性：BF16 权重、NVFP4 KV cache、FP8 QSA indexer、MTP-3、前缀缓存和 CUDA Graph。</p>
+<iframe src="assets/2026-12-04-qwen4-35b-a3b/qwen4-zero-mismatch-rl.html" title="Qwen4-35B-A3B 零不匹配强化学习一致性和吞吐量" loading="lazy" style="display:block;width:100%;height:480px;border:1px solid #dce2ea;border-radius:12px"></iframe>
+
+<p><a href="assets/2026-12-04-qwen4-35b-a3b/qwen4-zero-mismatch-rl.html" target="_blank" rel="noopener">单独打开本地零不匹配强化学习可视化</a></p>
+<details><summary>查看静态备用图</summary><img src="assets/2026-12-04-qwen4-35b-a3b/fallback-rl.png" alt="零不匹配强化学习可视化静态备用图"></details>
+<p><em>图 4. 左：在 8× GB200 上运行 10 个 DAPO-Math-17K 训练 step，rollout 与训练器在 682,536 个位置中 bit 不匹配数保持为 0；BI=0 时不匹配率为 97.8%。右：单张 GB200 上 BI=1 与 BI=0 的配对服务吞吐量。</em></p>
+<p>在单张 GB200 上使用 BF16 权重、NVFP4 KV、FP8 indexer、MTP-3、前缀缓存和 CUDA Graph，仅切换 <code>VLLM_BATCH_INVARIANT</code>：</p>
+<table>
+<thead>
+<tr>
+<th>工作负载（1× GB200，TP1）</th>
+<th align="right">BI off</th>
+<th align="right">BI on</th>
+<th align="right">BI on / BI off</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RL rollout（512 输入 / 2048 输出，c=32）</td>
+<td align="right">6,821 tok/s</td>
+<td align="right">6,322 tok/s</td>
+<td align="right">92.7%</td>
+</tr>
+<tr>
+<td>RL rollout（512 输入 / 2048 输出，c=64）</td>
+<td align="right">9,966 tok/s</td>
+<td align="right">8,894 tok/s</td>
+<td align="right">89.2%</td>
+</tr>
+<tr>
+<td>未缓存 8K 输入 / 1K 输出（c=1 / c=32）</td>
+<td align="right">701 / 4,251 tok/s</td>
+<td align="right">620 / 3,375 tok/s</td>
+<td align="right">88.5% / 79.4%</td>
+</tr>
+</tbody></table>
+<p>所有代码、配方和 skill 均位于 <a href="https://github.com/Inferact/zero-mismatch-rl">Inferact/zero-mismatch-rl</a>，其中包含 <a href="https://github.com/Inferact/zero-mismatch-rl/tree/vllm/qwen4-35b-a3b">vLLM</a>、<a href="https://github.com/Inferact/zero-mismatch-rl/tree/megatron/qwen4-35b-a3b">Megatron-LM/mLite</a> 和 <a href="https://github.com/Inferact/zero-mismatch-rl/tree/skyrl/qwen4-35b-a3b">SkyRL</a> 分支。</p>
+<h2>API 使用方法</h2>
+<p>Qwen4 默认启用推理。可以在 <code>chat_template_kwargs</code> 中设置 <code>reasoning_effort</code>（<code>xhigh</code>、<code>high</code> 或 <code>low</code>），也可以通过 <code>enable_thinking: false</code> 关闭推理：</p>
+<pre><code class="language-python">from openai import OpenAI
+
+client = OpenAI(base_url=&quot;http://localhost:8000/v1&quot;, api_key=&quot;EMPTY&quot;)
+resp = client.chat.completions.create(
+    model=client.models.list().data[0].id,
+    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;Give me three primes above 100.&quot;}],
+    temperature=1.0,
+    top_p=0.95,
+    extra_body={&quot;top_k&quot;: 20, &quot;chat_template_kwargs&quot;: {&quot;reasoning_effort&quot;: &quot;high&quot;}},
+)
+print(resp.choices[0].message.content)
+</code></pre>
+<h2>致谢</h2>
+<p>感谢 Qwen 团队发布 Qwen4-35B-A3B 并与我们合作完成 Day-0 支持；感谢 AMD 提供支持 MI350X 和 MI355X 的 AITER 与 FlyDSL kernel；感谢阿里巴巴平头哥团队支持镇武 PPU；感谢 FlashInfer 团队提供 NVFP4 稀疏注意力 kernel；也感谢 vLLM 社区此前完成的上游工作，为这些优化奠定基础。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。原站可视化已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
