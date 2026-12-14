@@ -16,6 +16,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 - [vLLM-Omni 中的 MixFusion：面向扩散模型服务的混合分辨率批处理](2026-12-07-mixfusion-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-07-mixfusion)）
 - [Qwen4-35B-A3B 登陆 vLLM：Day-0 支持](2026-12-04-qwen4-35b-a3b-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-04-qwen4-35b-a3b)）
 - [vLLM Sleep 让训练器独占整张 GPU，休眠后仅占 3 MiB](2026-12-07-sleep-whole-gpu-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-07-sleep-whole-gpu)）
+- [vLLM Semantic Router v0.5 Ariadne：为全球智能选择路径](2026-12-02-v0.5-vllm-sr-ariadne-release-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-02-v0.5-vllm-sr-ariadne-release)）
 - [vLLM 首日支持 Amazon Ergo](2026-12-01-amazon-ergo-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-01-amazon-ergo)）
 - [发布 vLLM-GR：面向生成式推荐的高效推理](2026-11-24-vllm-gr-announcement-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-24-vllm-gr-announcement)）
 - [vLLM 首日支持 ERNIE 5.5 Flash Preview：插件部署与端到端推理加速](2026-11-24-ernie-5-5-flash-preview-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-24-ernie-5-5-flash-preview)）

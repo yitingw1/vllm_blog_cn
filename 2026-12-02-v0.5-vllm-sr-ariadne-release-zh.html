@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="vLLM Semantic Router v0.5 Ariadne：为全球智能选择路径">
+  <title>vLLM Semantic Router v0.5 Ariadne：为全球智能选择路径</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>vLLM Semantic Router v0.5 Ariadne：为全球智能选择路径</h1>
+        <p class="original-title">vLLM Semantic Router v0.5 Ariadne: Routing the World's Intelligence</p>
+        <div class="meta">
+          <span>作者：vLLM Semantic Router Team</span>
+          <span>发布日期：2026-12-02</span>
+          <a href="https://vllm.ai/blog/2026-12-02-v0.5-vllm-sr-ariadne-release">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>每一个回答都始于一项决策：<strong>由哪个模型回答、投入多大推理强度，以及允许它执行什么操作。</strong> v0.5 <strong>Ariadne</strong> 把这些判断统一交给<strong>一个 decision model</strong>，由 <strong>Router 自身</strong>直接提供服务，并为每一次路由保留记录——无论是单个提示词，还是编程智能体的第 100 次工具调用。</p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/hero.png" alt="vLLM Semantic Router v0.5 Ariadne：为全球智能选择路径，并追踪每一条路径"></p>
+<blockquote>
+<p>[!TIP]
+**一分钟试用：**运行 <code>curl -fsSL https://vllm-sr.ai/install.sh | bash</code>，在 Dashboard 中完成设置，然后执行 <code>vllm-sr connect claude-code</code>。</p>
+</blockquote>
+<p>在迷宫中，Ariadne 的线让人能够找到返回的道路。<strong>经过路由的请求也需要同样的一根线</strong>：Router 提出了什么问题、哪个模型作答、成本是多少，以及是否存在更好的路径。从 v0.4 到现在，137 位贡献者完成了 <strong>1,339 个提交</strong>，推动了四项核心变化。</p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/moves.png" alt="四项变化：统一 decision model、更精简的技术栈、面向智能体的统一 gateway，以及每条路由的证据"></p>
+<p><em>图 1. Ariadne 的四项核心变化。</em></p>
+<blockquote>
+<p>[!IMPORTANT]
+Ariadne 是一个<strong>包含破坏性变更的版本</strong>。请参阅<a href="#%E4%BB%8E-v04-%E5%8D%87%E7%BA%A7">从 v0.4 升级</a>。</p>
+</blockquote>
+<h2>1. 用一个 Decision Model 完成所有判断</h2>
+<p><strong>你只需写出问题，一个 decision model 会返回概率，规则再依据这些概率选择路由。</strong> 不需要训练分类器，也不需要维护示例库：同一个模型同时回答路由 signal、guard 和 judge 提出的问题。</p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/decision-model.png" alt="请求和相关问题进入 System One decision model，模型返回概率，recipe 规则据此路由"></p>
+<p><em>图 2. 写出一个问题，获得概率，再据此选择路由。</em></p>
+<ul>
+<li><strong>有类型的问题：</strong> 支持 choice、yes/no、score、set 和 span；图像与视频还支持 box 和 track。如果一个问题被交给不具备相应回答能力的模型，配置会<strong>加载失败</strong>。</li>
+<li><strong>模型梯队：</strong> 默认的 <strong>vela3-fast 可在 CPU 上运行</strong>；<a href="https://vllm-sr.ai/docs/model-runtime/get-started/choose-a-model">Vela 3.0 和 3.1、Decision 3.0、Vela 2.0 和 Decision 2.0</a>进一步支持 score、图像和视频。<a href="https://vllm-sr.ai/blog/system-one-auto">System One Auto</a>允许小模型先回答，再把困难案例交给更大的模型。</li>
+<li><strong>统一的 <code>v0.5</code> 配置：</strong> <code>recipes</code> 采用扁平结构，模型事实记录在 <code>providers.models[]</code>，每种算法都明确属于 selector 或 executor。新的 <code>escalate</code> 取代旧的 confidence 与 cascade 算法。</li>
+</ul>
+<p>所有问题类型参见 <a href="https://vllm-sr.ai/docs/system-one/overview">System One 概览</a>。</p>
+<h2>2. 面向编程智能体的统一 Gateway</h2>
+<p>一个编程智能体在单次任务中会发出<strong>数百次模型调用</strong>，包括主循环、子智能体、上下文压缩、标题生成和审批审查。<strong><code>vllm-sr connect</code> 只需一条命令，就能把 Claude Code、Codex 或 Pi 连接到 Router</strong>：它会写入 gateway、密钥、子智能体别名和上下文窗口；<code>--dry-run</code> 可以预览所有变更，<code>--undo</code> 可以撤销设置。<strong><code>--check</code> 会让 harness 通过 gateway 完整运行一次，并逐步报告结果。</strong></p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/connect.png" alt="vllm-sr connect 设置 harness，check 对每个步骤进行端到端检查"></p>
+<p><em>图 3. 每种 harness 只需一条命令，并进行端到端检查。</em></p>
+<ul>
+<li><strong>使用现有登录或自己的密钥。</strong> 使用 Claude 登录的 Claude Code、使用 ChatGPT 登录的 Codex 都可以通过 gateway 路由，并与使用 API key 的模型和本地模型共享一个模型池。</li>
+<li><strong>智能体之间安全交接。</strong> <code>--delegate</code> 允许 Claude Code 把任务交给 Codex，再交还回来；两者各自在自己的客户端中运行，<strong>凭据不会在它们之间传递</strong>。</li>
+<li><strong>支持更多 harness。</strong> Codex app、Codex 审批审查和记忆功能也可以连接；OpenCode 和 VS Code 扩展使用同一个 gateway。</li>
+</ul>
+<p>此后，<strong>Router 能够识别每一次调用来自哪里</strong>。<a href="https://vllm-sr.ai/docs/tutorials/signal/heuristic/agent">agent signal</a>会标记 harness；对于 Claude Code、Codex、OpenCode 和 OpenClaw，还会标记调用类别，例如 <strong>main、subagent、compaction 或 auxiliary</strong>。recipe 可以把上下文压缩和会话标题交给小模型，<strong>让每个子智能体固定使用自己的模型</strong>，并在工具调用持续失败时执行 <strong>escalate</strong>。</p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/agent-run.png" alt="一轮智能体运行以树状结构展示 turn、子智能体、升级、上下文压缩、标题和审批审查"></p>
+<p><em>图 4. 一次智能体运行，一棵完整的运行树。</em></p>
+<p><a href="https://vllm-sr.ai/blog/vsr-claude-code">vSR plugin</a>还能在 Claude Code 和 Codex CLI <strong>内部</strong>运行 decision model，用来拦截高风险命令和清除敏感信息；listener 现在也可以把自己的规则交给 vSR。全部选项参见 <a href="https://vllm-sr.ai/docs/installation/agent-harness">agent harness 指南</a>。</p>
+<h2>3. 更精简的技术栈</h2>
+<p><strong>Router 现在可以直接提供 API，内置统一 runtime 负责运行它需要的模型。</strong> Envoy 变为可选项（<code>--gateway extproc</code>）；Helm 和 Operator 也默认使用 standalone 模式。</p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/stack.png" alt="v0.4 在 Router 前方运行 Envoy；v0.5 由 Router 直接提供 API，并在内部使用 vllm-srun runtime"></p>
+<p><em>图 5. 减少一个容器，并使用统一模型 runtime。</em></p>
+<ul>
+<li><strong>Listener 成为正式 API surface：</strong> 支持证书热重载的 TLS、<strong>在执行任何工作前检查客户端密钥</strong>、逐 listener 模型 allowlist、API path prefix 和优雅 drain。</li>
+<li><strong>统一 runtime <code>vllm-srun</code>：</strong> 每个 Router 镜像都会包含它，用于运行 Router 自身模型，并取代 Candle、ONNX Runtime 和 OpenVINO binding。它可在 <strong>CPU、AMD Instinct 和 NVIDIA GPU</strong> 上运行，并提供 FP8、INT4 和 NVFP4 package；Ascend NPU 已能运行，但尚未完成验证。</li>
+<li><strong>Engine 模式：</strong> 可以单独部署一个 decision model，例如 <code>vllm-sr serve vllm-sr/vela3.1-fast --engine --platform cpu</code>，供另一个 Router 或应用远程使用。</li>
+</ul>
+<p>详情参见 <a href="https://vllm-sr.ai/docs/installation/gateway-modes">gateway 模式</a>。</p>
+<h2>4. Plugin 只负责执行操作</h2>
+<p><strong>Signal 负责回答，plugin 负责行动。15 类 plugin 合并为 11 类</strong>，并新增 <strong><code>masking</code></strong>：在 provider 读取请求之前，先把个人数据替换为 placeholder。</p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/plugins.png" alt="旧 plugin 合并为 context、response_guard、tools 和 router_replay.shadow，并新增 masking"></p>
+<p><em>图 6. 15 类 plugin 精简为 11 类。</em></p>
+<ul>
+<li><strong><code>context</code></strong> 在统一 token budget 下管理检索、记忆和压缩，并由同一个 decision model 进行判断。</li>
+<li><strong><code>response_guard</code></strong> 按照指定 signal 检查回答；对于流式回答，会读取完整响应后才向客户端释放。</li>
+<li><strong><code>tools</code></strong> 可以让 decision model 选择请求需要的工具，并保留工具顺序，从而维持 prompt cache 命中。</li>
+<li><strong><code>masking</code></strong> 在 detector 缺失时会阻止请求，而不是把未遮蔽的个人数据发送出去。</li>
+</ul>
+<h2>5. 能够解释的成本</h2>
+<p><strong>每条记录都包含实际成本、明确声明的基线，以及节省金额。</strong> Insights 的汇总结果会扣除 <strong>Router 自身调用的成本</strong>；没有定价的调用不会被当作免费；<a href="https://vllm-sr.ai/docs/tutorials/global/api-and-observability#spend-budgets">消费预算</a>可以按 <strong>run 和用户</strong>分别设置。</p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/cost.png" alt="基线成本、包含 Router 自身调用的实际成本，以及节省金额"></p>
+<p><em>图 7. 成本、基线和节省金额。图中价格仅作示例。</em></p>
+<p>每条记录都会说明基线模型，默认使用 recipe 模型池中价格最高的模型。prompt cache 的读写按照 provider 的实际计费方式计算；终端命令 <strong><code>vllm-sr usage</code></strong> 可以直接显示 Router 服务了多少请求、节省了多少成本。</p>
+<h2>6. 为每条路由保留证据</h2>
+<p><strong>线上回答保持不变。Router 默认保存路由记录；Shadow Dispatch 尝试其他候选模型；recipe-lab 在人工推广变更前先测量 recipe 修改的效果。</strong></p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/evidence.png" alt="请求、线上模型、shadow 候选、路由记录、recipe-lab 结论，以及负责推广修改的人员"></p>
+<p><em>图 8. 从单次请求到经过测量的 recipe 修改。</em></p>
+<ul>
+<li><strong>路由记录</strong>保留路由数据；除非选择 capture 模式，否则<strong>不保存提示词文本</strong>。使用持久化存储时，记录可以跨重启保存。</li>
+<li><strong><a href="https://vllm-sr.ai/docs/tutorials/plugin/router-replay">Shadow Dispatch</a></strong> 在所有候选模型之间共享 deadline、消费上限和 token 上限。</li>
+<li><strong>recipe-lab</strong> 会归因错误路由、提出修改，并在 <a href="https://vllm-sr.ai/docs/benchmarking/sr-bench">sr-bench</a> 上验证。超时的 trial 会被标记为<strong>无法判断，而不是通过</strong>。</li>
+</ul>
+<h2>7. 以 Run 为中心重新设计 Dashboard</h2>
+<p><strong>Dashboard 已经重建</strong>，包含侧边栏、⌘K 命令菜单、浅色与深色主题；Requests 页面以 session tree 展示请求，并用 Timeline 呈现每一次智能体运行。</p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/dashboard.png" alt="新 Dashboard 的 Timeline 展示一次 Claude Code 运行：主智能体与三个子智能体分别位于不同轨道，并显示事件、模型、持续时间、调用次数和成本"></p>
+<p><em>图 9. 新 Timeline 中的一次 Claude Code 运行：主智能体、三个子智能体、一次上下文压缩和五次模型切换。</em></p>
+<p>Ariadne 还带来以下变化：</p>
+<ul>
+<li><strong>隐私：</strong> PII 规则现在可以读取<strong>工具结果</strong>；guard 的判断结果可以在多个 Router replica 之间共享；jailbreak 和 PII 规则默认采用 <strong>fail closed</strong>。</li>
+<li><strong>API：</strong> <strong>Images</strong> 和 <strong>Speech</strong> 可以像文本一样路由；加密的 Responses reasoning 只会返回给 OpenAI 托管模型；如果跨协议转换会<strong>丢失字段</strong>，请求会被拒绝，除非用户明确允许。</li>
+<li><strong>Recipe：</strong> <a href="https://vllm-sr.ai/recipes">以用例为中心的 recipe 页面</a>列出每个维护中的 recipe，以及用于验证和部署的命令。</li>
+</ul>
+<h2>从 v0.4 升级</h2>
+<p><strong>运行一次 <code>vllm-sr config migrate</code>，然后检查六项内容。</strong></p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/upgrade.png" alt="四个升级步骤，以及迁移后需要检查的六项内容"></p>
+<p><em>图 10. 执行一次 migrate，然后检查六项内容。</em></p>
+<pre><code class="language-bash">pip install vllm-sr==0.5.0
+docker pull ghcr.io/vllm-project/semantic-router/vllm-sr:v0.5.0   # migrate 会询问使用这个 Router
+vllm-sr config migrate --config config.yaml   # 写入 config.migrated.yaml
+vllm-sr serve --config config.migrated.yaml
+</code></pre>
+<p>如果配置需要读取客户端身份，migrate、validate 和 serve 时都要使用 extproc 模式，即设置 <code>VLLM_SR_GATEWAY=extproc</code>。某些无法自动重写的旧形式，例如 <code>image_gen</code> plugin，会让 migrate <strong>拒绝处理该文件</strong>，并提示应该手动改写成什么。所有已删除形式和对应重写方式见<a href="https://vllm-sr.ai/docs/installation/migrate-to-v0-5">迁移指南</a>。</p>
+<h2>致谢</h2>
+<p>从 v0.4 到 v0.5，共有 <strong>137 位贡献者完成 1,339 个提交，其中 89 位是首次贡献者</strong>。欢迎新 Maintainer Wilson Wu、Park Soobin、Theo Hsiung 和 Ádám Kovács，也感谢所有编写代码、审查变更、训练模型和测试版本的贡献者。</p>
+<p><strong>接下来</strong>，Ariadne 的“线”将帮助路由变得更便宜，并证明节省确实存在：在真实智能体 session 中测量 KV cache 复用；为负载均衡和模型选择提供逐 replica cache 状态；在更多硬件上加快决策；发布下一代 Vela；离线重放 recipe 修改。欢迎<a href="https://vllm-sr.ai/blog/join-vllm-sr-workgroups">加入 Workgroup</a>。</p>
+<h2>Semantic Router Labs</h2>
+<p><strong>vLLM Semantic Router 团队于 2026 年 11 月 26 日成立了 <a href="https://semantic-router.org/">Semantic Router Labs</a></strong>。这是一个开放研究实验室，使命是 <em><strong>every thought, to the right mind（让每一次思考找到正确的智能）</strong></em>。实验室由 <strong>AMD 率先支持</strong>，创始成员来自 CPIL、KR Labs、SyDIL、MBZUAI、Stanford、McGill、Mila 和 UTS College。</p>
+<p><img src="assets/2026-12-02-v0.5-vllm-sr-ariadne-release/srlabs.png" alt="Semantic Router Labs：为全球智能选择路径，以及网站、X、LinkedIn 和 GitHub 账号"></p>
+<p>实验室建立在项目第一年的成果之上：GitHub star 超过 6,500、贡献者超过 300 人、下载量达到 200 万、开放模型 125 个、研究论文 20 篇。可在 <a href="https://x.com/SemanticRouter/status/2125910321215000935">X</a> 和 <a href="https://www.linkedin.com/feed/update/urn:li:ugcPost:7531679075917086720/">LinkedIn</a> 阅读发布公告。</p>
+<p><strong>关注我们：</strong> <a href="https://semantic-router.org/">semantic-router.org</a> · X <a href="https://x.com/SemanticRouter">@SemanticRouter</a> · LinkedIn <a href="https://www.linkedin.com/company/semantic-router-labs">Semantic Router Labs</a> · GitHub <a href="https://github.com/semantic-router">semantic-router</a> · 阅读<a href="https://semantic-router.org/mission/">使命宣言</a></p>
+<p><strong>欢迎来到 Ariadne：追踪每一条路由。</strong></p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。图片已本地化，可离线阅读。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
