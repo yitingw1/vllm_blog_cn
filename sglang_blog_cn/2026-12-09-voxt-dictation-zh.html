@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Voxt：拓展语音听写的质量—延迟前沿">
+  <title>Voxt：拓展语音听写的质量—延迟前沿</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">SGLang Blog · 中文翻译</div>
+        <h1>Voxt：拓展语音听写的质量—延迟前沿</h1>
+        <p class="original-title">Voxt: Extending the Quality-Latency Frontier of Speech Dictation</p>
+        <div class="meta">
+          <span>作者：SGLang Omni 团队</span>
+          <span>发布日期：2026-12-09</span>
+          <a href="https://www.sglang.io/blog/voxt-dictation">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p><img src="assets/2026-12-09-voxt-dictation/hero.png" alt="Voxt：拓展语音听写的质量—延迟前沿"></p>
+<p>单纯加快一次完整推理，永远无法消除随录音长度线性增长的等待。只有把用户说话的时间本身变成并行计算窗口，在用户按下停止键之前就完成识别和修订，停止后的延迟才能降为常数。</p>
+<iframe src="assets/2026-12-09-voxt-dictation/voxt-native-canvas.html" title="Voxt 原站 Canvas 识别和端到端延迟指标" loading="lazy" style="display:block;width:100%;height:640px;border:1px solid #dce2ea;border-radius:12px"></iframe>
+
+<p><a href="assets/2026-12-09-voxt-dictation/voxt-native-canvas.html" target="_blank" rel="noopener">单独打开本地原站 Canvas 指标页</a></p>
+
+<details><summary>查看 Canvas 指标静态备用图</summary><img src="assets/2026-12-09-voxt-dictation/voxt-metrics-fallback.png" alt="Voxt 识别等待时间和文本插入延迟指标"></details>
+
+<p>随着大模型承担更复杂的任务，如何把丰富上下文交给机器，正成为日常工作的主要瓶颈。为编程智能体说明架构约束、撰写代码评审意见，或记录刚形成的设计思路，都需要传递大量背景信息，远远超过几个搜索关键词。自然说话每分钟可以产生两三百个词，思路能够连续展开；键盘则迫使人先把想法压缩成打磨过的文字，再以手指速度输入。</p>
+<p>自动语音识别（ASR）早已相当准确，但大多数人仍不愿在日常写作中使用语音输入。口语和书面文字天然不同：口语像带噪声的草稿，充满停顿、填充词、重复和句中自我修正。比如“把评审改到星期二，抱歉，星期四”很自然，真正想表达的却只是“把评审改到星期四”。传统语音输入止步于逐字转写。在 AASR-Bench 上，即使非常准确的逐字转写也只有 40～47 分（满分 100），清理工作仍被推回给用户。如果语音输入只能做到这一点，人们很快就会回到键盘。</p>
+<p>LLM 第一次让系统可以实时把嘈杂口语“编译”为整洁的书面文字，使语音成为比键盘带宽更高的输入层。但如果等录音停止后，再串行运行 ASR 和 LLM 修订，两个模型都要等停止键，然后处理完整录音。录音越长，识别和重写时间越长，等待按 $O(T)$ 线性增长；语音越适合表达复杂长思路，这种串行流水线反而惩罚得越重。</p>
+<p><a href="https://github.com/sgl-project/sglang-omni/tree/main/Voxt">Voxt</a> 是基于 <a href="https://github.com/sgl-project/sglang-omni">SGLang Omni</a> 构建的开源 macOS 语音智能体，提供三种核心模式：语音转写（听写）、任意语言互译，以及语音驱动的重写。本文聚焦其中对延迟最敏感的听写路径。把端侧推理推近 Apple Silicon 的硬件极限后，我们得到一个更根本的系统结论：<strong>加快单次完整推理无法消除线性等待；只有把说话期间变成并行计算窗口，在用户停止前完成识别和修订，停止后的延迟才能降为 $O(1)$。</strong></p>
+<ul>
+<li><strong>语音识别：</strong> 在 M4 上，停止后的中位等待从 1,502 ms 降至 <strong>226 ms</strong>；每增加 1 秒语音只增加 <strong>2 ms</strong>，连续听写 20 分钟也只需等待 <strong>0.23 秒</strong>。</li>
+<li><strong>LLM 修订：</strong> 使用自托管 DeepSeek V4.1 Flash 时，说话期间的推测生成和多轮增量修订，把短听写的中位等待从 688 ms 降至 <strong>358 ms</strong>，把 40 分钟听写从 52.55 秒降至 <strong>0.38 秒</strong>。</li>
+<li><strong>端到端：</strong> 在 M5 Max 上，Voxt 仅识别时等待 <strong>0.13 秒</strong>；使用本地 Qwen3-4B 时 0.79 秒达到 71.77 分；使用 DeepSeek V4.1 Flash API 时 0.32 秒达到 78.16 分；使用自托管 Gemma 4 31B 时 <strong>0.60 秒达到 88.04 分</strong>，这些配置构成完整的质量—延迟帕累托前沿。</li>
+</ul>
+<iframe src="https://www.youtube-nocookie.com/embed/i5sfg2a4fuk" title="Voxt 演示视频" width="100%" height="480" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+
+<p><a href="https://www.youtube.com/watch?v=i5sfg2a4fuk">单独打开 Voxt 演示视频</a></p>
+<h2>问题范围：解耦流水线与线性等待</h2>
+<p>理论上，原生端到端音频语言模型可以把原始音频直接映射为目标文字，并保留重音、停顿和语调等声学线索。现实中，笔记本的统一内存和算力无法容纳同时具备强声学感知与严谨文本编辑能力的模型；把每一秒原始音频流式上传云端，又不适合要求语音留在本机的工作流。端侧语音模型与通用 LLM 的演进节奏也不同，把两者绑定为封闭黑盒，会剥夺用户选择模型和控制数据边界的能力。</p>
+<p>因此，Voxt 把听写拆成两个可独立替换的阶段：<strong>识别</strong>与<strong>修订</strong>。默认情况下，识别通过 SGLang Omni 的独立 C++ 运行时在 macOS 本地执行，支持 Qwen3-ASR、MOSS-Transcribe-Diarize、Whisper 等十余种模型，也可选用 macOS 内置听写或远程服务。随后，转写文本通过统一接口交给本地模型或云端 LLM 修订，接口兼容 OpenAI API 和 Anthropic Messages API。用户可以把两个阶段都保留在端侧，实现完全离线；也可以把本地识别与远程 LLM 组合，使离开设备的只有文字转写，而非原始音频。</p>
+<p><img src="assets/2026-12-09-voxt-dictation/voxt-overview.svg" alt="Voxt 架构总览"></p>
+<p><em>Voxt 总览：端侧 ASR 与可插拔 LLM 共同服务转写、翻译和重写。本文讨论其中延迟最敏感的听写路径。</em></p>
+<p>最初，这条流水线完全串行：用户说话时应用只录音；停止后才执行完整的音频编码、预填充和解码，再由 LLM 重写全文。普通听写要等两秒以上，长录音则要等几十秒。把两个阶段的大部分计算移入说话期间，停止后就只剩校验和短尾部：</p>
+<p><img src="assets/2026-12-09-voxt-dictation/voxt-timeline.svg" alt="Voxt 串行与并行流水线时间轴"></p>
+<p><em>上：原始串行流水线。下：Voxt 当前处理短音频和长音频的方式。绝大多数识别与修订在停止线之前完成。</em></p>
+<p>下文全部实验使用 AgenticASR 提出的 <strong>AASR-Bench</strong>。它包含 917 条中英文语句，每条都配有目标文本和四项评分标准：内容保留、口语杂质去除（filter）、数字与标点等格式化，以及恰当改写；由 LLM 评审打 0～100 分。正式比较使用 150 条留出测试语句；长听写会拼接同语言语句并保留原评分标准。所有延迟指标都从按下停止键开始，分别结束于：<strong>文本插入延迟</strong>（最后一次写入编辑器，用于产品比较）、<strong>最终转写等待时间</strong>（识别实验），以及<strong>修订文本等待时间</strong>（最后一个修订 token，用于修订回放）。同一输入重复修订本身存在随机波动，因此约 3 分以内的差异视为噪声。</p>
+<h2>语音识别：从加速单步到复用计算</h2>
+<p>面对缓慢的端侧识别流水线，直觉是让推理本身更快。我们把这条路线推近 Apple Silicon 的硬件上限，但真正把延迟曲线压平的，是说话期间的计算复用和后台解码。下表汇总 M4 上使用 8-bit Qwen3-ASR-1.7B 的累积收益，每一行在上一行基础上增加一项优化：</p>
+<table>
+<thead>
+<tr>
+<th>累积运行时配置</th>
+<th>PR</th>
+<th align="right">中位数</th>
+<th align="right">P95</th>
+<th align="right">长录音（24 条，44～118 秒）</th>
+<th align="right">463 个词典词带来的额外等待</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>普通解码</td>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4181">#4181</a> 之前</td>
+<td align="right">1,502</td>
+<td align="right">3,377</td>
+<td align="right">2,757</td>
+<td align="right">2,333</td>
+</tr>
+<tr>
+<td>+ 推测解码（DFlash）</td>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/3285">#3285</a></td>
+<td align="right">915</td>
+<td align="right">1,950</td>
+<td align="right">1,316</td>
+<td align="right">2,369</td>
+</tr>
+<tr>
+<td>+ 原生内核栈</td>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4181">#4181</a>～<a href="https://github.com/sgl-project/sglang-omni/pull/4190">#4190</a></td>
+<td align="right">770</td>
+<td align="right">1,457</td>
+<td align="right">949</td>
+<td align="right">2,313</td>
+</tr>
+<tr>
+<td>+ 实时预览复用</td>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4589">#4589</a></td>
+<td align="right">354</td>
+<td align="right">1,023</td>
+<td align="right">944</td>
+<td align="right">472</td>
+</tr>
+<tr>
+<td>+ 分段复用</td>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4593">#4593</a></td>
+<td align="right">341</td>
+<td align="right">913</td>
+<td align="right">623</td>
+<td align="right">165</td>
+</tr>
+<tr>
+<td>+ 后台解码与重新对齐</td>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4747">#4747</a>、<a href="https://github.com/sgl-project/sglang-omni/pull/5072">#5072</a></td>
+<td align="right"><strong>226</strong></td>
+<td align="right"><strong>365</strong></td>
+<td align="right"><strong>234</strong></td>
+<td align="right"><strong>53</strong></td>
+</tr>
+<tr>
+<td>降幅</td>
+<td></td>
+<td align="right">−85%</td>
+<td align="right">−89%</td>
+<td align="right">−92%</td>
+<td align="right">−98%</td>
+</tr>
+</tbody></table>
+<p><em>等待时间单位均为毫秒。除特别说明外，结果覆盖 150 条测试语句。词典列是在加入 463 个合成识别提示词后，对 20 段录音测得的平均额外等待。最后一行模拟启用修订：约 20 秒开始固化分段，但不实际调用修订模型。</em></p>
+<p><img src="assets/2026-12-09-voxt-dictation/voxt-runtime-length.svg" alt="不同录音长度下的最终转写等待时间"></p>
+<p><em>按录音长度划分的最终转写中位等待：单步加速降低斜率，实时预览复用和后台解码则让曲线接近水平。</em></p>
+<h3>单步加速的极限</h3>
+<p>前三项改动都在缩短一次完整识别过程。</p>
+<p>首先是进程隔离与运行时重写。Voxt 1.x 在应用进程内运行 MLX Audio Swift；我们把推理移入独立 C++ 服务（<a href="https://github.com/sgl-project/sglang-omni/pull/2577">#2577</a>）。在 24 GB M5 上运行 4-bit Qwen3-ASR-0.6B 时，短、中、长音频（2～78 秒）的中位延迟分别下降 42%、43% 和 65%，长音频由 3,282 ms 降至 1,147 ms；吞吐从每秒处理 22.0 秒音频升至 51.2 秒；峰值内存从 4.24 GB 降至 2.32 GB。原因是 C++ 服务会在请求后立即归还已释放的 MLX 缓冲区，空闲时还能关闭并回收全部模型内存。</p>
+<p>下一项瓶颈是自回归解码的内存带宽。Qwen3-ASR 分三步处理音频：音频编码器按 8 秒窗口转换 log-mel 特征；解码器预填充全部音频 token 和提示词（每秒音频约 14 个 token）；随后逐 token 生成文字。每生成一个 token 都要从内存读取完整解码器权重。对 6-bit 1.7B 模型，每步约读取 1.40 GB；按 M4 峰值 98.2 GB/s 计算，理论下限为每 token 14.3 ms。<a href="https://github.com/sgl-project/sglang-omni/pull/3285">#3285</a>实现了 DFlash 推测解码（训练细节见<a href="https://github.com/zhaochenyang20/Awesome-ML-SYS-Tutorial/blob/main/sglang/speculative-decoding/spec-decode-speech.md">配套文章</a>）：轻量草稿模型用 1,600 小时中、英、日语转写训练，从识别模型选定隐藏状态中一次提出 7 个候选 token；目标模型在一次前向中验证锚点和 7 个候选组成的 8-token 块。验证 8 个 token 与生成 1 个 token 读取相同权重量，耗时近似，但每轮平均确认 5.5 个 token。在 M5 上，8-bit 1.7B 解码吞吐从 57 升至 189 token/s（3.3 倍）；在 M4 上，150 条测试语句的中位等待从 1,502 ms 降至 915 ms。</p>
+<p>随后合入的原生内核栈覆盖 FP16 音频编码器、MLX 融合算子和队列化解码（<a href="https://github.com/sgl-project/sglang-omni/pull/4181">#4181</a>～<a href="https://github.com/sgl-project/sglang-omni/pull/4190">#4190</a>），把中位等待降至 770 ms。实验分支还实现了自定义 Metal 和 NAX 内核，在 M5 Pro 上进一步加速 1.31～1.47 倍，详见<a href="#%E9%99%84%E5%BD%95apple-silicon-%E7%A1%AC%E4%BB%B6%E8%AF%B4%E6%98%8E%E4%B8%8E%E5%A4%8D%E7%8E%B0">附录</a>。但接近硬件极限后，天花板变得明显：1.7B 解码已占用约 90% 带宽；更大 M5 Max GPU 上的 0.6B 模型则被每步约 148 次串行 GPU 调度限制。编码和预填充已占 392 条 CI 音频总时间的近一半（250 秒中的 115 秒）；配置 463 个 ASR 词典词会让每次听写的预填充多等待约 2.3 秒，使推测解码端到端加速从 1.76 倍降到 1.27 倍。只要停止后仍需重新处理完整录音，每增加 1 秒语音仍增加 44 ms 等待。单次推理优化无法逃离 $O(T)$，因此这些硬件专用 Metal 内核没有合入主分支。</p>
+<h3>说话期间的计算复用与后台解码</h3>
+<p>要打破线性增长，必须复用用户说话时已经完成的计算。Voxt 大约每秒刷新一次实时预览，也就是说，按下停止键之前，模型已经编码并解码了大部分录音。旧版本会丢弃这些状态并从头开始。我们分三步把实时语音状态接入最终处理：</p>
+<p><img src="assets/2026-12-09-voxt-dictation/voxt-reuse.svg" alt="30 秒录音在停止时需要执行的计算"></p>
+<p><em>30 秒录音停止时，前三个完整 8 秒窗口会复用实时预览的编码器输出与 KV 缓存；预览文本作为验证候选；只有最后一个不完整窗口从头计算。</em></p>
+<ol>
+<li><strong>复用完整窗口、候选文本和词典预填充（<a href="https://github.com/sgl-project/sglang-omni/pull/4589">#4589</a>）。</strong> 音频编码器的注意力局限在独立 8 秒窗口内；只要每次刷新确认 log-mel 特征没有变化，完成的窗口就能直接复用编码器行和 KV 缓存。实时预览以 <code>guessed_text</code> 传入，在最终预填充时批量执行贪心验证；词典提示则在说话期间以 256-token 块后台预填充 KV 缓存。这一步把中位等待从 770 ms 降至 354 ms，把 463 个词典词的开销从 2,313 ms 降至 472 ms。</li>
+<li><strong>分段切割后重新对齐缓存窗口（<a href="https://github.com/sgl-project/sglang-omni/pull/4593">#4593</a>）。</strong> 长录音会在 Silero 检测到的停顿处固化前文，使最终处理只面对尾部。此前实时会话的窗口从录音起点而非最近切点编号，导致缓存失效，带 463 个词典词的尾部仍需 3.6 秒。新增 <code>final_start {start_sample}</code> 消息后，系统保留词典 KV，并从每个切点重新锚定 8 秒窗口；8 段 64～77 秒录音的词典密集尾部延迟从 3,618 ms 降至 879 ms（4.12 倍）。</li>
+<li><strong>不匹配后的重新对齐与后台解码（<a href="https://github.com/sgl-project/sglang-omni/pull/4747">#4747</a>、<a href="https://github.com/sgl-project/sglang-omni/pull/5072">#5072</a>）。</strong> 过去候选验证在第一次不匹配时就停止；句中一个错误逗号，会让后面几十个相同词也被丢弃。在 917 条转写中，仅匹配前缀对长录音的覆盖率只有 29%；在不匹配后用最后两个已确认 token 重新锚定，可把各长度组覆盖率提高到 96%～97%。最后，后台工作进程每 8 秒复制一次已预填充的会话状态，预解码当前分段；停止后，最终处理丢弃最后 4 个不稳定 token，与最新预览验证，只解码最后几个词。</li>
+</ol>
+<p>12 段拼接的中英文长录音（5～20 分钟）结果如下：</p>
+<table>
+<thead>
+<tr>
+<th>录音长度</th>
+<th align="right">普通解码（ms）</th>
+<th align="right">WER / CER（%）</th>
+<th align="right">加速版本（ms）</th>
+<th align="right">WER / CER（%）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>5 分钟</td>
+<td align="right">1,382</td>
+<td align="right">6.31 / 4.83</td>
+<td align="right"><strong>202</strong></td>
+<td align="right">5.80 / 4.49</td>
+</tr>
+<tr>
+<td>10 分钟</td>
+<td align="right">1,818</td>
+<td align="right">7.32 / 4.34</td>
+<td align="right"><strong>239</strong></td>
+<td align="right">4.66 / 4.18</td>
+</tr>
+<tr>
+<td>20 分钟</td>
+<td align="right">2,212</td>
+<td align="right">6.42 / 4.18</td>
+<td align="right"><strong>227</strong></td>
+<td align="right">4.69 / 4.06</td>
+</tr>
+</tbody></table>
+<p><em>中位等待与错误率。加速版本对应前面累积表的最后一行，并模拟已启用修订。</em></p>
+<p>用总长度 $T$ 和尚未固化的尾部音频 $r$（秒）拟合中位等待（毫秒）：</p>
+<p>$$w_{plain}\approx\begin{cases}37+104.9T,&amp;\text{无分段}\258+97.3r,&amp;\text{有分段}\end{cases}\qquad w_{fast}\approx\begin{cases}192+2.7T,&amp;\text{无分段}\188+4.0r,&amp;\text{有分段}\end{cases}$$</p>
+<p>加速版本把普通解码约 100 ms/s 的斜率降至 2.7 ms/s。用户说一分钟还是二十分钟，停止后的识别等待都接近 0.2 秒，准确率没有下降。</p>
+<h2>LLM 修订：推测生成与质量权衡</h2>
+<p>识别降至约 0.2 秒后，LLM 修订成为端到端等待的主要部分。ASR 会把长音频压缩成较短文字，而修订接近 1:1 重写：输出 token 数大致等于转写长度。解决这项负载需要同时处理四个问题：说话期间生成、长文本分段、提示设计和模型选择。</p>
+<h3>为什么预填充缓存解决不了长听写延迟</h3>
+<p>修订总等待约等于首 token 时间（TTFT）加自回归解码时间：</p>
+<p>$$t_{total}\approx t_{TTFT}+L\cdot t_{dec}$$</p>
+<p>短听写中，TTFT 占等待的一半以上；Claude Haiku 5.5 的中位 TTFT 为 548 ms，总等待约 900 ms。录音变长后，输出长度 $L$ 随时长增长，解码几乎占据全部预算。自托管 DeepSeek V4.1 Flash 处理 5 分钟听写时，0.13 秒得到首 token，随后用 6.73 秒生成 938 个 token；40 分钟听写的 52.55 秒中，TTFT 只有 0.38 秒。</p>
+<p>因此，在长上下文问答和 RAG 中有效的提示缓存预热，对长听写几乎无效：即使把 5 分钟听写的 TTFT 降为零，也只节省不到 2%，因为 938 个输出 token 仍要在停止后生成。30 秒、5 分钟、40 分钟拼接听写的结果如下，每格 30 段：</p>
+<table>
+<thead>
+<tr>
+<th>策略</th>
+<th>停止后等待：30 秒 / 5 分钟 / 40 分钟（秒）</th>
+<th>得分：30 秒 / 5 分钟 / 40 分钟</th>
+<th align="right">5 分钟仍需写出的 token</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>不修订</td>
+<td>–</td>
+<td>43.8 / 44.7 / 45.2</td>
+<td align="right">–</td>
+</tr>
+<tr>
+<td>朴素完整请求</td>
+<td>0.92 / 6.86 / 52.55</td>
+<td>76.7 / 66.7 / 70.1</td>
+<td align="right">938</td>
+</tr>
+<tr>
+<td>说话期间 Prefill 0（6 秒）</td>
+<td>0.90 / 6.88 / 52.70</td>
+<td>77.7 / 67.2 / 69.2</td>
+<td align="right">943</td>
+</tr>
+<tr>
+<td>朴素分块（6 秒）</td>
+<td>0.22 / 0.24 / 0.22</td>
+<td>63.1 / 61.0 / 63.0</td>
+<td align="right">16</td>
+</tr>
+<tr>
+<td>朴素分块（30 秒）</td>
+<td>0.29 / 0.32 / 0.35</td>
+<td>72.8 / 66.9 / 69.2</td>
+<td align="right">–</td>
+</tr>
+<tr>
+<td><strong>轮次式修订（30 秒）</strong></td>
+<td><strong>0.30 / 0.34 / 0.38</strong></td>
+<td><strong>75.5 / 70.5 / 71.7</strong></td>
+<td align="right"><strong>30</strong></td>
+</tr>
+</tbody></table>
+<p><em>自托管 DeepSeek V4.1 Flash；不含识别和网络时间，按官方 AASR-Bench 规则评分。</em></p>
+<p>因此，Voxt 按长度使用两种说话期间生成方案。对于远程模型上的短听写，Voxt 使用<strong>推测修订</strong>（<a href="https://github.com/sgl-project/sglang-omni/pull/4618">#4618</a>）：VAD 检测到 0.5 秒停顿时，就把当前转写发给 LLM 并缓存回复。静音阈值在请求数量和延迟之间取舍：每次实时更新都请求可把等待降至 396 ms，但每段录音平均 16.5 次请求；0.15 秒阈值平均 3.3 次请求，等待 490 ms；0.5 秒在请求开销和提前量之间更平衡。停止后，Voxt 比较最终转写与已发送文本，再选择复用、局部修补或重新请求。</p>
+<p><img src="assets/2026-12-09-voxt-dictation/voxt-speculative.svg" alt="Voxt 推测修订流程"></p>
+<p>当最终转写与已发送文本只相差一两个短片段时——60 词窗口内，每侧最多 3 个词——客户端直接用最终转写对应词修补缓存回复。71 组真实差异中，58 组可以复用；17 个修补输出中有 11 个与全新请求逐字一致，而同一全新请求重复两次也只有 14/17 一致。在 150 段真实录音回放中，推测修订把中位等待从 <strong>688 ms 降至 358 ms</strong>，分数变化处于测量噪声内。</p>
+<h3>分段边界与原样复制退化</h3>
+<p>超过一分钟后，即使提前发起一次完整文本请求，重新生成全文仍会等待一秒以上：44～118 秒录音中位 1,015 ms，2.3～5 分钟录音为 2,121 ms。要让长听写保持亚秒延迟，必须在说话期间增量修订已固化分段。</p>
+<p>分段的主要风险是把自我修正切在边界两侧。如果用户说“星期二见，不，改成星期三下午”，切点恰好位于“不”之后，第一个请求只看到“星期二见，不”，不知道替代内容；第二个请求只看到“改成星期三下午”，不知道它覆盖星期二。在 14 段构造的跨边界听写中（每段 3 个样本、15 个跨边界自我修正），Claude Haiku 5.5 和 Sonnet 5.5 的并行独立分段几乎全部失败（0～1/15），完整请求则为 15/15；在多轮对话中加入 <code>&lt;redo&gt;</code> 指令可恢复到 6/15。把之前的原始分段及其修订保存在同一对话中，即<strong>轮次式修订</strong>，并把未完成的尾句延后到下一个 30 秒块，可把得分提高到 78.7（30 秒）和 73.8（5 分钟），比朴素完整请求高 2.0 和 7.1 分。</p>
+<p>实时 Voxt 会话大约每 13 秒在自然停顿处分段。在 36 段超过 44 秒的录音中，把每个识别分段作为同一对话的一轮，比独立修订高 4.2 分；但对 25～46 秒短听写，从第一段就使用多轮分割会损失 3.6 分。因此 Voxt 从 <strong>45 秒</strong>开始启用轮次式修订（<a href="https://github.com/sgl-project/sglang-omni/pull/4950">#4950</a>），长录音比独立分段高 2.9 分，中位等待同为 0.47 秒。</p>
+<p>分段还带来意外的质量收益：<strong>单次修订请求越长，LLM 越容易把口语杂质原样复制，而不是清理。</strong> 在 44～118 秒录音上，停止后一次性完整请求比按不超过 300 词分块低 3.6 分。文本超过 1,600 字符时，完整请求保留了 36% 的自我修正和填充词标记；按识别分段修订时只有 23%。轮次式分段因此既把 40 分钟等待从 52.55 秒降至 0.38 秒，也抑制了长文本原样复制退化。</p>
+<p><img src="assets/2026-12-09-voxt-dictation/voxt-revision-copying.svg" alt="输出中残留的自我修正和填充词比例"></p>
+<h3>提示设计：规则与示例</h3>
+<p>默认系统提示明确规定边界：输入只是待编辑文字，绝不回答或执行其中的口头指令；无需修改时保留说话者的语言和用词。分析失败案例后发现四类反复出现的错误：保留“让我想想”“就是”等思考填充词；在撤回内容旁仍保留自我修正提示；把重复短语当作强调而保留；把口述日期、金额和时间写成文字而非数字。加入针对这四类模式和中文字符组合的明确规则（<a href="https://github.com/sgl-project/sglang-omni/pull/4674">#4674</a>），再配一个端到端示例后，效果显著提升：</p>
+<pre><code class="language-text">&lt;input&gt;
+Um, can you send the, uh, the weekly report to Tom, sorry, I mean to Anna, before five? I need it before five, I really, I really need it before five.
+&lt;/input&gt;
+
+&lt;output&gt;
+Can you send the weekly report to Anna before 5? I really need it before 5.
+&lt;/output&gt;
+</code></pre>
+<p>在 150 条未见测试语句上，Claude Haiku 5.5 从 74.7 升至 <strong>80.6（+5.9，filter +14.8）</strong>，DeepSeek Flash API 从 70.0 升至 <strong>79.2（+9.2）</strong>；代价只有 247 个输入 token，没有可测延迟损失。继续增加细规则反而适得其反：在新的 150 条数据上，第二轮细规则总体只提高 0.9 分，却因过度删除损失 1.5 分，并使 TTFT 增加 78 ms。相反，删掉示例并把提示从 1,262 token 压缩到 436 token，只节省 13 ms（在噪声内），得分却下降 <strong>5.3</strong>。</p>
+<h3>模型选择与推理模式权衡</h3>
+<p>推理模式能提升许多复杂任务，但对延迟敏感、单次完成的文本编辑是否值得？我们用 SGLang 在 H200 GPU 上服务 8 个开放模型，分别关闭推理并测试各模型最低推理档位；同时比较两个云端 API。150 条 Qwen3-ASR 最终转写从 M4 经 102 ms SSH 隧道发送，由 Gemma-4-31B-IT、Claude Haiku 5.5 和 DeepSeek V4.1 Flash 独立评审，三者分差不超过 1.6。</p>
+<table>
+<thead>
+<tr>
+<th>配置</th>
+<th align="right">M4 端中位总等待（ms）</th>
+<th align="right">Haiku</th>
+<th align="right">Gemma</th>
+<th align="right">DeepSeek</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>仅 ASR</td>
+<td align="right">234</td>
+<td align="right">42.6</td>
+<td align="right">44.2</td>
+<td align="right">42.8</td>
+</tr>
+<tr>
+<td>Qwen3.6-35B-A3B</td>
+<td align="right">512</td>
+<td align="right">74.8</td>
+<td align="right">75.1</td>
+<td align="right">74.7</td>
+</tr>
+<tr>
+<td>Qwen3.5-122B-A10B</td>
+<td align="right">529</td>
+<td align="right">82.1</td>
+<td align="right">82.4</td>
+<td align="right">82.6</td>
+</tr>
+<tr>
+<td>Gemma 4 26B-A4B</td>
+<td align="right">584</td>
+<td align="right">85.5</td>
+<td align="right">86.0</td>
+<td align="right">85.5</td>
+</tr>
+<tr>
+<td>GLM-5.3-Flash（低推理强度）</td>
+<td align="right">634</td>
+<td align="right">84.1</td>
+<td align="right">85.1</td>
+<td align="right">84.6</td>
+</tr>
+<tr>
+<td>Qwen3.8-27B</td>
+<td align="right">649</td>
+<td align="right">82.2</td>
+<td align="right">83.8</td>
+<td align="right">82.9</td>
+</tr>
+<tr>
+<td><strong>Gemma 4 31B（关闭推理）</strong></td>
+<td align="right"><strong>677</strong></td>
+<td align="right"><strong>89.8</strong></td>
+<td align="right"><strong>89.7</strong></td>
+<td align="right"><strong>89.1</strong></td>
+</tr>
+<tr>
+<td>DeepSeek V4.1 Flash</td>
+<td align="right">800</td>
+<td align="right">78.6</td>
+<td align="right">79.5</td>
+<td align="right">78.8</td>
+</tr>
+<tr>
+<td>Claude Haiku 5.5 API</td>
+<td align="right">984</td>
+<td align="right">79.4</td>
+<td align="right">78.9</td>
+<td align="right">78.9</td>
+</tr>
+<tr>
+<td>Qwen3.8-27B（低推理）</td>
+<td align="right">2,905</td>
+<td align="right">87.5</td>
+<td align="right">87.5</td>
+<td align="right">87.1</td>
+</tr>
+<tr>
+<td>DeepSeek V4.1 Flash（低推理）</td>
+<td align="right">3,004</td>
+<td align="right">85.1</td>
+<td align="right">86.5</td>
+<td align="right">85.8</td>
+</tr>
+<tr>
+<td>Gemma 4 31B（推理）</td>
+<td align="right">5,452</td>
+<td align="right">87.1</td>
+<td align="right">86.8</td>
+<td align="right">86.8</td>
+</tr>
+<tr>
+<td>Qwen3.5-122B-A10B（推理）</td>
+<td align="right">11,475</td>
+<td align="right">81.8</td>
+<td align="right">81.9</td>
+<td align="right">81.8</td>
+</tr>
+</tbody></table>
+<p><em>等待包含 M4 识别和修订。开启推理后，Qwen3.5-122B-A10B 有 7 次耗尽 16,384-token 推理预算仍未给出答案，这些回复按空文本计分。</em></p>
+<p><img src="assets/2026-12-09-voxt-dictation/voxt-revision-reasoning.svg" alt="开放模型关闭和开启推理时的得分与延迟"></p>
+<p>四个模型开启推理后提高 4.2～8.2 分，但每个模型都额外增加 1.0～10.9 秒等待，而且没有一个超过<strong>关闭推理的 Gemma 4 31B</strong>（0.68 秒，各评审 89.1～89.8）。Gemma 4 31B 开启推理后延迟增至 5.45 秒，平均分反从 89.5 降至 86.9。忠实编辑更需要克制的一次性指令遵循；长推理链容易过度斟酌细微编辑边界，同时成倍增加延迟。云端 API 也有类似权衡：Claude Sonnet 5.5 只比 Haiku 5.5 高 1.1～2.4 分（在噪声内），却多等 670 ms；Haiku 5.5 比 DeepSeek Flash API 高 3.9 分，TTFT 还更快（496 对 774 ms）。用高推理 Claude Fable 5.2 重评多轮和开放模型实验后，各项整体提高 1～4 分，但所有方向性结论不变；关闭推理的 Gemma 4 31B 仍以 90.7 分排名第一。</p>
+<h2>端到端评测：Voxt 与现有产品</h2>
+<p>为了同时计入网络开销、应用端编辑逻辑和操作系统文本插入，我们通过虚拟麦克风实时播放 150 条留出 AASR-Bench 语句（83 条中文、67 条英文），输入同一台 M5 Max 上的 Voxt 2.1.4、VoiceInk（Whisper large-v3-turbo，单独测试和搭配本地 Qwen3-4B）及 Wispr Flow，并让 Typeless 回放同一数据集。接收文本的编辑器为每次修改记录时间戳，以停止键释放到最后一次写入之间的时间作为<strong>文本插入延迟</strong>。Voxt 使用开启推测解码的 8-bit Qwen3-ASR-1.7B，并分别搭配本地 Ollama 模型、H200 上自托管的 SGLang 模型和云端 API。Gemma-4-31B-IT、GPT-6.2 Astra 和 Claude Fable 5.2 独立评分，下表为三位评审平均值。</p>
+<table>
+<thead>
+<tr>
+<th>配置</th>
+<th align="right">中位数（秒）</th>
+<th align="right">P95（秒）</th>
+<th align="right">综合评分</th>
+<th align="right">中文</th>
+<th align="right">英文</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><em>Voxt，本地</em></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+</tr>
+<tr>
+<td>仅 ASR</td>
+<td align="right"><strong>0.13</strong></td>
+<td align="right"><strong>0.21</strong></td>
+<td align="right">43.87</td>
+<td align="right">42.98</td>
+<td align="right">44.89</td>
+</tr>
+<tr>
+<td>+ Qwen3-4B（Ollama）</td>
+<td align="right">0.79</td>
+<td align="right">1.52</td>
+<td align="right">71.77</td>
+<td align="right">70.33</td>
+<td align="right">73.41</td>
+</tr>
+<tr>
+<td><em>Voxt，自托管修订（SGLang）</em></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+</tr>
+<tr>
+<td>GLM-5.3-Flash（4×H200，低推理强度）</td>
+<td align="right">0.44</td>
+<td align="right">1.17</td>
+<td align="right">82.94</td>
+<td align="right">82.97</td>
+<td align="right">82.89</td>
+</tr>
+<tr>
+<td>Gemma 4 31B（2×H200，关闭推理）</td>
+<td align="right">0.60</td>
+<td align="right">1.07</td>
+<td align="right"><strong>88.04</strong></td>
+<td align="right">88.13</td>
+<td align="right">87.94</td>
+</tr>
+<tr>
+<td><em>Voxt，API 修订</em></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+</tr>
+<tr>
+<td>DeepSeek V4.1 Flash（关闭推理）</td>
+<td align="right">0.32</td>
+<td align="right">0.54</td>
+<td align="right">78.16</td>
+<td align="right">78.10</td>
+<td align="right">78.23</td>
+</tr>
+<tr>
+<td>Claude Haiku 5.5</td>
+<td align="right">0.77</td>
+<td align="right">1.44</td>
+<td align="right">79.13</td>
+<td align="right">80.61</td>
+<td align="right">77.43</td>
+</tr>
+<tr>
+<td><em>其他产品</em></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+</tr>
+<tr>
+<td>VoiceInk + Qwen3-4B</td>
+<td align="right">1.98</td>
+<td align="right">2.92</td>
+<td align="right">57.87</td>
+<td align="right">49.73</td>
+<td align="right">67.11</td>
+</tr>
+<tr>
+<td>Wispr Flow</td>
+<td align="right">0.69</td>
+<td align="right">1.08</td>
+<td align="right">77.06</td>
+<td align="right">74.96</td>
+<td align="right">79.44</td>
+</tr>
+<tr>
+<td>Typeless</td>
+<td align="right">2.36</td>
+<td align="right">5.15</td>
+<td align="right">86.32</td>
+<td align="right">84.18</td>
+<td align="right">88.76</td>
+</tr>
+</tbody></table>
+<p><em>这里只列代表性配置；Qwen3-30B-A3B、GPT-6.1 Sol、Claude Sonnet/Opus 5.5 和 Kimi K3.1-Pro 等全部测试配置均出现在下图。</em></p>
+<p><img src="assets/2026-12-09-voxt-dictation/voxt-pareto.svg" alt="全部测试配置的质量—文本插入延迟帕累托前沿"></p>
+<p>从仅 ASR 的 0.13 秒开始，到 DeepSeek V4.1 Flash（0.32 秒 / 78.16）、GLM-5.3-Flash（0.44 秒 / 82.94）和 Gemma 4 31B（0.60 秒 / 88.04），完整帕累托前沿全部由 Voxt 配置组成。使用完全相同的本地 Qwen3-4B 修订模型时，Voxt 的文本插入延迟不到 VoiceInk 的一半，得分还高 13.9。与封闭云产品相比，Voxt 同时获得更低延迟和更高的中英综合质量：Wispr Flow 为 0.69 秒 / 77.06，Typeless 为 2.36 秒 / 86.32。</p>
+<h2>语音输入的下一步</h2>
+<p>把识别与修订移入说话期间解决了停止后的等待，但语音输入不只是更快的打字替代品；它正在成为把连续思路输入数字工作流和 AI 智能体的主要高带宽接口。仍有三个开放方向。</p>
+<p><strong>端侧并发与完全离线修订。</strong> 当前推测修订和多轮修订只在远程模型上运行。用户选择本地 LLM 时，为避免与本地 ASR 争用 Mac GPU 和统一内存带宽，修订要等录音停止后才开始。实现亚秒级、完全离线的修订，需要在说话期间让 ASR 与轻量 LLM 在同一芯片上交错执行或协同调度。</p>
+<p><strong>上下文感知与语音命令边界。</strong> 修订目前只看到转写和静态词典，不知道光标位于 IDE、正式邮件还是聊天窗口。编程场景需要让变量名和文件路径与当前仓库一致；邮件需要更紧凑的表达；跨分段自我修正需要有限度地回溯编辑，又不能让光标突兀跳动。人们边想边说时还会自然夹杂元命令，例如“删掉上一句”“改成项目符号”“发给团队”。在系统提示中硬编码“忽略指令”只是临时护栏；成熟语音接口必须在不牺牲隐私或 TTFT 的前提下吸收屏幕和应用上下文，并可靠区分待写内容与待执行动作。</p>
+<p><strong>级联边界与原生端到端模型。</strong> 本地 ASR 搭配可插拔 LLM，目前在开源质量、延迟和隐私之间取得最好平衡，但级联本身会损失信号：ASR 把重音、犹豫和节奏压平成纯文本，LLM 只能从词语推断意图。当端侧硬件能够运行同时具备声学感知和强指令遵循能力的原生音频模型时，识别与修订的边界会消失。即便如此，物理时间约束仍然成立：任何停止后才开始计算的系统，延迟都会随语音长度增长；在用户仍在说话时完成工作，仍是即时语音输入的基础原则。</p>
+<h2>附录：Apple Silicon 硬件说明与复现</h2>
+<h3>Apple Silicon 上的自定义 Metal 与 NAX 内核实验</h3>
+<p>已合入的原生内核栈（<a href="https://github.com/sgl-project/sglang-omni/pull/4181">#4181</a>～<a href="https://github.com/sgl-project/sglang-omni/pull/4190">#4190</a>）通过以下改动，把 M4 识别等待从 915 ms 降至 770 ms：加载时使用 FP16 音频编码（<a href="https://github.com/sgl-project/sglang-omni/pull/4190">#4190</a>，1.7B 编码器由 68.3 ms 降至 34.8 ms，392 段中 376 段逐字相同）；MLX 融合 <code>fast::rope</code>、SDPA 和共享 RMSNorm（<a href="https://github.com/sgl-project/sglang-omni/pull/4187">#4187</a>）；队列化解码和加载时逐层量化（<a href="https://github.com/sgl-project/sglang-omni/pull/4188">#4188</a>、<a href="https://github.com/sgl-project/sglang-omni/pull/4189">#4189</a>）；以及复用飞行中的 Metal 缓冲区、把 SIMD GEMV 扩展至 6-bit 权重，并在实时刷新之间缓存完成的 8 秒窗口（<a href="https://github.com/sgl-project/sglang-omni/pull/4181">#4181</a>、<a href="https://github.com/sgl-project/sglang-omni/pull/4182">#4182</a>）。</p>
+<p>实验分支在 M5 Pro 上测试 392 条 CI 音频和 32 条拼接音频：开启 NAX 时，0.6B 和 1.7B 分别加速 1.47 倍和 1.31 倍；关闭 NAX 时为 1.21 倍和 1.16 倍。三项硬件发现最突出：</p>
+<ul>
+<li><strong>解码中的带宽和调度上限。</strong> 解码受内存限制，预填充受算力限制，大 GPU 上的小模型则受调度限制。对 6-bit 1.7B（每步 1.40 GB 权重），标准 MLX QMV 已达到 M4 98.2 GB/s 读取带宽的约 90%；自定义对齐解包与 K 维切分把读取推至约 93 GB/s，解码提高 4.1%～5.5%。M5 Max 上 0.6B 每步 1.076 ms，带宽下限 0.612 ms，效率 57%；移除调度间屏障后降至 0.68 ms（90%），暴露出约 148 个依赖调度共 0.43 ms、每个约 3 微秒的开销。Metal 没有 CUDA PDL 一类重叠启动原语，因此内核融合收益最大：把 q/k RMSNorm、RoPE、缓存写入和注意力融合为一个解码注意力内核，使 M5 Pro 上 0.6B 加速 18.6%，1.7B 加速 6.6%。</li>
+<li><strong>M5 NAX 改变编码器和预填充瓶颈。</strong> 在 macOS 26.2 上，M5 Neural Accelerator（NAX）通过 Metal Performance Primitives TensorOps 把矩阵乘法加速约 4 倍，使卷积占编码器时间的 59%～66%。基于 <code>matmul2d</code> 的双缓冲隐式 GEMM（<code>conv_gelu_nax</code>，融合偏置和 GELU）达到 NAX 峰值的 88%，比 MLX 卷积快 3.9 倍，把 0.6B / 1.7B 编码时间从 21.3 / 23.6 ms 降至 12.8 / 15.2 ms；专用非 NAX 单通道内核把 29 秒音频上的 <code>conv1</code> 从 2.23 ms 降至 0.63 ms。预填充方面，把上游分阶段 NAX tile（<code>nax_qmm</code>、<code>nax_qmm_gated</code>）移植过来，绕过 MLX 非 NAX split-K 调度，把 M5 Pro 预填充从 24.3 / 56.5 ms 降至 15.1 / 38.8 ms。</li>
+<li><strong>模板前缀猜测。</strong> 自动语言检测下，输出几乎总以 <code>language &lt;lang&gt; &lt;asr_text&gt;</code> 开头。在预填充和第一次前向时推测追加这两个模板 token，并支持贪心回滚，可以把三个开头步骤合并为一个，在 1.7B 上节省 34.1 ms（9.0%，约两个解码步骤），与整套自定义内核的收益相当。</li>
+</ul>
+<p>当实时预览复用和后台解码把停止后等待降至 226 ms 后，维护这些硬件专用 Metal 内核的复杂度已不再划算，因此它们没有合入主分支。</p>
+<h3>修订协议与提示缓存分页</h3>
+<p>默认修订请求把系统提示与 <code>&lt;input&gt;</code>/<code>&lt;/input&gt;</code> 包裹的转写组合，并只提取 <code>&lt;output&gt;</code> 与 <code>&lt;/output&gt;</code> 之间的内容。在 DeepSeek V4.1 Flash 上扫描 56 种提示长度（981～2,845 token）后发现，缓存按页对齐：长度为 $p$ 的提示会缓存 $256\lfloor(p-128)/256\rfloor$ 个 token。少于 256 token 的增量语音更新无法跨越页边界；即使命中缓存，Voxt 常见的约 1.1k-token 分块也只节省 0～12 ms。只有达到 32k token 时，预填充才可节省约 730 ms，但此时解码本身已经要几十秒。</p>
+<h3>代码、模型与 PR 索引</h3>
+<ul>
+<li><strong>Voxt</strong> 以 Apache 2.0 协议开源于 <a href="https://github.com/sgl-project/sglang-omni/tree/main/Voxt">sglang-omni/Voxt</a>。它最初名为 VoxtMini，加入 SGLang Omni 前有 931 个 GitHub Star，加入时为 2,007 个；截至 2026 年 12 月 4 日，102 个稳定版本累计有 5,464 次安装器和更新下载。</li>
+<li><strong>原生 ASR 服务：</strong> <a href="https://github.com/sgl-project/sglang-omni/tree/main/sglang_omni_mlx/native"><code>sglang_omni_mlx/native</code></a>。<strong>DFlash 草稿模型：</strong> <a href="https://huggingface.co/wilsonzheng0327/Qwen3-ASR-1.7B-dflash">Qwen3-ASR-1.7B</a> 与 <a href="https://huggingface.co/wilsonzheng0327/Qwen3-ASR-0.6B-dflash">Qwen3-ASR-0.6B</a>，训练方法见<a href="https://github.com/zhaochenyang20/Awesome-ML-SYS-Tutorial/blob/main/sglang/speculative-decoding/spec-decode-speech.md">配套文章</a>。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>PR</th>
+<th>改动</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/2577">#2577</a></td>
+<td>把 ASR 推理移入独立 C++ 服务进程</td>
+</tr>
+<tr>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/3285">#3285</a></td>
+<td>原生运行时上的 Qwen3-ASR DFlash 推测解码</td>
+</tr>
+<tr>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4181">#4181</a>～<a href="https://github.com/sgl-project/sglang-omni/pull/4190">#4190</a></td>
+<td>原生内核栈：MLX 缓冲区/6-bit QMV 补丁、刷新窗口复用、融合算子、队列化解码、加载时量化、FP16 编码器</td>
+</tr>
+<tr>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4589">#4589</a></td>
+<td>最终处理复用实时预览窗口、KV 缓存和候选文本；后台预填充词典</td>
+</tr>
+<tr>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4593">#4593</a></td>
+<td>分段切割后用 <code>final_start</code> 重新对齐会话窗口，并保留词典 KV</td>
+</tr>
+<tr>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4747">#4747</a>、<a href="https://github.com/sgl-project/sglang-omni/pull/5072">#5072</a></td>
+<td>后台解码和候选重新对齐；从分段切点重启后台解码</td>
+</tr>
+<tr>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4618">#4618</a></td>
+<td>推测修订：0.5 秒停顿时生成，停止后复用、修补或重新请求</td>
+</tr>
+<tr>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4674">#4674</a></td>
+<td>针对填充词、重复、自我修正和数字的修订提示规则</td>
+</tr>
+<tr>
+<td><a href="https://github.com/sgl-project/sglang-omni/pull/4950">#4950</a></td>
+<td>从 45 秒开始，在同一对话中执行多轮增量修订</td>
+</tr>
+</tbody></table>
+</div>
+      <p class="footer-note">本文由 Codex 根据 SGLang 官方英文原文翻译。Canvas 指标和图像资源已本地化；原文 YouTube 演示按原服务保留。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>

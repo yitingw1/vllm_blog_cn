@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voxt 原生 Canvas 指标图</title>
+<link rel="stylesheet" href="native/CacheBenchmarkHero-DBZO1mgr.css">
+<style>
+:root{color-scheme:light dark;--background:#fff;--surface-solid:#fff;--border:#ded8d2;--palette-text:#565d66;--viz-text-label:13px;--viz-text-node:16px}body{margin:0;padding:20px;background:var(--background);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}.viz-stage{max-width:1000px;margin:auto}@media(prefers-color-scheme:dark){:root{--background:#171717;--surface-solid:#211f1d;--border:#45403b;--palette-text:#ddd6cf}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module">
+import {D as ReactDOM,j as jsx} from './native/index-gHtWeHFR.js';
+import {C as CacheBenchmarkHero} from './native/CacheBenchmarkHero-C46R4tr9.js';
+const benchmark={
+  title:'Voxt in SGLang Omni',subtitle:'在用户说话期间完成识别与修订',hardware:'M4 · M5 Max',model:'Qwen3-ASR-1.7B',
+  ariaLabel:'Voxt 使用 8-bit Qwen3-ASR-1.7B。在 M4 上，停止后的最终转写中位等待由普通解码的 1,502 ms 降至 226 ms，降低 85%。在 M5 Max 上，搭配自托管 Gemma 4 31B 修订时，端到端中位文本插入延迟为 0.60 秒，三位评审平均分为 88.04。',
+  comparison:{title:'停止录音后的识别等待',callout:'M4 上降低 85%',readings:[
+    {label:'普通解码',value:'1,502',unit:'ms',fraction:1502,color:'#F1B78BCC'},
+    {label:'Voxt',value:'226',unit:'ms',fraction:226,color:'#D4612DCC'}]},
+  outcome:{title:'端到端文本插入延迟',callout:'M5 Max 上得分 88.04',reading:{label:'Voxt + Gemma 4 31B',value:'0.60',unit:'s',fraction:.6,color:'#D4612DCC'}}
+};
+ReactDOM.createRoot(document.getElementById('root')).render(jsx.jsx(CacheBenchmarkHero,{benchmark}));
+</script>
+</body>
+</html>
