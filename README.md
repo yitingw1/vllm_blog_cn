@@ -18,6 +18,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 - [vLLM Sleep 让训练器独占整张 GPU，休眠后仅占 3 MiB](2026-12-07-sleep-whole-gpu-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-07-sleep-whole-gpu)）
 - [vLLM Semantic Router v0.5 Ariadne：为全球智能选择路径](2026-12-02-v0.5-vllm-sr-ariadne-release-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-02-v0.5-vllm-sr-ariadne-release)）
 - [vLLM 首日支持 Amazon Ergo](2026-12-01-amazon-ergo-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-01-amazon-ergo)）
+- [Inferact 与 Red Hat AI 为 Kimi K3.1 Pro 和 Muse Spark Open 引入推测解码](2026-12-01-inferact-redhat-speculative-decoding-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-01-inferact-redhat-speculative-decoding)）
 - [发布 vLLM-GR：面向生成式推荐的高效推理](2026-11-24-vllm-gr-announcement-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-24-vllm-gr-announcement)）
 - [vLLM 首日支持 ERNIE 5.5 Flash Preview：插件部署与端到端推理加速](2026-11-24-ernie-5-5-flash-preview-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-24-ernie-5-5-flash-preview)）
 - [跳过 DRAM 层：MoRI UMBP 在 NVMe 上运行智能体 KV 缓存](2026-11-23-skip-the-dram-tier-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-23-skip-the-dram-tier)）

@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Inferact 与 Red Hat AI 为 Kimi K3.1 Pro 和 Muse Spark Open 引入推测解码">
+  <title>Inferact 与 Red Hat AI 为 Kimi K3.1 Pro 和 Muse Spark Open 引入推测解码</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>Inferact 与 Red Hat AI 为 Kimi K3.1 Pro 和 Muse Spark Open 引入推测解码</h1>
+        <p class="original-title">Inferact and Red Hat AI bring speculative decoding to Kimi K3.1 Pro and Muse Spark Open</p>
+        <div class="meta">
+          <span>作者：Helen Zhao and Zixi Qi</span>
+          <span>发布日期：2026-12-01</span>
+          <a href="https://vllm.ai/blog/2026-12-01-inferact-redhat-speculative-decoding">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p><img src="assets/2026-12-01-inferact-redhat-speculative-decoding/kimi-kv-cache-groups.png" alt="Kimi K3.1 Pro KV cache group 重构前后对比"></p>
+<p>大语言模型逐 token 生成回答，这意味着单次会话可能需要执行数百万个解码 step。对于 Kimi K3.1 Pro 和 Muse Spark Open 这样的超大模型，数百万次前向计算都要经过数千亿乃至上万亿参数。推测解码通过训练一个很小的模型提前提出多个草稿 token，再由大模型在一次前向计算中并行验证，从而减少总耗时。被接受的 token 保证来自与原模型相同的分布，因此这项技术不会损失生成质量。</p>
+<p>Inferact 与 Red Hat AI Speculators 团队共同开发了两个用于加速该过程的草稿模型：<a href="https://huggingface.co/RedHatAI/Kimi-K3.1-Pro-DSpark">Kimi K3.1 Pro DSpark</a> 和 <a href="https://huggingface.co/RedHatAI/Muse-Spark-Open-816B-A42B-speculator.dflash2">Muse Spark Open DFlash2</a>。双方通过开源 <a href="https://github.com/vllm-project/speculators">Speculators</a> 项目，把模型开发、vLLM 服务和评测连接在一起。</p>
+<p>这两个版本采用不同方法改善草稿提议。<a href="https://github.com/vllm-project/speculators/blob/main/docs/user_guide/algorithms/dspark.md">DSpark</a> 在并行草稿 backbone 上加入 Markov head，用于捕获候选 token 之间的依赖；同时使用 confidence head 预测 token 被接受的概率。<a href="https://github.com/vllm-project/speculators/blob/main/docs/user_guide/algorithms/dflash2.md">DFlash2</a> 则在草稿 backbone 中加入局部动态卷积和候选选择器。两者都建立在 DFlash 系列方法之上。</p>
+<p>Kimi K3.1 Pro 的 DSpark 检查点使用 5 个稠密解码器层，每次前向提出 7 个 token。它的每个草稿注意力层都采用 2,048-token 滑动窗口，因此即使目标模型上下文继续增长，每个草稿层关注的历史长度仍然受限。与早期预览草稿模型不同，正式版本不再复用目标模型的 MLA 注意力；使这一架构成为可能的 vLLM 改动将在后文说明。</p>
+<p>Kimi K3.1 Pro DSpark 同时具备较高草稿接受率和实用的服务性能。提出 7 个 token 时，该检查点在 GSM8K 上的接受长度为 5.566，在 SPEED-Bench coding 上为 4.16。</p>
+<p>在 InferenceX AgentX 基准测试中，正式检查点通过 vLLM 和 NVIDIA Dynamo 运行，在预填充和解码阶段合计使用 24 张 NVIDIA B300。并发 64 时，输出吞吐量达到 3,064 tokens/s，每用户生成速度为 147 tokens/s。更大规模的配置使用 72 张 B300，在并发 660 时达到 19,371 tokens/s。接受长度表示每次验证 step 实际前进的 token 数，其中也包括验证器自身产生的 token；服务结果则展示交互式和高吞吐量配置下的实际性能。模型与结果详情见<a href="https://huggingface.co/RedHatAI/Kimi-K3.1-Pro-DSpark">模型卡</a>和 <a href="https://inferencex.semianalysis.com/api/v1/benchmarks?model=Kimi-K3.1-Pro&precision=FP4">InferenceX 结果</a>。</p>
+<p><img src="assets/2026-12-01-inferact-redhat-speculative-decoding/kimi-agentx-performance.png" alt="Kimi K3.1 Pro DSpark AgentX 服务性能"></p>
+<p>Muse Spark Open 的 DFlash2 检查点使用 5 个 Transformer 层，并以目标模型 5 个层的 hidden state 作为条件。团队把它与 NVFP4 Muse Spark Open 验证器配合评测，设置为每次提出 7 个 token，采用概率式草稿和 block 拒绝采样。</p>
+<p>部分 Muse 结果如下：MATH-500 接受长度为 4.613，GSM8K 为 4.558；在 SPEED-Bench qualitative 中，coding 和 RAG 的接受长度分别为 4.273 和 4.272。详情见 <a href="https://huggingface.co/RedHatAI/Muse-Spark-Open-816B-A42B-speculator.dflash2">Muse 模型卡</a>。</p>
+<p>该模型在长上下文基准上也表现良好。在 MRCR 8-needle 任务中，输入长度从 132,142 到 1,044,143 token，合并计算的接受长度为 5.45；接近 100 万 token 的分组达到 5.47。该指标衡量长上下文生成时草稿模型跟随目标模型的有效程度。</p>
+<p>接受率只是性能的一部分。草稿模型计算、验证、调度和并发度都会影响实际服务速度。因此，团队直接测量吞吐量和每用户生成速度，而没有把接受长度简单当作加速倍数。</p>
+<p>Muse 性能 sweep 覆盖 10 个数据集：5 个标准基准和 5 个 SPEED-Bench 类别。每个数据集都测试并发 1、4、8、16 和 32，并比较关闭/开启自适应验证与同一个无推测解码基线。在这些单次试验中，最大吞吐量提升出现在 SPEED-Bench RAG：使用 4 张 B200、关闭自适应验证时达到 <strong>3.53 倍</strong>。完整曲线展示了收益如何随工作负载和并发度变化。</p>
+<p><img src="assets/2026-12-01-inferact-redhat-speculative-decoding/muse-serving-performance.png" alt="Muse Spark Open DFlash2 在不同工作负载和并发度下的吞吐量与每用户生成速度"></p>
+<p>这种更广泛的评测是本次合作的核心。编程、写作、检索、多语言对话和长上下文生成对草稿模型提出不同要求。把接受长度拆分结果与实际服务曲线一同发布，可以帮助开发者选择更适合自己应用的配置。</p>
+<p>部署这些草稿模型也需要改进 vLLM。草稿模型拥有自己的注意力层，vLLM 会把它们的 KV cache 与目标模型 KV cache 一起管理。过去 vLLM 会把两者规划为一个 cache：默认情况下所有层的 page 大小相同，而且一个启发式规则会根据最小的一组相似层确定所有 KV cache group 的大小。这使草稿模型的注意力设计受制于目标模型；因此，早期 Kimi K3.1 Pro 预览草稿模型不得不像目标模型一样使用 MLA 层。</p>
+<p>Inferact、Red Hat AI 与 vLLM 社区共同重构了 KV cache 管理，使草稿注意力架构不再依赖目标模型。现在，一个 KV cache group 是共享同一张 block table 的一组层，每个 group 可以拥有自己的分配策略和 block size（<a href="https://github.com/vllm-project/vllm/issues/42449">RFC #42449</a>、<a href="https://github.com/vllm-project/vllm/pull/61452">#61452</a>）。</p>
+<p>规划过程变为可插拔：模型或平台可以返回自定义 group，vLLM 会检查每一份计划（<a href="https://github.com/vllm-project/vllm/issues/62100">RFC #62100</a>、<a href="https://github.com/vllm-project/vllm/pull/53558">#53558</a>）。滑动窗口草稿模型会获得独立 group，只为窗口范围保存 KV（<a href="https://github.com/vllm-project/vllm/pull/64109">#64109</a>），也不再决定目标模型 group 的大小（<a href="https://github.com/vllm-project/vllm/issues/58638">RFC #58638</a>、<a href="https://github.com/vllm-project/vllm/pull/68533">#68533</a>）。每个 group 的 kernel page 根据自己的 head 数量布局，因此草稿模型的 head 数无须匹配目标模型（<a href="https://github.com/vllm-project/vllm/pull/62800">#62800</a>）。</p>
+<p>Kimi K3.1 Pro 对这套设计进行了充分验证。目标模型混合使用 69 个 KDA 线性注意力层和 24 个 MLA 层，而草稿模型两者都不用：它包含 5 个采用滑动窗口的分组查询注意力（GQA）层。</p>
+<p>旧 planner 会把目标—草稿组合拆成 20 个 KV cache group，而且草稿 page 必须塞进目标模型的 MLA page。现在，目标模型仍保留不带草稿模型时的 4 个 group，草稿模型成为第 5 个 group，并可使用自己的 block size（<a href="https://github.com/vllm-project/vllm/pull/66030">#66030</a>）。草稿 KV cache 只保留 2,048-token 窗口，不再随上下文增长；与 MLA 预览草稿模型相比，相同的预填充/解码分离部署在预填充侧可多容纳 15% KV cache token，在解码侧可多容纳 19%。同一草稿设计也可服务 Muse Spark Open；其目标模型混合使用滑动窗口层和全局注意力层。</p>
+<p><img src="assets/2026-12-01-inferact-redhat-speculative-decoding/kimi-kv-cache-groups.png" alt="Kimi K3.1 Pro KV cache group 重构前后：仅目标模型、使用旧草稿模型，以及使用新草稿模型"></p>
+<p><em>图. Kimi K3.1 Pro 的 KV cache group：目标模型独立运行、重构前加入草稿模型，以及当前重构后的目标—草稿组合。</em></p>
+<p>团队还让这套设计能够用于生产级预填充/解码分离。在这种架构中，KV cache 需要从预填充 worker 传输到解码 worker。vLLM 的 NIXL connector 现在会在传输目标模型 KV cache 的同时传输草稿模型 group，包括 MLA 目标模型下的 GQA 草稿模型（<a href="https://github.com/vllm-project/vllm/pull/58471">#58471</a>），以及两侧 block size 不同的滑动窗口 group（<a href="https://github.com/vllm-project/vllm/pull/63416">#63416</a>、<a href="https://github.com/vllm-project/vllm/pull/59746">#59746</a>）。前述 InferenceX AgentX 结果就是在该部署上测得的。</p>
+<p>模型卡提供了检查点详情、评测设置和 vLLM 服务命令。开发者可以把相应草稿检查点与目标模型组合，再使用自己的真实流量进行基准测试。通过 Speculators，本次合作还把这些版本接入一套共享框架，用于开发和评测未来的草稿模型；它们的注意力设计不再必须追随目标模型。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。图片已本地化，可离线阅读。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
