@@ -4,6 +4,7 @@ AMD 技术博客、ROCm 博客及精选技术文章的中文翻译；自动监�
 
 ## 文章
 
+- [AMD Instinct MI355X 上的 FlyDSL MegaMoE EP 内核：在单个 FlyDSL 内核中融合通信与计算](2026-12-15-flydsl_mega_moe_ep-zh.html)（作者：Hattie Wu、Lingpeng Jin 等；[英文原文](https://rocm.blogs.amd.com/software-tools-optimization/flydsl_mega_moe_ep/README.html)）
 - [AMD Instinct GPU 上的 Qwen4-35B-A3B：Day-0 支持与性能优化](2026-12-04-day-0-support-for-qwen-4-0-on-amd-instinct-gpus-zh.html)（作者：Lingpeng Jin 等；[英文原文](https://www.amd.com/en/developer/resources/technical-articles/2026/day-0-support-for-qwen-4-0-on-amd-instinct-gpus.html)）
 - [减少计算，承载更多：在 AMD Instinct MI355X GPU 上使用 ATOMesh 为编程智能体实现预填充/解码分离](2026-12-04-atomesh-pd-serving-zh.html)（作者：Hattie Wu、Lingpeng Jin 等；[英文原文](https://rocm.blogs.amd.com/software-tools-optimization/atomesh-pd-serving/README.html)）
 - [让智能体保持“热态”：ATOM 如何在 AMD Instinct MI355X GPU 上服务 AgentX 工作负载](2026-11-17-agentx-atom-serving-zh.html)（[英文原文](https://rocm.blogs.amd.com/software-tools-optimization/agentx-atom-serving/README.html)）

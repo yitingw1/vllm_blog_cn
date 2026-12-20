@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AMD Instinct MI355X 上的 FlyDSL MegaMoE EP 内核：在单个 FlyDSL 内核中融合通信与计算">
+  <title>AMD Instinct MI355X 上的 FlyDSL MegaMoE EP 内核：在单个 FlyDSL 内核中融合通信与计算</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+      .article-body .article-hero { margin: 24px 0 30px; }
+    article, .toc { overflow-wrap: anywhere; }
+    .article-body :not(pre) > code { white-space: normal; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">AMD Blog · 中文翻译</div>
+        <h1>AMD Instinct MI355X 上的 FlyDSL MegaMoE EP 内核：在单个 FlyDSL 内核中融合通信与计算</h1>
+        <p class="original-title">FlyDSL MegaMoE EP Kernel on AMD Instinct MI355X: Fusing Communication and Compute in One FlyDSL Kernel</p>
+        <div class="meta">
+          <span>作者：<a href="https://rocm.blogs.amd.com/authors/bin-ding.html">Bin Ding</a>、Felix Li、Guoliang Hu、Yaowu Xiong、Lirong Zhang、Yanbo Shao、Xinger Zhu、Dai Yan、Jiahao Zhou、<a href="https://rocm.blogs.amd.com/authors/hattie-wu.html">Hattie Wu</a>、<a href="https://rocm.blogs.amd.com/authors/lingpeng-jin.html">Lingpeng Jin</a>、<a href="https://rocm.blogs.amd.com/authors/carlus-huang.html">Carlus Huang</a>、Gilbert Lei、<a href="https://rocm.blogs.amd.com/authors/zhong-cai.html">Zhong Cai</a>、<a href="https://rocm.blogs.amd.com/authors/peng-sun.html">Peng Sun</a>、<a href="https://rocm.blogs.amd.com/authors/emad-barsoum.html">Emad Barsoum</a></span>
+          <span>发布日期：2026-12-15</span>
+          <a href="https://rocm.blogs.amd.com/software-tools-optimization/flydsl_mega_moe_ep/README.html">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><figure class="article-hero"><img src="assets/2026-12-15-flydsl_mega_moe_ep/software-tools-optimization-flydsl_mega_moe_ep-images-flydsl-megamoe-thumbnail.webp" alt="AMD Instinct MI355X 上的 FlyDSL MegaMoE EP 内核：在单个 FlyDSL 内核中融合通信与计算" fetchpriority="high"></figure>
+<p>混合专家（Mixture-of-Experts，MoE）层占当今大型语言模型推理服务成本的很大一部分。采用专家并行（Expert Parallelism，EP）时，每块 GPU 只持有一部分专家，因此每个 MoE 层都必须把 token 对应的数据行发给承载相应专家的 GPU，在那里执行两次通用矩阵乘法（GEMM），再把结果传回来。常见的实现将这些步骤分开执行，GPU 要先等传输完成，再计算，之后还要等待。</p>
+<p><a href="https://github.com/ROCm/aiter">AITER</a> 中的 MegaMoE EP 在 AMD Instinct™ MI355X GPU 上采用另一种方式。分发（dispatch）、GEMM1、GEMM2、回传和合并（combine）都在每块 GPU 上的一个 FlyDSL 内核里执行。各 GPU 的内核直接写入对端 GPU 内存实现协作，以分块（tile）、数据行和 token 为粒度共同调度通信与计算。</p>
+<p>本文介绍以下内容。</p>
+<ul>
+<li>如何在一个内核中融合跨 GPU 通信与 GEMM，以及实现所依赖的 MI355X 特性。</li>
+<li>如何把模型的共享专家融合到同一个内核。</li>
+<li>按所针对的硬件行为划分的主要优化。</li>
+<li>以 DeepSeek-V4.1-Flash 为例，对比解码和预填充形状下融合路径与非融合路径的实测结果。</li>
+<li>耗时分布，以及与同一硬件上实测下界的比较。</li>
+</ul>
+<p>下文数字均来自<a href="#disclaimers">免责声明</a>中的测试配置。结果取决于具体配置，实际表现可能有所不同。</p>
+<h2 id="the-problem-an-moe-layer-is-a-distributed-program">问题：一个 MoE 层就是一个分布式程序</h2>
+<p>在 8 块 GPU（EP8）上，每块 GPU（即一个 rank）对于一个 MoE 层都要执行以下步骤。</p>
+<ol>
+<li>量化本地 token 行，根据 top-k 专家 ID 确定各条路由属于哪个 rank。</li>
+<li>告知每个目标 rank 各专家会收到多少行，以便它安排工作。</li>
+<li>发送数据行。</li>
+<li>对收到的行执行 GEMM1（门控投影和上投影），应用激活函数并重新量化。</li>
+<li>执行 GEMM2（下投影）。</li>
+<li>将各结果行发回最初持有该 token 的 rank。</li>
+<li>按 token 对 top-k 加权结果求和。</li>
+</ol>
+<p>AITER 的参考分阶段路径使用少量内核，内核之间完全同步。这种方式简单且稳健，但在解码批量下，每层有相当多的时间都在等待计数、数据行、最后一个 GEMM1 分块或最后一个回传行。</p>
+<p>融合路径消除了这些全局等待。下文主要介绍大输入内核，默认适用于每个 rank 至少 513 行，具体切换点按布局调优。小输入内核采用同样的思路，服务较小的调用，后文也会说明。</p>
+<p>内核按布局生成，参数包括 rank 数量、每个 rank 的专家数、模型维度、中间维度、top-k、量化格式和激活函数。目前融合路径支持 DeepSeek-V4-Pro（EP8）、DeepSeek-V4.1-Flash（EP2、EP4、EP8，包括带有专家并行负载均衡（EPLB）冗余专家的布局）、Kimi-K2.6（EP8）和 MiniMax-M3.1（EP4、小输入路径）。各自有独立的调优配置。其他布局或调用采用分阶段路径。下述机制适用于这些融合布局。需要具体形状时，本文使用 EP8 的 DeepSeek-V4.1-Flash，末尾的实测结果也来自该模型。</p>
+<h2 id="one-kernel-256-workgroups-three-roles">一个内核、256 个工作组、三种角色</h2>
+<p>每块 MI355X 有 8 个 XCD，每个 XCD 含 32 个计算单元（CU）。大输入内核启动恰好 256 个工作组，每个 CU 对应一个工作组，每组包含 8 个 wave（512 个线程）。以 DeepSeek-V4.1-Flash 的 EP8 布局为例：</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>参数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>布局</td>
+<td>8 个 rank × 48 个专家，模型维度 5120，中间维度 2304，top-6</td>
+</tr>
+<tr>
+<td>GEMM1 分块</td>
+<td>128 行 × 512 个门控/上投影列，K 步长 256（20 步）</td>
+</tr>
+<tr>
+<td>GEMM2 单元</td>
+<td>64 或 128 行 × 256 个输出列</td>
+</tr>
+<tr>
+<td>工作组</td>
+<td>256，每个 CU 一个，每组 8 个 wave</td>
+</tr>
+<tr>
+<td>MFMA</td>
+<td>带缩放的 16×16×128，MXFP8 或 MXFP4 激活值 × MXFP4 权重，E8M0 块缩放</td>
+</tr>
+<tr>
+<td>每工作组的 LDS</td>
+<td>约 154 KiB，每个 CU 提供 160 KiB</td>
+</tr>
+</tbody></table>
+<p>各工作组的线程 0 通过一次原子加法获取序号。序号 0 是负责启动握手和制定计划的工作组，后续序号属于负责直方图和发送数据行的生产者，其余是消费者。这些角色只对应第一阶段。所有工作组最终进入相同的循环，依次领取 GEMM1 分块、GEMM2 单元和合并块。图 1 显示一个 rank 内的内核如何重叠安排这些角色。</p>
+<p><img src="assets/2026-12-15-flydsl_mega_moe_ep/megamoe-roles-timeline.svg" alt="一个 rank 的内核时间轴，显示启动、分发、GEMM 和合并的重叠关系"></p>
+<p><em>图 1. 一个 rank 的内核中各角色的工作。发送、GEMM 与合并重叠进行，各阶段无需等上一阶段全部结束。时间轴仅为示意。</em></p>
+<h2 id="a-send-is-a-store">发送就是一次存储</h2>
+<p>rank 之间交换的缓冲区都位于 ROCm 通信框架 <a href="https://github.com/ROCm/mori">MoRI（Modular RDMA Interface）</a>提供的对称内存中。主机向每个内核传入一张点对点指针表，指向其他 GPU 上对应的缓冲区。MoRI 的集合通信对象 <a href="https://rocm.github.io/mori/MORI-CCO-GUIDE.html">MORI-CCO</a>专为这类计算与通信融合设计。它提供通信器、对称内存窗口和设备端 API，允许 GPU 内核直接访问对端 GPU 的内存。内核发送一行 token 数据时，先加载对端指针，再执行普通的缓冲区存储指令，经 GPU 间链路写入对端。每层运行时无需另启传输内核，也无需主机参与。</p>
+<p>以下两点减少了链路流量。</p>
+<ul>
+<li>每个（token，目标 rank）组合只发送一次 token 行。每条路由只增加 8 字节的头部，里面是路由权重和 GEMM1 收集数据行所需的源映射字。</li>
+<li>回传行采用 8 位量化，每 32 个值对应一个缩放因子，并提前乘上路由权重。合并时直接求和。</li>
+</ul>
+<h2 id="arrival-is-signaled-per-row-per-tile-and-per-token">按行、分块和 token 发出到达信号</h2>
+<p>让通信和计算重叠的做法是消除对整个分发阶段的等待。</p>
+<ul>
+<li><strong>行。</strong> 发端完成并排空存储后，把本轮启动的代号（launch epoch）写入目标端对应数据行的状态字。</li>
+<li><strong>GEMM1 分块。</strong> 各发端把目标端对应分块的计数器加 1。计数达到计划中的发送次数时，分块即就绪。领取分块的消费者只等待这一块。</li>
+<li><strong>GEMM2 单元。</strong> 单元只等待为其提供输入的 GEMM1 分块的完成计数器。</li>
+<li><strong>Token。</strong> 完成一个块的 GEMM2 单元把该 token 所在 rank 的计数器加 1。执行合并的 wave 只等自己负责的 token 收齐 top-k 个结果行。</li>
+</ul>
+<p>计数的高位携带启动代号，所以计数字本身也就是到达标志，无需单独握手。表 1 列出并发执行的工作。</p>
+<p><em>表 1. 单个 rank 上的并发工作。</em></p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>链路上的工作</th>
+<th>其他工作组的工作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>启动门闩打开前</td>
+<td>启动状态字、带标记的计数</td>
+<td>直方图、清空状态、共享专家 GEMM 单元</td>
+</tr>
+<tr>
+<td>计划生成过程中</td>
+<td>提前发送的数据行</td>
+<td>共享专家单元</td>
+</tr>
+<tr>
+<td>分发</td>
+<td>数据行、头部、分块计数器</td>
+<td>对所有已收齐数据的分块执行 GEMM1</td>
+</tr>
+<tr>
+<td>GEMM1 收尾</td>
+<td>提前离开 GEMM1 的工作组回传数据行</td>
+<td>对余下分块执行 GEMM1</td>
+</tr>
+<tr>
+<td>GEMM2</td>
+<td>回传行、token 计数器</td>
+<td>执行 GEMM2，并合并已完成的 token</td>
+</tr>
+</tbody></table>
+<p>等待由线程 0 在一个状态字上短暂自旋，同一工作组的其他 wave 停在屏障处。当前单元结束前即可领取下一个单元，把领取操作的往返延迟隐藏在工作组已有的工作中。</p>
+<h2 id="what-the-kernel-uses-from-the-mi355x">内核使用了 MI355X 的哪些特性</h2>
+<p><strong>MX 格式上的带缩放 MFMA。</strong> 所有 GEMM 都使用带缩放的 16×16×128 MFMA 指令。激活值为 MXFP8（A8W4）或 MXFP4（A4W4），权重为 MXFP4，E8M0 块缩放在指令内部完成。GEMM1 的尾部处理在寄存器内应用 SwiGLU 激活并重新量化到 MXFP8，直接得到 GEMM2 的输入格式，省去 BF16 中间张量。</p>
+<p><strong>8 个 XCD，8 份 L2 缓存。</strong> 一个 XCD 读到的权重片段只会缓存到自身 L2。内核从硬件寄存器读取 XCD ID，并按 XCD 安排领取顺序，让每个 XCD 在连续多个分块上处理同一专家的一条权重列带。这样每个 XCD 只需从 HBM 读取一次该列带。</p>
+<p><strong>内存作用域与 L2 写回。</strong> 在这套架构上，设备作用域的 release 操作要写回该 XCD 的脏 L2 并等待完成。内核代码的注释估算，每次启动中一个此类操作约耗时 6 µs。内核采用直写（write-through）发出其他 CU 或 GPU 必须看到的存储，通过 <code>s_waitcnt</code> 等待存储排空，用工作组作用域的栅栏和屏障建立顺序，最后用一次原子操作发布。原子操作选择能保证正确性的最小范围，工作组内部用 LDS，CU 之间用设备本地作用域，只有对端 GPU 需要看到值时才使用跨 GPU 操作。</p>
+<p><strong>LDS 与直达 LDS 的加载。</strong> 激活值的数据行从全局内存直接加载到 LDS，无需经由寄存器，流水线深度为两个 K 步。128×512 分块使用约 154 KiB LDS，因此大输入内核每个 CU 运行一个工作组。</p>
+<p><strong>K 循环中的软件流水线。</strong> 第 k+1 步的权重在第 k 步的 MFMA 指令组之间发起加载，到步末唯一的屏障之后仍可继续传输。</p>
+<h2 id="the-small-input-route">小输入路径</h2>
+<p>每个 rank 最多 512 行的调用会走第二个内核，若某布局的调优结果显示大输入内核更快，阈值还会更低。小输入内核保留基本结构，也融合量化，另有三处差别。角色按工作组索引分配，无需启动门闩。跨 rank 状态按启动轮次的奇偶性做双缓冲，因此某个 rank 可以在对端仍在结束上一层时启动下一层。各工作组在自己的 LDS 中建立计划，省去发布计划的步骤。</p>
+<p>所有 rank 都使用同一份计划。它根据各 rank 传入的 EP 全局行数上界，在分阶段、小输入、大输入三条路径中选择，因此同一次调用的所有 rank 会采用同一路径。</p>
+<h2 id="fusing-the-shared-expert">融合共享专家</h2>
+<p>部分 MoE 模型除了路由专家外，还包含所有 token 都经过的共享专家。DeepSeek-V4.1-Flash 就属于这种模型，其共享专家使用 FP8 和 32×32 块缩放。单独运行共享专家时，每个 rank 在每层要额外启动两个稠密 GEMM，与路由 MoE 的调用串行。用 <code>forward(..., shared_in=...)</code> 时，共享专家在内核内计算，返回路由结果与共享结果之和。</p>
+<p><strong>按单个工作组的规模分块。</strong> 共享专家被切成单个工作组可以独立运行的 GEMM1 和 GEMM2 单元，尺寸为 64 或 128 行乘 256 或 512 列，双操作数均为 FP8，使用同样的带缩放 16×16×128 MFMA。GEMM1 的尾部处理应用带截断的 SwiGLU，并按 GEMM2 读取顺序写出 MXFP8 激活值。</p>
+<p><strong>在等待间隙领取任务。</strong> 融合内核中存在多个窗口，部分工作组原本只能在一个状态字上自旋。</p>
+<table>
+<thead>
+<tr>
+<th>窗口</th>
+<th>空闲工作组</th>
+<th>领取的任务</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>启动门闩打开前</td>
+<td>消费者</td>
+<td>共享 GEMM1 单元</td>
+</tr>
+<tr>
+<td>直方图完成后到对端计划到达前</td>
+<td>生产者</td>
+<td>共享 GEMM1 单元</td>
+</tr>
+<tr>
+<td>本 rank 的计划就绪前</td>
+<td>消费者</td>
+<td>共享 GEMM1 单元</td>
+</tr>
+<tr>
+<td>工作组的路由 GEMM1 与 GEMM2 之间（可选）</td>
+<td>仍在 GEMM1 的工作组</td>
+<td>一个共享单元</td>
+</tr>
+<tr>
+<td>路由 GEMM2 完成后、合并前</td>
+<td>所有工作组</td>
+<td>剩余工作</td>
+</tr>
+</tbody></table>
+<p>共享专家的同步全部在 rank 内完成，领取指针、分块就绪标志和完成状态字都无需跨链路传输。</p>
+<p><strong>按 XCD 领取。</strong> 每个 XCD 在各阶段分别使用自己的领取指针。XCD y 在所有行分块上依次处理列分块 y、y + 8、……，因此读取同一段共享权重的工作留在同一 XCD 上，L2 只需获取一次这段权重。各指针先批量读取，用尽的指针无需执行原子操作。</p>
+<p><strong>跨 XCD 可见性。</strong> 激活值和输出行都采用直写，因为读取方可能在另一个 XCD 上。运行结束时，用普通存储重置各指针，只需一次 release 操作。</p>
+<p><strong>按 token 等待合并。</strong> 如果直接合并，就要等待整个共享专家结束。实际做法是由每个行分块的最后一个共享 GEMM2 单元设置该分块的状态字，一个 token 的合并只等覆盖它的分块。这样最忙的 rank 可以在最后一个共享单元完成之前开始合并。</p>
+<p><strong>随路由情况调整调度。</strong> 路由偏斜时，层运行初期链路是稀缺资源，所以生产者先跳过共享单元、优先发数据行。剩余单元在尾部运行，利用最忙 rank 上已完成原有工作的工作组。路由均匀时，消费者在启动门闩打开前就能完成大部分共享专家计算，早于第一个路由分块就绪。每轮启动独立选择策略，记录在携带发送调度的同一个门闩状态字里。</p>
+<p><strong>与稠密路径逐位一致。</strong> 分块计算在与稠密计算相同的四个位置做 BF16 舍入，分别是 GEMM1 输出、激活函数输入、MXFP8 量化和 GEMM2 输出。累加顺序也保持一致，包括稠密内核的 split-K 顺序。合并时按 <code>bf16(f32(bf16(sum)) + f32(shared))</code> 加入共享专家结果，相当于两个 BF16 张量相加。下文实测的每一组 <code>shared_in</code> 结果都与路由内核加独立稠密共享专家的结果逐位一致。</p>
+<p>小输入路径总是在内核内计算共享专家。其 GEMM1 单元在等待分发期间运行，使用没有生产者的 CU，或使用整个没有生产者的 XCD，避免与发送操作争用同一个 XCD 的内存通路。</p>
+<h2 id="key-optimizations">关键优化</h2>
+<p>融合成一个内核只是第一步。真实路由上的大部分收益来自内核内部的调度。表 2 列出主要办法，随后几节会展开其中影响较大的优化。</p>
+<p><em>表 2. 融合内核的主要优化。</em></p>
+<table>
+<thead>
+<tr>
+<th>环节</th>
+<th>方法</th>
+<th>目标</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>分发</td>
+<td>每个（token，目标 rank）发送一行，另加 8 字节路由头部</td>
+<td>减少链路字节数</td>
+</tr>
+<tr>
+<td>分发</td>
+<td>在计划生成前发送数据行</td>
+<td>计算计划时链路保持忙碌</td>
+</tr>
+<tr>
+<td>分发</td>
+<td>依照目标端的消费顺序发送</td>
+<td>路由偏斜时，GEMM1 可从已收齐的分块开始</td>
+</tr>
+<tr>
+<td>分发</td>
+<td>每轮启动按偏斜情况选择调度</td>
+<td>均匀路由继续用更快的调度</td>
+</tr>
+<tr>
+<td>协议</td>
+<td>计数带启动代号，省去启动握手</td>
+<td>减少首个分块前的往返</td>
+</tr>
+<tr>
+<td>协议</td>
+<td>一个生产者根据 LDS 计数发布启动门闩</td>
+<td>缩短门闩等待</td>
+</tr>
+<tr>
+<td>协议</td>
+<td>一个 wave 内通往同一专家的路由共用一次原子操作</td>
+<td>避免热门专家拖住门闩</td>
+</tr>
+<tr>
+<td>协议</td>
+<td>直写、工作组作用域排序、一次原子操作</td>
+<td>省去每次发布时的 L2 写回</td>
+</tr>
+<tr>
+<td>GEMM1</td>
+<td>按权重列带分配给固定 XCD</td>
+<td>从 XCD 的 L2 读取权重</td>
+</tr>
+<tr>
+<td>GEMM1</td>
+<td>为短、中等和折叠尾块定制分块</td>
+<td>避免补齐的尾部占满一个完整分块</td>
+</tr>
+<tr>
+<td>GEMM1</td>
+<td>把领取与分块分类放到最后一个 K 步期间</td>
+<td>消除循环入口的串行等待</td>
+</tr>
+<tr>
+<td>GEMM1</td>
+<td>批量加载领取与前置处理所需数据，提前发起首批权重加载</td>
+<td>减少每个分块的加载往返</td>
+</tr>
+<tr>
+<td>GEMM1/2</td>
+<td>精简尾部处理，使用整型块最大值、4 指令缩放和逐 lane 的行号解析</td>
+<td>减少每单元的指令数</td>
+</tr>
+<tr>
+<td>GEMM2</td>
+<td>128 行单元、提前领取、在 LDS 存放分类字节</td>
+<td>每行的领取、收尾和排空减半</td>
+</tr>
+<tr>
+<td>GEMM2</td>
+<td>部分工作组提前离开 GEMM1</td>
+<td>用分发空出的链路回传行</td>
+</tr>
+<tr>
+<td>合并</td>
+<td>按 token 等待，一个 token 交给多个 wave</td>
+<td>加快最后几个 token 完成</td>
+</tr>
+<tr>
+<td>小输入</td>
+<td>设备本地槽位计数器，计数先于行存储</td>
+<td>省去每条路由的跨 GPU 原子操作</td>
+</tr>
+<tr>
+<td>小输入</td>
+<td>成对单元，缓存 GEMM1 输出</td>
+<td>每两个分块读取一次权重，每分块一次写回</td>
+</tr>
+<tr>
+<td>小输入</td>
+<td>在追踪时展开 K 循环，提前两步加载权重</td>
+<td>提前发起实际的权重加载</td>
+</tr>
+<tr>
+<td>共享专家</td>
+<td>在空闲期领取任务，按分块等待合并</td>
+<td>省去独立稠密内核</td>
+</tr>
+<tr>
+<td>路径选择</td>
+<td>从 409 行起使用大输入内核，包括 EPLB 布局</td>
+<td>在 409–512 行范围内使用更快的内核</td>
+</tr>
+</tbody></table>
+<h3 id="make-the-links-carry-the-right-rows-first">先把目标端需要的数据行发过去</h3>
+<p>真实路由中，少数专家接收的行数远高于平均值。如果按 token 顺序发送，目标端首批 GEMM1 分块可能要等待排在其他专家的数据之后的行。</p>
+<ul>
+<li><strong>按顺序发送。</strong> 发送工作组对每个目标端领取该端尚未发送完的最低编号专家的下一批 8 行。领取由设备本地原子操作完成，无需跨链路协调。数据逐个专家到达，后续行仍在途中时，GEMM1 就可以处理已收齐的分块。</li>
+<li><strong>偏斜判断。</strong> 有序发送会让均匀路由慢几个百分点。每次启动依据当轮的各桶计数，决定使用哪种调度，并把决定写入所有工作组都会等待的门闩状态字。</li>
+<li><strong>解码时有序预发送。</strong> 对负载偏斜的小 rank，少量消费者工作组按目标端最低编号专家的类别给数据行排序，分批发送。各行的存储一完成就写入标记。</li>
+</ul>
+<h3 id="keep-one-weight-stripe-on-one-xcd">把同一权重列带留在同一 XCD</h3>
+<ul>
+<li>GEMM1、GEMM2 和共享专家都按 XCD 的归属关系领取任务。每个 XCD 负责一个专家跨分块的一条权重列带，使热门专家的权重无需逐分块从 HBM 重新读取。</li>
+<li>小输入路径把同一专家相邻两个分块的同一列组合成一个双倍高度单元，权重列带只需加载一次。</li>
+<li>128 行 GEMM2 单元每 128 行只读一次 W2 权重片段，使每行的领取、收尾及等待存储排空的次数减半。</li>
+</ul>
+<h3 id="move-atomics-and-releases-off-the-critical-path">将原子操作与 release 移出关键路径</h3>
+<ul>
+<li><strong>启动门闩。</strong> 一个生产者工作组在 LDS 中统计本 rank 的所有路由并直接发布门闩。负责启动的工作组以直写存储状态字，省去两个 release 栅栏。在指令追踪中，每层的门闩等待从 12–16 µs 降到约 7 µs。</li>
+<li><strong>省去启动握手。</strong> 本轮启动需要等待的每个跨 rank 状态字都携带启动代号。在解码容量下，各 rank 无需再显式交换就绪信号。</li>
+<li><strong>热门专家。</strong> 一个 wave 中路由到同一专家的 lane 共用一次原子操作，热门专家的计数不会拖住门闩。</li>
+<li><strong>小输入路径用本地计数器。</strong> 路由槽位由设备本地计数器分配，省去在目标 GPU 上执行原子操作。</li>
+<li><strong>利用已有等待领取任务。</strong> 线程 0 在当前 GEMM1 分块最后一个 K 步的屏障前领取下一个分块，并在当前 GEMM2 单元等待对端存储排空时领取下一个单元。</li>
+</ul>
+<h3 id="trim-the-instruction-bound-parts">精简受指令吞吐限制的部分</h3>
+<p>在 K 循环之外，每个单元的领取、前置处理、尾部处理与收尾的耗时基本随指令数量增加而增长。在追踪中，每条指令约对应 2.3 ns。因此团队逐条精简尾部指令。用整型最大值指令替代浮点比较链条求块最大值，用四条指令处理 E8M0 缩放，每个单元对各 lane 的目标行号只解析一次，并为无效行使用越界偏移，省去逐行分支。领取字、源映射字、第一步的权重等加载也改成批量发出，省去原先逐次发出、逐次等待的开销。</p>
+<h3 id="decode-specific-refinements">面向解码的细化优化</h3>
+<p>解码时，一层只需几百微秒，每轮启动或每个单元的几微秒开销都有影响。最新的 <a href="https://github.com/ROCm/aiter/pull/9352">PR #9352</a> 为 DeepSeek-V4.1-Flash 的 EP8 解码容量引入了以下优化。在同一条路径内，这些优化保持输出逐位一致。除特别说明外，效果来自记录的解码路由测试。</p>
+<ul>
+<li><strong>从 LDS 计数发布启动门闩。</strong> 最后一个生产者用 LDS 原子操作按专家统计本 rank 路由，发送计数并选择发送策略，随后打开门闩。等待方直接从门闩状态字读取选择。等待从 12–16 µs 降到约 7 µs。</li>
+<li><strong>有序预发送。</strong> 负载偏斜的 rank 只有最后 40–48 个消费者工作组发送数据，将行按其在目标端的最低编号专家分为 8 类，每批发一两行（FP8 行是 FP4 行字节数的两倍）。其他消费者直接等待计划。</li>
+<li><strong>带共享专家的小规模启动也采用有序发送。</strong> 当每个 rank 最多 768 行时，不发送数据行的消费者在计划就绪后即可进入 GEMM1。在均匀路由上约提前 20 µs。</li>
+<li><strong>在 K 循环内领取。</strong> 在最后一个 K 步的屏障前发出下一分块的领取操作。若数据行已到齐，在尾部处理的 LDS 屏障前即可确定其类别。</li>
+<li><strong>每个单元重新生成地址向量。</strong> 为每单元引入一个编译器不可折叠的零值，阻止编译器把 lane 地址向量外提到持久循环外，避免每个分块都发生寄存器溢出与重新加载。</li>
+<li><strong>精简尾部处理。</strong> 按上节所述缩短 GEMM1 的重新量化和 GEMM2 的行散布操作。小输入路径还进一步精简激活值指数处理和 1×32 块最大值计算，每层省约 1–2.5 µs。</li>
+<li><strong>小输入路径先计数再发数据行。</strong> 本地计数器分配路由槽位，只有每个专家的前 16 条路由访问远端计数器。计数和槽位先于 token 行存储发布，避免排在后面等待。A8W4 每层省约 7 µs，共享专家在内核内计算时约 11 µs，均匀路由下差异在 0.4 µs 以内。</li>
+<li><strong>小输入路径缓存 GEMM1 输出。</strong> 输出经缓存写入，分块就绪状态字用一次 release 发布，以一次写回取代每条存储的直写。每层节省 2–5 µs。</li>
+<li><strong>小输入路径的 FP8 成对单元。</strong> 在寄存器与 LDS 预算内将双倍高度单元扩展到 A8W4，采用三级激活环形缓冲、提前一步加载权重，并一次只保留一个活跃操作数。高负载 rank 的工作组成对领取最初的单元。</li>
+<li><strong>偏斜路由下的共享专家。</strong> 生产者在领取共享单元前读取门闩选择，token 的合并只等待自身所在共享分块，留在 GEMM1 的工作组可在路由 GEMM1 与 GEMM2 之间领取一个共享单元。对 A4W4、每 rank 不超过 768 行的启动，对应一个仅执行 GEMM2 的版本，在均匀路由上每层省约 5 µs。</li>
+<li><strong>按量化格式设置合并与 GEMM2 提前启动。</strong> 对 A4W4，四个 wave 共同归约一个 token，部分工作组在完成 3/16 的 GEMM1 后提前离开，因为 FP4 的 GEMM1 单元较短。A8W4 保留 5/16。</li>
+<li><strong>路径切换阈值。</strong> 每个 rank 从 409 行起使用大输入内核，包括带 EPLB 冗余专家的布局，详见下一节。</li>
+</ul>
+<h3 id="choose-the-route-by-measurement">依据实测选择路径</h3>
+<p>对容量为 1024 的 DeepSeek-V4.1-Flash EP8 布局，当每 rank 达到 409 行时，大输入内核开始快于小输入内核，因此计划在此切换。具有 EPLB 冗余专家的布局同样使用这一阈值，包括 392、400 和 416 个专家的布局。图 2 对比两种内核在相同调用下的表现（<a href="assets/2026-12-15-flydsl_mega_moe_ep/route-threshold.csv">数据</a>）。</p>
+<p><img src="assets/2026-12-15-flydsl_mega_moe_ep/megamoe-route-threshold.png" alt="A4W4 与 A8W4 在有无共享专家时的路径耗时"></p>
+<p><em>图 2. 相同调用下小输入和大输入内核的对比。392 个专家、均匀路由、单次运行，单位为 µs/层。</em></p>
+<p>两个内核的结果行回传格式不同，切换路径会改变输出的末位。相对 FP32 参考的 L2 误差，A4W4 从 0.1807 变为 0.1809，A8W4 从 0.0520 变为 0.0525。</p>
+<h2 id="results-on-deepseek-v4-1-flash">DeepSeek-V4.1-Flash 实测结果</h2>
+<p>“分阶段”是同一代码中的非融合路径，多个内核之间完全同步。“融合”指上述路径。两条路径使用相同构建和输入。</p>
+<h3 id="decode-ep8">EP8 解码</h3>
+<p>我们重放了一次推理服务运行记录的路由。每个 rank 分别有 630、720 和 384 行，连续执行 40 个 MoE 层，实例容量为 1024。对照组使用同样的行数和均匀路由。图 3 是两轮交替测试的均值，单位为 µs/层（<a href="assets/2026-12-15-flydsl_mega_moe_ep/decode-ep8.csv">数据</a>）。</p>
+<p><img src="assets/2026-12-15-flydsl_mega_moe_ep/megamoe-decode-ep8.png" alt="记录路由与均匀路由下的解码延迟柱状图"></p>
+<p><em>图 3. 每层解码延迟。左图仅含路由专家。右图含共享专家，基线使用分阶段路径加独立稠密共享专家，融合内核则在内部计算共享专家。图中标注每层耗时和相对基线的加速倍率。</em></p>
+<p>测试中有两个明显现象。记录路由得到的加速高于均匀路由，因为分阶段路径的全局等待随偏斜加重，而融合路径可以调整调度。融合共享专家的代价也很小。每个 rank 630 行的 A8W4 记录路由中，融合路径包含共享专家时每层耗时 343.5 µs，仅计算路由专家时为 332.2 µs。分阶段路径单独运行稠密共享专家则额外增加 57.7 µs。</p>
+<h3 id="prefill-ep4">EP4 预填充</h3>
+<p>预填充调用的规模更大，由大输入内核处理。我们用 EP4（4 块 GPU）测了每 rank 2048 至 32768 行，实例容量与行数相同。合成路由包含均匀路由、热门专家路由（以 0.75 的概率选择 4 个热门专家，负载在 rank 间均衡）和指数 1.0 的 Zipf 路由。每层调用的耗时包含量化，取两轮交替测试的均值，轮间差异最多为 1.8%。图 4 列出所有组合（<a href="assets/2026-12-15-flydsl_mega_moe_ep/prefill-ep4.csv">数据</a>）。</p>
+<p><img src="assets/2026-12-15-flydsl_mega_moe_ep/megamoe-prefill-ep4.png" alt="EP4 预填充的 A8W4 与 A4W4 加速热图"></p>
+<p><em>图 4. EP4 预填充，仅含路由专家。各格给出加速倍率和从分阶段到融合路径的每次调用延迟，单位为 ms。颜色越深，加速越大。</em></p>
+<p>对于每 rank 16384 行的情况，我们还重放了一次推理服务中记录的路由。数据覆盖 2 步 × 20 个 MoE 层，各层单独计时，使用框架完成专家放置后得到的物理专家 ID。图 5 显示结果。</p>
+<p><img src="assets/2026-12-15-flydsl_mega_moe_ep/megamoe-prefill-recorded.png" alt="记录路由下的预填充对照柱状图"></p>
+<p><em>图 5. EP4 预填充，每 rank 16384 行，记录路由。每层耗时以 ms 计，在两轮中对 40 种层案例取均值。</em></p>
+<p>在每 rank 2048 至 32768 行的所有测试规模中，融合路径都比分阶段路径快 1.6–2.5 倍。与解码相同，记录路由下的加速高于均匀路由。在 16384 行的 A8W4 测试中，两者分别是 2.34 倍和 1.91 倍。该指数的 Zipf 路由使最忙 rank 的负载约为次忙 rank 的 2.7 倍。层结束时间由最忙 rank 决定，内核调度可以挽回的时间因而有限。</p>
+<p>在这些尺寸下，固定开销已不再主导每层耗时，因此预填充调优使用了两个解码没有采用的链路优化。一个 token 发送到同一远端 rank 的首批路由可先合计成一行再回传，以减少链路流量。共享专家也可以按行数拆分，一部分在融合内核内执行，另一部分用稠密计算单独执行。</p>
+<h2 id="how-close-is-the-kernel-to-what-the-hardware-can-do">内核离硬件能力还有多远</h2>
+<p>我们在同样的 GPU 上测量了三个性能界限，并与内核实测比较。这些对照并不意味着内核已达到相应界限。</p>
+<p><strong>MFMA 执行节拍。</strong> 在无内存访问、连续执行带缩放 MFMA 的循环中，带 FP8 操作数的 16×16×128 MFMA 耗时 13.5–13.7 ns，两个操作数均为 FP4 时为 7.2–7.4 ns。每个完整 GEMM1 分块在每 SIMD、每 K 步发出 128 条 MFMA，据此算出 A8W4 每步的耗时下限约 1.74 µs，A4W4 约 0.93 µs。最忙 rank 的指令追踪比正常运行约慢 3–5%，其中一个热门专家的完整分块每步耗时约为 A8W4 1.98 µs、A4W4 1.16 µs。A8W4 的 K 循环已经接近实测 MFMA 节拍，进一步提速需要减少 MFMA 次数或降低其成本。</p>
+<p><strong>权重冷读。</strong> 微基准显示，瓶颈在于 wave 发出加载指令的节拍。单 wave 的每次 64-lane 加载约 110 ns，一个 CU 有 8 个 wave 时为 150–175 ns。在单次加载不超过 16 条缓存线时，这一耗时几乎与加载字节数无关，页大小或分配方式也未限制速度。当 256 个工作组都进行读取时，设备约达到 5.9 TB/s。最多 32 行的分块每 wave、每 K 步发出 11 次加载，为 0.2–0.4 µs 的 MFMA 工作花费 1.75–2.1 µs。按 A4W4 记录追踪的中位耗时层计，这些分块约占最忙 rank 工作组时间的 16%，是我们目前所知记录路由上内核剩余的最大单项开销。</p>
+<p><strong>层耗时由最忙 rank 决定。</strong> 记录路由下，各 rank 的负载相当于最忙 rank 的 0.25–1.00 倍，整层在最忙 rank 结束时完成。在追踪中，某个热门层的其他七个 rank 每工作组有 145–187 µs 在合并时自旋。跨 rank 专家放置由推理框架用 EPLB 在内核外平衡，该内核可接受相应的布局。图 6 分解最忙 rank 上一个工作组的耗时（<a href="assets/2026-12-15-flydsl_mega_moe_ep/busiest-rank-breakdown.csv">数据</a>）。</p>
+<p><img src="assets/2026-12-15-flydsl_mega_moe_ep/megamoe-busiest-rank-time.png" alt="最忙 rank 上每个工作组的分阶段耗时"></p>
+<p><em>图 6. 最忙 rank 的工作组耗时分布。A8W4、每 rank 630 行、记录路由、<code>shared_in</code>、最忙的一层。单位为 µs/工作组，来自指令追踪。</em></p>
+<p>两个 K 循环占最忙 rank 耗时的 52%，运行节拍接近 MFMA 实测值。剩余 48% 分散在许多各占几个百分点的项目中，这也解释了后续提交为何要靠多项小改动积累收益。</p>
+<h2 id="scope-and-costs">适用范围与代价</h2>
+<ul>
+<li><strong>输入形状。</strong> 融合设计适用于多个模型，各布局有各自的调优配置。本文的解码细化优化和解码测量对应 DeepSeek-V4.1-Flash 的 EP8 布局及其 EPLB 变体。预填充实测对应同模型的 EP4 布局。本次未重新测量采用各自调优配置的其他融合布局。融合路径未覆盖的调用仍使用分阶段路径。</li>
+<li><strong>解码与预填充分开调优。</strong> 启动门闩、有序预发送、精简尾部处理等专用调度只在解码容量下开启。测试中，这些工作对使用独立调优的 EP4、16384 行预填充形状既无收益，也无损失。</li>
+<li><strong>按形状调优。</strong> 帮助偏斜路由的调度可能让均匀路由慢几个百分点，因此部分参数在每次启动时按路由选择，其他参数按量化格式和容量选择。各套调优都有维护成本。</li>
+<li><strong>资源压力。</strong> 大输入内核几乎用完一个 CU 的 LDS 和向量寄存器预算。尝试对完整分块进行更深的权重预加载、做四步展开的缩放加载等，都因寄存器溢出而得不偿失。</li>
+<li><strong>数值表现。</strong> 在同一条路径中，分支提交中的优化与前一个提交逐位一致。相同行数切换到不同路径会改变回传行的格式，从而改变输出的末位。</li>
+</ul>
+<h2 id="reproducing-the-measurements">复现实测</h2>
+<ol>
+<li>在装有 8 块 MI355X GPU 的节点上，用 FlyDSL 0.5.5 构建待测提交的 AITER。</li>
+<li>解码：运行 EP8 真实路由重放工具。设置 <code>--mtpr 1024</code>，使用每 rank 630、720、384 行的记录路由文件，分别运行共享专家模式 <code>off</code>、<code>sep</code> 和 <code>in</code>。工具报告 40 层的每层耗时（µs），并逐位比较 <code>in</code> 和 <code>sep</code>。</li>
+<li>预填充：在 4 块 GPU 上运行 <code>op_tests/multigpu_tests/test_mega_moe_v2.py</code>，参数为 <code>--network v41_flash --max-tok-per-rank N --bs-list N --expect-large-m</code>，N 取 2048 到 32768，分别测试均匀、热门专家和 Zipf 路由。每组进行 20 次计时图重放。记录路由使用预填充重放脚本。测分阶段路径时，调用 <code>forward()</code> 不传入 <code>max_tokens</code>。</li>
+<li>分轮交替测试各源码树并报告均值。在该共享节点上，轮间存在约 1% 的差异很常见。</li>
+</ol>
+<h2 id="summary">总结</h2>
+<p>在 AMD Instinct MI355X GPU 上，AITER 的 MegaMoE EP 把 MoE 层的分发、两次 GEMM、回传和合并放到每个 GPU 的同一个 FlyDSL 内核。内核以普通存储指令把数据行写入对端 GPU 内存，并按行、分块及 token 跟踪就绪状态。每个工作组可以在工作就绪后从发送进入 GEMM1、GEMM2 和合并，不用等待全局阶段边界。共享专家也可在同一个内核内计算。设计依赖 MI355X 的 MX 格式带缩放 MFMA、按 XCD 组织的调度、代替 release 的直写和直达 LDS 的加载。</p>
+<p>在 DeepSeek-V4.1-Flash 的 EP8 解码实测中，内置共享专家的融合内核比分阶段加独立共享专家快 2.0–2.5 倍。EP4 预填充从每 rank 2048 行到 32768 行快 1.6–2.5 倍。记录路由的收益高于均匀路由。A8W4 的 K 循环已接近实测 MFMA 节拍，内核剩余耗时分散于短分块、各单元固定开销和 rank 之间的负载不均衡。</p>
+<p>这些技术也适用于 MoE 之外的任务。按工作单元跟踪就绪的计数器、带启动代号的计数值、用一次原子操作发布的直写存储，以及按 XCD 安排的任务领取顺序，都可以帮助其他融合内核将跨 GPU 通信与计算重叠。内核在 AITER 的 <a href="https://github.com/ROCm/aiter/tree/main/aiter/ops/flydsl/kernels/mega_moe"><code>aiter/ops/flydsl/kernels/mega_moe</code></a> 中开源。<a href="#reproducing-the-measurements">复现实测</a>列出了测试脚本与设置，可自行运行并比较两条路径。关于把模型层的多个阶段融合到单个 FlyDSL 内核的另一个例子，见 <a href="https://rocm.blogs.amd.com/software-tools-optimization/flydsl-mono-atom/README.html">ATOM 中的 FlyDSL 单体内核</a>。</p>
+<p>后续计划是让 MegaMoE EP 支持更多前沿模型，以及跨多节点的 EP16、EP32 等更大规模的专家并行配置。可关注 AITER 仓库和 ROCm 博客了解后续工作。</p>
+<h2 id="additional-resources">更多资源</h2>
+<ol>
+<li><a href="https://github.com/ROCm/aiter">AITER</a></li>
+<li><a href="https://github.com/ROCm/FlyDSL">FlyDSL</a></li>
+<li><a href="https://github.com/ROCm/mori">MoRI（Modular RDMA Interface）</a></li>
+<li><a href="https://rocm.github.io/mori/MORI-CCO-GUIDE.html">MORI-CCO 指南</a></li>
+<li><a href="https://github.com/ROCm/aiter/tree/main/aiter/ops/flydsl/kernels/mega_moe">AITER 中的 MegaMoE EP 内核</a></li>
+<li><a href="https://github.com/ROCm/ATOM">ATOM</a></li>
+<li><a href="https://rocm.blogs.amd.com/software-tools-optimization/flydsl-mono-atom/README.html">ATOM 中的 FlyDSL 单体内核</a></li>
+</ol>
+<h2 id="disclaimers">免责声明</h2>
+<p>AMD 截至 2026-12-07 完成测试。测试系统包括 8 块 AMD Instinct™ MI355X（gfx950，单卡 288 GB HBM3E）、2 颗 AMD EPYC™ 9575F 64 核处理器、2.7 TiB 系统内存、Ubuntu 24.04.4 LTS（Linux 内核 6.8.12）、amdgpu 驱动 6.16.13、ROCm 7.2.4、PyTorch 2.10.0 和 FlyDSL 0.5.5。测试节点为共享节点，测量在空闲 GPU 上进行。模型形状为 DeepSeek-V4.1-Flash 的 MoE 层，含 384 个路由专家，top-6，模型维度 5120，中间维度 2304，权重为 MXFP4，激活值为 MXFP8（A8W4）或 MXFP4（A4W4），共享专家为 FP8。解码使用 EP8，实例容量每 rank 1024 行，每步 40 层，使用推理服务记录的路由和均匀路由，除另有说明外均进行两轮交替测试。预填充使用 EP4（4 块 GPU），每 rank 2048 至 32768 行，实例容量等于行数。采用合成路由（均匀路由、以 0.75 的概率选中 4 个热门专家、指数 1.0 的 Zipf 路由），每 rank 16384 行时另测记录路由。软件版本是 AITER 提交 <code>931643ec1</code>，即测试时 <a href="https://github.com/ROCm/aiter/pull/9352">PR #9352</a> 的最新提交。当时 PR 尚未关闭，也未进入发布版本。分阶段及融合路径均基于同一次构建。这里公布的是 MoE 层的内核级测量，端到端推理服务性能不在测量范围内。</p>
+<p>第三方内容由拥有该内容的第三方直接许可给您，AMD 不授予此类许可。链接指向的所有第三方内容均按原样提供，无任何形式的担保。是否使用此类内容完全由您自行决定。AMD 在任何情况下均不对第三方内容向您承担责任。使用这些内容的一切风险及可能造成的损失均由您自行承担。</p>
+<p>测量结果基于特定配置，随工作负载、模型和系统配置而变化。</p>
+<p>本文信息仅供参考，如有变化，恕不另行通知。尽管撰写时已尽可能审慎，本文仍可能存在技术错误、遗漏及文字错误。AMD 不承担更新或更正这些信息的义务。Advanced Micro Devices, Inc. 不就本文内容的准确性或完整性作任何陈述或保证。对于本文所描述的 AMD 硬件、软件或其他产品的运行或使用，AMD 不承担任何责任，包括与不侵权、适销性或特定用途适用性有关的默示保证。</p>
+<p>AMD、AMD 箭头标志、AMD Instinct、AMD EPYC、AMD ROCm 及其组合均是 Advanced Micro Devices, Inc. 的商标。其他产品名称仅用于识别，可能是相应公司的商标。Linux 是 Linus Torvalds 在美国和其他国家或地区的注册商标。PyTorch、PyTorch 标志及相关标志是 The Linux Foundation 的商标。Ubuntu 是 Canonical Ltd. 的注册商标。本文提到的其他所有商标和产品名称，包括 DeepSeek、Kimi 和 MiniMax，均归其各自所有者所有。</p>
+<p>© 2026 Advanced Micro Devices, Inc. 保留所有权利。</p>
+
+<section aria-label="原文许可证"><p><strong>原文许可证（MIT）</strong></p><pre>Copyright (c) 2026 Advanced Micro Devices, Inc. (AMD)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></section></div>
+      <p class="footer-note">本文根据 AMD ROCm 英文原文翻译。图表和数据文件随译文提供。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
