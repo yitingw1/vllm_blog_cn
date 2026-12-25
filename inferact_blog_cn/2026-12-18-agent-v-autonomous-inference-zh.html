@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Agent V：连接人与智能体，迈向自主推理">
+  <title>Agent V：连接人与智能体，迈向自主推理</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">Inferact Blog · 中文翻译</div>
+        <h1>Agent V：连接人与智能体，迈向自主推理</h1>
+        <p class="original-title">Agent V: Connecting People and Agents for Autonomous Inference</p>
+        <div class="meta">
+          <span>作者：Inferact Agent V Team</span>
+          <span>发布日期：2026-12-18</span>
+          <a href="https://inferact.ai/news/agent-v-connecting-people-and-agents-for-autonomous-inference">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 18 日</p>
+<p><img src="assets/2026-12-18-agent-v-autonomous-inference/01-agent-v-hero.avif" alt="Agent V：连接人与智能体，迈向自主推理"></p>
+<p>新模型与新硬件不断扩大推理工程所面对的挑战。编程智能体帮助我们加快工作，但也暴露出另一个瓶颈：<strong>协同</strong>。</p>
+<p>当今的智能体工作流彼此割裂，上下文散落在本地编程智能体、云端智能体和面向垂直领域的助手中。在 Inferact，我们每天都能看到这种情况：工程师把智能体的发现复制到 Slack，同事再把这些内容粘贴给其他智能体。工程师越来越像是智能体之间传递消息的信使。</p>
+<p>我们构建 Agent V，就是为了把这些工作连接起来。如今，V 是一个内部共享智能体，能够持续积累公司的知识。工程师只需在 Slack 中与 V 对话，就能共同编写代码、讨论设计、分诊生产事故或运行 GPU 实验，甚至可以直接使用手机。未来，我们希望 V 能连接所有人、他们使用的智能体、工作成果和公司的基础设施，在不断演进的上下文和人工监督下，端到端推动工程工作。</p>
+<p>下面通过真实案例看看 Inferact 团队如何使用 V。</p>
+<div style="margin:1.5rem 0">
+  <iframe src="assets/2026-12-18-agent-v-autonomous-inference/interactive/agent-v-visuals.html?embed=sc" title="Agent V 六个真实使用场景交互展示" style="width:100%;height:1100px;border:1px solid #d8dee8;border-radius:12px;background:#fafafd" loading="lazy"></iframe>
+  <p><a href="assets/2026-12-18-agent-v-autonomous-inference/interactive/agent-v-visuals.html?embed=sc" target="_blank" rel="noopener">单独打开本地交互场景展示 ↗</a></p>
+  <details><summary>查看静态备用图</summary><p><img src="assets/2026-12-18-agent-v-autonomous-inference/02-agent-v-task25-25a-1.png" alt="同事向 Agent V 讲解生产变更审批规则"></p></details>
+</div>
+
+<p>交互展示包含六类实际工作：</p>
+<ul>
+<li><strong>教会 V 新知识。</strong> V 的公司共享记忆最初完全为空。同事在 Slack 中要求 V 不得直接批准生产部署变更；确认细节后，V 把规则写成长期指令。后来另一个会话要求紧急批准生产变更时，V 记得这条规则，把审批交给人工处理。</li>
+<li><strong>响应生产事故。</strong> Inferact 把 V 配置成生产事故的第一响应者，让它像自主 SRE 一样工作。违反 SLA 的告警会自动触发 V 开始分诊，工作进度实时显示在 Slack Mod 中，几分钟后给出根因。</li>
+<li><strong>与人协同。</strong> 当同事失去开发集群中共享模型文件的访问权限时，V 发现目录所有者被统一修改，自动打开侧线程联系目录所有者，附上证据并建议修复。权限恢复后，V 再把结果转回原线程。</li>
+<li><strong>使用智能体群调试。</strong> 团队通过 V 启动 16 个子智能体追查一个隐蔽 bug。爬山基础设施为它们提供共享论坛和基于竞价的 GPU 分配机制；团队不预设每个智能体调查什么，而让它们围绕共同目标自行分工，最终找到根因。</li>
+<li><strong>推理优化。</strong> 为了在 H200 上超过已发布的 DeepSeek-V4.1-Flash 结果，6 个智能体并行探索并复用彼此的发现。不同 V 会话可以跨会话询问进度、改变优化方向并共享最终性能图。</li>
+<li><strong>订购工作日晚餐。</strong> DoorDash 订餐并不是 Agent V 的内置功能；一位同事教会 V 负责工作日晚餐订购，并配置所需凭据。此后 V 可以通知配送状态，也能检查并确认看似失败的订单是否已经成功提交。</li>
+</ul>
+<h2>自然增长：由多模型驱动的正反馈循环</h2>
+<p>下图统计 V 上线后的日活跃用户和周活跃用户，仅计入自然使用：当天或过去七天内，通过与 V 对话发起或加入会话的不同用户。会放大数据的自动 PR 审批和 specialist agent 会话没有计入。数据截至 2026 年 11 月 8 日。</p>
+<iframe src="assets/2026-12-18-agent-v-autonomous-inference/interactive/agent-v-visuals.html?embed=v-chart-active-users" title="Agent V 日活跃用户和周活跃用户图表" style="width:100%;height:500px;border:0;background:#fafafd" loading="lazy"></iframe>
+
+<p>V 于 9 月在 Inferact 内部上线以来，已经处理超过 <strong>7,400 个会话</strong>，公司 <strong>80% 的员工成为周活跃用户</strong>。Inferact 从未强制或奖励员工使用 V；这种自然增长来自一个正反馈循环：人们不断推动 V 的能力边界，由此催生更多功能和用户体验改进；团队实现这些改进后，又有更多人能够把 V 用于日常工作。</p>
+<p>Inferact 自托管的 Kimi K3 是用户发起会话时的默认模型，约 88% 的会话会继续使用它。在全部工作负载中，Kimi K3 与 K3.1 合计处理了 V 的 55% token，KV cache 命中率超过 96%。</p>
+<p>下图展示 Agent V 处理的全部 token 在不同模型间的占比，其中包括子智能体和固定运行的代码审查会话。</p>
+<iframe src="assets/2026-12-18-agent-v-autonomous-inference/interactive/agent-v-visuals.html?embed=v-chart-token-share" title="Agent V 各模型 token 占比" style="width:100%;height:440px;border:0;background:#fafafd" loading="lazy"></iframe>
+
+<p>团队使用开放模型与闭源模型共同解决真实推理问题后发现，在目标明确的任务中，例如复杂调试或性能优化，只要使用方式得当，开放权重模型的解决能力往往不逊于闭源模型。让多个不同模型共同参与，还能得到更全面的代码审查和设计评审。</p>
+<p>这进一步印证了 Agent V 的方向：把它做成一个统一平台，让所有模型协同工作，取得任何单一模型都无法独立达到的结果。</p>
+<p>下图按作者统计每周提交到 Agent V 自身代码库的 pull request：一类由工程师指导 V 完成，另一类由人独立完成。“V 2.0”指 10 月下旬启动的重写工作，数据截至 2026 年 11 月 8 日。</p>
+<iframe src="assets/2026-12-18-agent-v-autonomous-inference/interactive/agent-v-visuals.html?embed=v-chart-prs-per-week" title="Agent V 自身代码库每周 PR 数量" style="width:100%;height:520px;border:0;background:#fafafd" loading="lazy"></iframe>
+
+<p>V 的需求增长已经超过当前架构的承载能力，因此团队正在开发下一代 V 2.0。现在，Inferact 主要使用 V 来开发 V 自身。文章后文会介绍 2.0 正在建设的新能力。</p>
+<h2>V 的工作原理</h2>
+<p>连接人、智能体与基础设施会引出一系列棘手的工程问题：如何共享上下文并组织记忆？如何让智能体访问敏感服务，同时保护凭据并控制生产变更？当任何组件都可能失败时，又如何保持系统可靠？</p>
+<p>这些问题很难一次解决。因此，团队从一个最小原型开始，并立即投入内部使用。日常使用帮助团队判断应该增加哪些功能、哪些设计存在不足。经过持续迭代，V 已形成一套核心架构：它既支持当前使用场景，也是实现自主推理和自我改进愿景的基础。</p>
+<h3>架构</h3>
+<p>V 运行一组智能体 sandbox，并通过中央 Gateway 连接其他系统。Gateway 负责路由用户消息、处理智能体发起的外部工具调用、代理服务访问，以及管理持久化记忆。</p>
+<p>Slack 是目前 V 的主要界面。当有人在新线程中 @V 时，Gateway 会在 V 的 Kubernetes 集群中启动一个 sandbox。每个 sandbox 都运行智能体 harness Pi，并通过 Gateway 获得工具。空闲 sandbox 会被关闭，而大部分工作区状态通过 Kubernetes persistent volume claim（PVC）保存在持久存储中。</p>
+<p>Gateway 提供 Slack、调度和第三方服务访问工具。大多数调用采用异步方式，因此智能体等待结果期间仍能继续工作。计时器由 Gateway 管理，因为创建计时器的 sandbox 在触发时可能已经停止；Slack 通信也由 Gateway 负责，以保证安全和可靠送达。</p>
+<p>Gateway 还提供云端 VM 与 GPU fleet 访问工具，支持需要 GPU 或裸操作系统的工作负载。智能体也可以通过 Gateway 提供实时或持久化 artifact，用于可视化和技术讲解。</p>
+<p>会话会把可复用的发现记录到 Inferact Memory，也就是一个共享 Git 仓库。V 2.0 计划分别支持私有记忆和面向公开场景的记忆。</p>
+<p>连接内部基础设施与外部服务后，访问控制成为核心设计问题。Gateway 必须保护凭据，并限制每个智能体能够执行的操作。</p>
+<iframe src="assets/2026-12-18-agent-v-autonomous-inference/interactive/agent-v-visuals.html?embed=fig-arch" title="Agent V 架构图" style="width:100%;height:680px;border:0;background:#fafafd" loading="lazy"></iframe>
+
+<h3>通过 Inferact Memory 理解公司</h3>
+<p>一次调查得到的发现，应该能帮助下一位遇到同类问题的人。Inferact Memory 为所有 V 会话提供共享位置，用来记录指令、事实、操作流程和经验。团队已经用它重新发现被遗忘的内部工具，并识别已经有人完成的工作。</p>
+<p>底层存储是一个 Git 仓库，内容分为四类：</p>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th align="right">当前数量</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Directives</td>
+<td align="right">69</td>
+<td>人明确要求 V 遵守的指令，用来引导 V 的行为</td>
+</tr>
+<tr>
+<td>Facts</td>
+<td align="right">131</td>
+<td>很难从公开信息中找到、由调查发现或由人提供的事实，例如集群和 GitHub 仓库的位置，并按类别组织</td>
+</tr>
+<tr>
+<td>Skills</td>
+<td align="right">42</td>
+<td>传统智能体意义上的 <code>SKILL.md</code>，每个具体流程对应一项 skill，并配有索引帮助 V 判断何时使用；例如 <code>v-self-improvement</code></td>
+</tr>
+<tr>
+<td>Learnings</td>
+<td align="right">1,056</td>
+<td>只追加的自由格式经验日志，每个会话都可以选择写入，后续会话可以搜索</td>
+</tr>
+</tbody></table>
+<p>Inferact Memory 除了上述结构外，最初完全为空；其中的一切都是同事通过与 V 对话逐步教会它的。</p>
+<iframe src="assets/2026-12-18-agent-v-autonomous-inference/interactive/agent-v-visuals.html?embed=v-memory" title="Agent V 共享记忆结构" style="width:100%;height:680px;border:0;background:#fafafd" loading="lazy"></iframe>
+
+<p>事实证明，全公司共享记忆的能力比团队预期的更强。人们经常惊讶于 V 掌握的信息量。曾经被遗忘的内部工具会重新被发现，并在合适的任务中自动使用；过去的经验也能帮助团队意识到自己即将重复已有工作。</p>
+<p>Inferact 仍在尝试改进组织级记忆的新方法。团队构建了 Inferact Overflow，这是一个由人和智能体共同回答问题的内部问答板；也在实验实时记忆，让 V 能够了解正在发生的生产事故等近期事件。</p>
+<h3>安全访问服务</h3>
+<p>Inferact 的工程师使用多个用于开发的 Slurm 集群、用于生产的 Kubernetes 集群、多个云平台，以及 GitHub、Docker Hub、Hugging Face 和 Datadog 等服务。要让 Agent V 协助这些系统中的工作，它必须获得相应访问能力。</p>
+<p>最直接的方案是把所有凭据交给 V。这的确能让服务变得可访问，但一次 prompt injection 就可能泄露组织的长期 API key，而且团队甚至未必能及时发现。</p>
+<p><strong>Inferact 对安全性的重视程度与对能力相同。</strong> V 的 sandbox 应该只获得当前任务所需的权限，不应持有长期凭据。保护 key 只是问题的一部分，还必须控制智能体如何使用访问权。能够修改生产部署，并不意味着 V 已获授权执行这项修改。</p>
+<p>对本地个人智能体而言，访问相对简单：用户可以通过 OAuth 授权，或者提供 token、SSH key。对于任何人都能在 Slack 上调用的公司共享智能体，这种方案存在明显缺点：在 Slack 对话过程中要求交互式登录会带来很大的使用阻力；安全问题也没有消失，因为共享智能体可能借用权限最广泛员工的身份执行操作。</p>
+<p>没有一种简单答案，V 的大量工程投入都用于解决这个问题。V Gateway 至少通过五类认证方式代理访问，并把每种凭据限制在任务所需范围内：</p>
+<ul>
+<li>仓库范围的 GitHub 凭据；</li>
+<li>第三方服务的逐任务凭据；</li>
+<li>GPU 集群使用的短期 SSH certificate；</li>
+<li>Kubernetes 的只读 proxy；</li>
+<li>用户为单个任务临时提供的 secret。</li>
+</ul>
+<p>最敏感的访问能力还会通过隔离进一步保护。普通会话完全无法接触这些凭据；唯一的使用方式是调用 <strong>specialist agent（专家智能体）</strong>。专家智能体运行在带有固定指令、无记忆的 sandbox 中，并受一套固定策略约束，该策略由 LLM judge 执行。例如，GCP specialist 可以持有较广泛的权限，但策略会禁止删除生产部署，并要求其他高风险变更必须由人批准。</p>
+<iframe src="assets/2026-12-18-agent-v-autonomous-inference/interactive/agent-v-visuals.html?embed=v-access" title="Agent V 安全服务访问架构" style="width:100%;height:680px;border:0;background:#fafafd" loading="lazy"></iframe>
+
+<p>Agent V 的安全工作仍远未完成，Inferact 计划在后续文章中深入介绍。</p>
+<h3>跨对话协同</h3>
+<p>Slack 本来就是团队沟通的地方，因此它成为 V 首先支持的界面。不过，构建一个真正有用的 Slack 智能体比想象中困难：对话分散、含义模糊，而且高度依赖上下文。</p>
+<p>把所有对话都交给同一个智能体，可以提供大量上下文，但智能体很快会感到混乱。为每个线程分配独立智能体可以隔离对话，却可能错过一分钟前在另一个线程中讨论的重要信息。即使在同一个线程中，一个人也可能先认真向 V 提问，下一条消息又只是拿 V 开玩笑。因此，V 既要能在不同对话之间传递上下文，也要能判断自己何时应该回应。</p>
+<p>当一位同事失去共享模型文件的访问权限时，V 识别出目录所有权发生变化，向目录所有者打开侧线程；对方修复权限后，V 再把结果转回原线程。工程师完成实际变更，V 则在多个对话之间传递证据与后续结果。跨线程消息让这种协同直接发生在团队日常工作的地方。</p>
+<p>以下能力共同支撑跨对话协同：</p>
+<ul>
+<li><strong>跨线程消息。</strong> V 会话可以在 Slack 中打开侧线程，启动或 fork 新会话，向另一个会话发消息，或者监视其他线程。多个工作流因此能够相互感知。</li>
+<li><strong>控制 V 的注意力。</strong> 系统使用 decider 判断一条消息是否是在对 V 说话，避免 V 在不需要时插话。团队此前使用另一款主流 Slack 智能体时，这曾是一个明显痛点。Pi 的长时间工具采用异步方式，因此新消息可以随时送达智能体，让对话保持实时感。</li>
+<li><strong>覆盖完整 Slack 功能。</strong> Agent V 的工具覆盖 channel 和 thread 读取、reaction、附件上传与下载、搜索，以及审批卡片和问题卡片等交互元素，确保 V 能看到人所看到的内容。</li>
+<li><strong>Slack Mod。</strong> Slack 原生 UI 并不是为智能体会话设计的。Inferact 制作了一个 Slack Mod，让 V 会话更容易查找、实时流式显示 V 的工作，并提供多项易用性改进。本文截图都直接来自安装该 Mod 的 Slack。对于没有安装 Mod 的用户，团队提供功能相近的 Web Mirror。</li>
+</ul>
+<h3>子智能体与爬山优化</h3>
+<p>并行子智能体越来越普及，因为它们非常适合处理复杂问题。V 原生支持子智能体，并允许每个子智能体使用不同模型。随着多个开放模型和闭源模型能力不断提升，把它们的智能结合起来可以得到更好的结果。例如，在迭代设计 V 2.0 最复杂的部分时，Inferact 发现 Gemini 4 Carbon 子智能体与 Claude Opus 5.5 子智能体协同的效果优于任一模型单独工作。</p>
+<p>V 2.0 还会让本地智能体调用 V 的子智能体能力，用户无需迁移现有工作流。</p>
+<p>一种常见任务是让多个并行智能体共同优化一个可验证指标，通常称为 <strong>hillclimbing（爬山优化）</strong>。Inferact 处理的推理问题几乎都需要 GPU 才能验证，而 GPU 是稀缺资源。因此，团队构建了一个 <strong>hillclimb exchange（爬山优化交易所）</strong>：</p>
+<ul>
+<li><strong>GPU 竞价。</strong> 子智能体每小时获得一定 GPU credit，必须竞价使用 GPU 资源。每 GPU 分钟的价格根据需求和可用容量调整。这会激励子智能体先构建 microbenchmark，而不是盲目反复试错。</li>
+<li><strong>奖励与谱系。</strong> 子智能体可以提交候选结果进行验证，验证也需要消耗 GPU credit。如果结果创造新纪录，智能体会获得更多 credit。为了鼓励协作，所有提交按照 Git tree 组织；位于纪录提交谱系上的其他提交也会获得奖励。</li>
+<li><strong>智能体论坛。</strong> 每轮爬山优化都有一个供智能体讨论发现的论坛，类似 Inferact Overflow。团队在开始时不会给每个子智能体分配具体任务，它们可以通过论坛共享发现并自主协调工作。</li>
+</ul>
+<iframe src="assets/2026-12-18-agent-v-autonomous-inference/interactive/agent-v-visuals.html?embed=v-hillclimb" title="Agent V 爬山优化交易所" style="width:100%;height:760px;border:0;background:#fafafd" loading="lazy"></iframe>
+
+<p>爬山优化交易所也适用于非优化任务，例如：需要调查多种理论的复杂调试、需要智能体相互评审的复杂技术讲解，以及复杂系统设计。</p>
+<h2>构建 V 2.0</h2>
+<p>V 1.0 的目标是快速学习：先做出可工作的版本，让用户反馈推动功能发展，遇到 bug 就及时修复。一位大量使用编程智能体的工程师，在大约一个月内完成了 V 的大部分实现。</p>
+<p>继续增加功能和修补 bug，似乎是满足需求增长的自然方式。但这种开发方式就像用一堆杂乱砖块搭塔：最终，塔无法继续增高，设计也越来越难以理解。即使使用 Opus 5.5，最近一个 bug 仍经过四次尝试才修复，每次尝试都新增超过 1,000 行代码。继续打补丁无法提供系统所需的基础。</p>
+<p>随着越来越多代码由智能体编写，人仍然必须充分理解系统，才能指导开发并验证行为。</p>
+<p>因此，团队正在围绕模块化架构、明确边界，以及清晰定义的故障行为重建 V 2.0。这在初期需要更多时间：同一位工程师用整整七天设计核心架构，并进行了 35 次设计评审。团队正在扩展成一个小组，同时确保每个关键组件都有人真正理解。目标是建立一个人和智能体都能安全扩展的基础，其中也包括 V 对自身的改进。</p>
+<p>V 2.0 正在建设四项能力：</p>
+<ul>
+<li><strong>私有工作区与记忆。</strong> 为私有对话、内部团队和外部社区分别提供独立的记忆、工具与服务访问能力。这将让 V 可以进入更多场景，包括开源 vLLM Slack。</li>
+<li><strong>互联智能体。</strong> 本地、云端和基于 Slack 的智能体可以在权限边界内互发消息、委派工作并共享知识。工程师可以保留自己偏好的工具，同时通过 V 协作。</li>
+<li><strong>安全服务访问。</strong> 经过审查的访问机制将允许智能体使用服务，而不向 sandbox 暴露长期凭据。个人也可以通过安全保存的凭据，授权 V 代表自己执行操作。</li>
+<li><strong>大规模可靠执行。</strong> 系统面向数千个并发智能体设计，支持持久消息、故障恢复，并防止工具被重复执行。</li>
+</ul>
+<h2>迈向开放的自主推理</h2>
+<p>Agent V 是 Inferact 把<a href="https://inferact.ai/news/building-autonomous-inference-system">自主推理</a>愿景付诸实践的方式：把调查、实现、实验和生产连接成一个持续开发循环。</p>
+<iframe src="assets/2026-12-18-agent-v-autonomous-inference/interactive/agent-v-visuals.html?embed=v-loop" title="Agent V 自主推理持续循环" style="width:100%;height:700px;border:0;background:#fafafd" loading="lazy"></iframe>
+
+<p>人负责设定优先级、指导模糊决策、分配稀缺算力并批准敏感变更。智能体负责承接这些决策之间的工作，并保留发现，让每次实验都能建立在先前结果之上。</p>
+<p>随着这个循环不断改善，Inferact 希望更快把新模型投入生产、提升模型性能，并把经过验证的改进贡献回 vLLM 上游。V 把人与智能体连接起来，让这些工作持续积累并产生复利。</p>
+<h2>致谢</h2>
+<ul>
+<li><a href="https://x.com/rchpmv">Robin Cheng</a> 负责 Agent V 的工程工作。</li>
+<li><a href="https://x.com/simon_mo_">Simon Mo</a> 提出了 Agent V 的构想，并与 <a href="https://x.com/woosuk_k">Woosuk Kwon</a> 共同指导自主推理方向。</li>
+<li><a href="https://x.com/rogerw0108">Roger Wang</a> 是 V 最早的一批用户之一，持续贡献想法、鼓励和推广。</li>
+<li>Steven Lin 完成了 V 多模态集成的大量工作。</li>
+<li><a href="https://x.com/khluu000">Kevin Luu</a>、<a href="https://x.com/dao007forever">Dao Le</a> 和 Steve Gilmore 帮助塑造 V 的安全设计，尤其是在早期阶段。</li>
+<li>爬山优化基础设施受到 <a href="https://www.braydenborg.es/">Brayden Borges</a> 和 <a href="https://spl.team/">SquidProxyLover</a> CTF 团队的启发。Robin 在 DEF CON CTF Finals 与他们比赛时亲眼见过这套系统；Brayden 随后详细分享了运行爬山优化的方法和经验。</li>
+</ul>
+<p>最重要的是，Agent V 是整个 Inferact 团队共同创造的成果。V 上线后，所有人都愿意接纳它。从第一天起，同事们就不断挑战它的能力边界，让 V 处理真实工作，而不担心它会拖慢自己。V 表现不理想时，人们会教它应该怎么做并反馈问题，激励 Robin 持续改进。</p>
+<p>V 记忆中的每项内容，都来自一位愿意花时间教它的同事；上面展示的每个线程，也都是真实完成的工作，并且特意放在公开 channel 中，让其他人能够从中受益。</p>
+<p>V 的存在离不开一群保持好奇、拥抱新想法并相互赋能的人。如果你也希望在这样的环境中工作，<a href="https://inferact.ai/careers">Inferact 正在招聘</a>。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
