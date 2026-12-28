@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cov-EPLB：面向 vLLM MoE 服务的协方差感知专家负载均衡">
+  <title>Cov-EPLB：面向 vLLM MoE 服务的协方差感知专家负载均衡</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+      mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; padding: .5rem 0; }
+    mjx-container svg { max-width: 100%; }  </style>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$']], displayMath: [['$$', '$$']], processEscapes: true },
+      svg: { fontCache: 'local' },
+      options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] }
+    };
+  </script>
+  <script defer src="assets/2026-12-12-cov-eplb-expert-load-balancing/mathjax-tex-svg.js"></script></head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>Cov-EPLB：面向 vLLM MoE 服务的协方差感知专家负载均衡</h1>
+        <p class="original-title">Cov-EPLB: Covariance-Aware Expert Load Balancing for MoE Serving in vLLM</p>
+        <div class="meta">
+          <span>作者：Ziqi Yin、Bowen Wang、Jiachen Shi、Bin Cui</span>
+          <span>发布日期：2026-12-12</span>
+          <a href="https://vllm.ai/blog/2026-12-12-cov-eplb-expert-load-balancing">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 12 日</p>
+<p><img src="assets/2026-12-12-cov-eplb-expert-load-balancing/fig-motivation.svg" alt="64 个 prefill chunk 中各 EP rank 的负载变化"></p>
+<h2>要点速览</h2>
+<p>在专家并行（Expert Parallelism，EP）中，跨 rank 的 MoE 负载方差主要来自<strong>二阶的逐 step 波动</strong>，而不是一阶的平均负载偏斜。例如，如果把经常同时激活的专家放在同一个 rank 上，它们会一同出现负载峰值；即使每个 rank 的长期平均负载完全均衡，也会在某个 chunk 上由一个 rank 过载，在下一个 chunk 上换成另一个 rank 过载。</p>
+<p>为处理这种二阶波动，我们提出了 <strong>Cov-EPLB</strong>。它包含两项互补技术，无需增加专家副本；两项技术目前都在 vLLM 中接受评审。</p>
+<ul>
+<li><strong>加载时专家分散放置</strong>（<a href="https://github.com/vllm-project/vllm/pull/73053">PR #73053</a>）：只依据 checkpoint 权重，把经常共同激活的专家分散到不同 rank；不需要预热数据，也不会增加服务时开销。</li>
+<li><strong>在线协方差感知交换</strong>（<a href="https://github.com/vllm-project/vllm/pull/73582">PR #73582</a>）：随着流量分布变化，动态重新均衡共同激活的专家；使用异步迁移，不额外占用 HBM。</li>
+</ul>
+<p>在 8 张 NVIDIA B200 GPU 上的基准测试中，两项技术结合后，相比静态 EP，Inkling-FP8 的 P/D 分离 prefill 吞吐量提高 <strong>5.04%</strong>，DeepSeek-V4.1-Flash 提高 <strong>3.29%</strong>；在高并发 batch decode 中，分别使用 batch size 512 和 768，并启用 Native MTP（<code>K=3</code>）时，两者的吞吐量分别提高 <strong>1.07%</strong> 和 <strong>2.29%</strong>。</p>
+<h2>研究动机</h2>
+<p><img src="assets/2026-12-12-cov-eplb-expert-load-balancing/fig-motivation.svg" alt="Inkling-FP8 第 22 层在 64 个 prefill chunk 上的各 rank 负载"></p>
+<p><em>图 1：Inkling-FP8，第 22 层。每一行代表一个 EP rank，每一列代表一个 prefill chunk。颜色越深表示负载越高，最高达到理想份额的 2 倍或更多。右侧条形图给出 64 个 chunk 的平均值，虚线表示理想负载 1 倍。</em></p>
+<p>在 vLLM 默认的 <code>linear</code> 放置策略中，每个专家并行（EP）rank 持有一段连续的专家。如果一个 prefill chunk 同时激活了同一 rank 上的多个专家，这个 rank 的执行时间会显著变长，其他所有 rank 都必须在 MoE combine 阶段等待它。</p>
+<p>为缓解这种偏斜，<a href="https://docs.vllm.ai/en/latest/serving/expert_parallel_deployment/#expert-parallel-load-balancer-eplb">vLLM</a> 和 <a href="https://docs.sglang.io/docs/advanced_features/expert_parallelism#workload-balancer">SGLang</a> 都支持<a href="https://github.com/deepseek-ai/EPLB">专家并行负载均衡（Expert-Parallel Load Balancing，EPLB）</a>。传统 EPLB 策略会在一段 step 窗口内统计每个专家的平均 token 数，并定期在 rank 之间迁移专家；如果有空余槽位，还会复制热点专家。但是，平均负载均衡并不能消除逐 step 峰值。窗口平均负载相近的专家仍可能在不同 step 达到峰值，导致多个 rank 轮流过载，而从整个窗口看起来仍然均衡。</p>
+<p>图 1 展示了瓶颈如何移动：窗口前段由 rank 7 过载，后段则由 rank 0 过载。它们的平均负载都接近理想值，分别为 1.06 倍和 1.02 倍。全部 8 个 rank 的平均值范围仅为 <strong>0.89 倍至 1.06 倍</strong>。但在每个 chunk 中，最繁忙 rank 的负载与 rank 平均负载之比平均达到 <strong>1.79 倍</strong>，峰值达到 <strong>2.21 倍</strong>。窗口平均值掩盖了这些尖峰。</p>
+<h3>窗口平均值掩盖了多少不均衡？</h3>
+<p>固定一种放置方案 $\pi$，把 $E$ 个专家分布到 $R$ 个 rank 上，rank $r$ 的专家集合记为 $\mathcal{E}_r$。在 step $t$，令 $\ell_i(t)$ 表示专家 $i$ 的负载除以各 rank 平均负载，因此 rank $r$ 的相对负载</p>
+<p>$$L_r(t) = \sum_{i \in \mathcal{E}_r} \ell_i(t)$$</p>
+<p>在 rank 维度上的平均值为 1。再令 $\bar{L}_r = \mathbb{E}_t[L_r(t)]$ 表示窗口内的平均值，则跨 rank 负载方差的期望可以分解为：</p>
+<p>$$
+\underbrace{\mathbb{E}_t[\mathrm{Var}_r(L_r(t))]}_{\text{总不均衡}}
+=\underbrace{\mathrm{Var}_r(\bar{L}_r)}_{\text{平均负载偏斜}}
++\underbrace{\frac{1}{R}\sum_{r=0}^{R-1}\,\sum_{i,j\in\mathcal{E}_r}\mathrm{Cov}_t(\ell_i,\ell_j)}_{\text{逐 step 波动}}.
+$$</p>
+<p>图 1 右侧的条形图表示<strong>一阶平均负载偏斜</strong>，不断移动的热点则揭示了<strong>二阶逐 step 波动</strong>。把同时达到峰值的专家分开，便能从求和项中消除它们的正协方差。</p>
+<p>我们在端到端评测所用的同一组 prefill trace 上测量了这两项。数据包含 <code>C1</code>（PG-19 图书）、<code>C2</code>（LongBench）和 <code>C3</code>（混合网关流量）。在整套测试中，每个数据并行（DP）rank 对两种模型平均处理约 210 万个 prompt token。</p>
+<ul>
+<li><strong>Inkling-FP8</strong>（<code>TP=8</code>、<code>DP=1</code>、<code>E=256</code>）包含 64 个 MoE 层，共记录 <strong>768 个 step</strong>。</li>
+<li><strong>DeepSeek-V4.1-Flash</strong>（<code>DP=8</code>、<code>E=384</code>）包含 40 个 MoE 层，共记录 <strong>830 个 step</strong>。</li>
+</ul>
+<p>在 <code>linear</code> 放置下，两种模型中，<strong>逐 step 波动占总方差的 70%–76%</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th align="right">总方差</th>
+<th align="right">平均负载偏斜</th>
+<th align="right">逐 step 波动</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Inkling-FP8</td>
+<td align="right">0.2088</td>
+<td align="right">0.0506（24.2%）</td>
+<td align="right">0.1583（75.8%）</td>
+</tr>
+<tr>
+<td>DeepSeek-V4.1-Flash</td>
+<td align="right">0.0605</td>
+<td align="right">0.0181（29.9%）</td>
+<td align="right">0.0424（70.1%）</td>
+</tr>
+</tbody></table>
+<p>逐 step 最大负载与平均负载之比的平均值记为 <code>avg_hm</code>，理想值为 <code>1.00×</code>。Inkling-FP8 的 <code>avg_hm</code> 达到 <strong><code>1.811×</code></strong>（第 95 百分位层为 <code>2.066×</code>，最差为 <code>2.355×</code>）；DeepSeek-V4.1-Flash 为 <strong><code>1.405×–1.422×</code></strong>（最差为 <code>1.646×–1.714×</code>）。</p>
+<p><strong>随机打乱专家是否有帮助？</strong> 对 10 个随机种子取平均后，<code>RandomPerm</code> 仅使 Inkling-FP8 的 <code>avg_hm</code> 降低 <strong>1.66%</strong>；在 DeepSeek-V4.1-Flash 的第 <code>0–19</code> 层和第 <code>20–39</code> 层，反而分别增加 <strong>1.28%</strong> 和 <strong>0.08%</strong>。随机放置仍可能把同时达到峰值的专家安排在同一个 rank。</p>
+<p>Cov-EPLB 依据共同激活关系，判断哪些专家应当分开放置。<a href="https://github.com/vllm-project/vllm/pull/73053">技术一</a>在加载时从 router 权重估算共同激活关系；<a href="https://github.com/vllm-project/vllm/pull/73582">技术二</a>随工作负载变化交换专家。两项技术可以独立使用，也可以一起使用，而且都不需要额外的专家副本。</p>
+<hr>
+<h2>技术一：加载时 EP 分散放置</h2>
+<p>在第一个请求到达前，应当把哪些专家分开？一阶平均负载偏斜很大程度由尚未出现的服务流量决定：特定输入领域会持续激活特定专家，因此无法在流量到达前预知。加载时，我们转而通过最小化每个 MoE 层 $l$ 内各 rank 的协方差之和，来降低二阶逐 step 波动。对任意一对专家：</p>
+<p>$$
+\mathrm{Cov}_t(\ell_i,\ell_j) = \sigma_i \sigma_j\,\mathrm{corr}_t(\ell_i,\ell_j).
+$$</p>
+<p>负载标准差 $\sigma_i$ 取决于尚未看到的流量。加载时，我们假设<strong>所有专家的负载方差相同</strong>，因此每一对专家都具有相同的尺度因子。这样，目标就简化为：在每个 rank 放置 $E/R$ 个专家的约束下，最小化 rank 内相关性之和。</p>
+<p>$$
+\min_{\pi:\,|\mathcal{E}_r|=E/R} \sum_{r=0}^{R-1}\sum_{i,j\in\mathcal{E}_r} \mathrm{corr}_t(\ell_i,\ell_j).
+$$</p>
+<h3>步骤 1：使用跨层 router 探针估算专家共同激活</h3>
+<p>给定 token 隐状态 $X \in \mathbb{R}^{M \times H}$，我们本可以对 $W_l X^\top$ 的每一列执行 <code>Top-k</code>，直接观察哪些专家会同时触发。首先，在专家维度对 router 权重 $W_l \in \mathbb{R}^{E \times H}$ 做中心化。这里，$\mathbf{1}_n$ 表示由 $n$ 个 1 组成的向量。</p>
+<p>$$
+\tilde{W}_l = W_l - \frac{1}{E}\mathbf{1}_E\,\mathbf{1}_E^\top W_l.
+$$</p>
+<p>中心化会从给定 token 的每个 logit 中减去同一个偏移量，因此不会改变 <code>Top-k</code>。在 token 维度对中心化后的 score 做内积，可得：</p>
+<p>$$
+(\tilde{W}_l X^\top)(\tilde{W}_l X^\top)^\top
+= \tilde{W}_l (X^\top X)\tilde{W}_l^\top.
+$$</p>
+<p>加载时缺少的是 $X^\top X$；我们只有 checkpoint 中的 router 权重。单层基线使用 $\tilde{W}_l\tilde{W}_l^\top$，相当于用 $I_H$ 代替 $X^\top X$。这种做法给全部 $H$ 个维度相同权重，但大部分隐空间由与路由无关的特征占据，可能稀释真正的路由信号（<a href="https://transformer-circuits.pub/2021/framework/index.html">Elhage 等，2021</a>；<a href="https://arxiv.org/abs/2204.09179">Chi 等，NeurIPS 2022</a>）。</p>
+<p><strong>为什么使用所有层？</strong> 每个 MoE 层都从同一条 residual stream 读取输入。我们预计，路由方向会在不同层间反复出现，而层特有噪声在求平均后会相互抵消。为了找出在 $L$ 个 MoE 层中共同突出的方向，我们从 checkpoint 的 <code>gate.weight</code> tensor 计算层平均 router 协方差：</p>
+<p>$$
+\Sigma_{\text{route}} = \frac{H}{L}\sum_{l=0}^{L-1} \frac{\tilde{W}_l^\top \tilde{W}_l}{\lVert\tilde{W}_l\rVert_F^2}.
+$$</p>
+<p>这个缩放使每层 Gram 矩阵的平均特征值为 1。如图 2 所示，少数几个方向主导了整个谱。Inkling-FP8 的最大特征值是中位数的 <strong>54.9 倍</strong>（30.71 对 0.559），DeepSeek-V4.1-Flash 则为 <strong>82.1 倍</strong>。</p>
+<p><img src="assets/2026-12-12-cov-eplb-expert-load-balancing/fig2-routing-spectrum.svg" alt="层平均 router 协方差的前 64 个特征值"></p>
+<p><em>图 2：层平均 router 协方差的前 64 个特征值。Inkling-FP8 包含 64 个 MoE 层，DeepSeek-V4.1-Flash 包含 40 个。</em></p>
+<p><strong>从 router 权重构造合成探针。</strong> 我们可以用这些共享方向近似缺失的输入 $X$。每个专家贡献一个探针。先把 $\tilde{W}_l$ 的每一行 $\tilde{w}_{l,i}^\top$ 归一化为单位长度，以免权重范数较大的专家占据主导。单位行 $p_{l,i}^\top$ 组成 $P_l \in \mathbb{R}^{E\times H}$。把全部 $L$ 层堆叠起来，就在 $P \in \mathbb{R}^{(LE)\times H}$ 中得到 $LE$ 个探针。</p>
+<p>$$
+p_{l,i} = \frac{\tilde{w}_{l,i}}{\lVert\tilde{w}_{l,i}\rVert_2},\quad
+P = \big[P_0^\top,\dots,P_{L-1}^\top\big]^\top,\quad
+P^\top P = \sum_{l=0}^{L-1} P_l^\top P_l.
+$$</p>
+<p>我们把 $P$ 输入第 $l$ 层中心化后的 router，衡量各专家对所有层方向的响应强度。对这些探针 score 做内积可得：</p>
+<p>$$
+(\tilde{W}_l P^\top)(\tilde{W}_l P^\top)^\top
+= \tilde{W}_l (P^\top P)\tilde{W}_l^\top.
+$$</p>
+<p>现在由 $P^\top P$ 代替缺失的 $X^\top X$。它是 $\Sigma_{\text{route}}$ 经过行归一化后的对应形式，会给跨层共享方向更高权重。</p>
+<p><strong>为什么使用 ReLU？</strong> router 权重在专家维度经过中心化后，每个探针的 score 在逐行重新缩放前均值为零。在 $k \ll E$ 时，我们假设负 score 很少进入 top-k。但是，同一探针上的两个负 score 相乘会得到正值，可能被误判为共同激活。若直接做硬 <code>Top-k</code> 选择，每个探针只留下 $k$ 个活跃专家，又会增加对所选探针过拟合的风险。</p>
+<p>因此，我们使用 ReLU 保留正响应的强度，再减去每个专家在 $LE$ 个探针上的平均响应：</p>
+<p>$$
+Z_l = \max(0,\tilde{W}_l P^\top),\quad
+\tilde{Z}_l = Z_l - \frac{1}{LE} Z_l \mathbf{1}_{LE}\,\mathbf{1}_{LE}^\top.
+$$</p>
+<p>令 $\tilde{z}_i^\top$ 表示 $\tilde{Z}_l$ 的第 $i$ 行。两条归一化行向量的内积就是它们的 Pearson 相关系数 $\rho_{ij}$，作为 $\mathrm{corr}_t(\ell_i,\ell_j)$ 的代理量：</p>
+<p>$$
+\hat{z}_i = \frac{\tilde{z}_i}{\lVert\tilde{z}_i\rVert_2},\quad
+\rho_{ij} = \hat{z}_i^\top\hat{z}_j.
+$$</p>
+<p><strong>实现中实际计算了什么？</strong> <a href="https://github.com/vllm-project/vllm/blob/59ec63a9d46c282d7b5a73b24e035cbc8b2e8c9f/vllm/distributed/eplb/init_disperse.py#L66-L82">代码</a>计算的是 $\max(0,P_l P^\top)$，这样可以复用 $P$，无需单独保存 $\tilde{W}_l$。要理解其等价性，令 $\tilde{w}_{l,i}=c_i p_{l,i}$，其中 $c_i=\lVert\tilde{w}_{l,i}\rVert_2>0$。对任意探针 $p$：</p>
+<p>$$
+\mathrm{ReLU}(\tilde{w}_{l,i}^\top p) = c_i\,\mathrm{ReLU}(p_{l,i}^\top p).
+$$</p>
+<p>因子 $c_i$ 会同时缩放响应值及其行均值，在中心化后的行归一化过程中被抵消。逐行缩放可能改变专家排名，但只要响应 profile 不是常数，这两种形式就会得到相同的 $\rho_{ij}$。</p>
+<h3>步骤 2：最小化方差</h3>
+<p>把 $\rho_{ij}$ 代入目标函数后，每个 rank 的相关性之和可以写成一个向量和的平方范数：</p>
+<p>$$
+\sum_{i,j\in\mathcal{E}_r}\rho_{ij}
+=\sum_{i,j\in\mathcal{E}_r}\hat{z}_i^\top\hat{z}_j
+=\left\lVert\sum_{i\in\mathcal{E}_r}\hat{z}_i\right\rVert_2^2.
+$$</p>
+<p>我们的目标是最小化所有 rank 的平方范数之和。正相关专家会相互增强，所以求解器倾向于把它们分开放置；负相关专家可以部分抵消，因此适合共用一个 rank。</p>
+<p>对于每个专家，求解器会检查仍有空槽位的 rank，并选择与其中已有专家总相关性最低的 rank。初始放置完成后，只要交换两个 rank 上的一对专家能够降低目标值，就继续交换。</p>
+<p>各 EP rank 并行求解互不重叠的层集合。把同一个 permutation 同时应用于 router 行和专家 FFN 权重，不会改变 MoE 输出。整个放置过程耗时 <strong>3.54–4.53 秒</strong>，只占包括 checkpoint I/O 在内的启动时间的 <strong>0.7%–1.5%</strong>。</p>
+<hr>
+<h2>技术二：在线协方差感知动态专家交换</h2>
+<p>随着流量分布变化，一些专家的平均负载会变高，也会出现新的共同激活专家组。在服务过程中，我们能够测量这两种效应，并让专家放置适应当前工作负载。</p>
+<h3>步骤 1：按各 step 的工作量占比加权</h3>
+<p>考虑一个 MoE 层。我们先把专家 $i$ 在 step $t$ 的 token 数 $c_i(t)$ 转换成 Grouped GEMM 的 tile 成本。kernel 决定 M 维 tile 大小 $B_M$：MegaMoE 使用 <code>16</code>，FP8 block-quantized DeepGEMM 使用 <code>128</code>，其他情况回退到 <code>32</code>。</p>
+<p>$$
+\phi(c)=\begin{cases} 1 + \lceil c / B_M \rceil, & c > 0 \\ 0, & c = 0 \end{cases}
+$$</p>
+<p>其中的 <code>1</code> 表示从 HBM 读取活跃专家权重的成本。两个专家各执行一个 tile，成本为 $2+2=4$；一个专家执行两个 tile，成本则是 $1+2=3$。</p>
+<p>令 $\phi_t$ 表示全部专家的成本，$T_t=\sum_i\phi(c_i(t))$ 表示 step $t$ 的总工作量。在窗口内 $N$ 个活跃 step（$T_t>0$）中，令 $D=\sum_t T_t$。我们用每个 rank 的理想成本 $T_t/R$ 对专家负载做归一化，并按每个 step 占总工作量的比例加权：</p>
+<p>$$
+\ell_i(t)=\frac{R\,\phi(c_i(t))}{T_t},\quad
+L_r(t)=\sum_{i\in\mathcal E_r}\ell_i(t),\quad
+w_t=\frac{T_t}{D}.
+$$</p>
+<p>把“研究动机”一节的方差分解应用到这些权重，就得到一个同时覆盖<strong>平均负载偏斜</strong>和<strong>逐 step 波动</strong>的目标：</p>
+<p>$$
+V(\pi)=\sum_{t=1}^{N}w_t\,\mathrm{Var}_r(L_r(t)).
+$$</p>
+<h3>步骤 2：通过成对交换最小化加权方差</h3>
+<p><strong>它与技术一有什么联系？</strong> 用窗口上的 $N$ 维负载 profile 向量 $x_i$ 表示专家 $i$，在 step $t$ 的元素为 $x_i(t)=\sqrt{w_t}\,\ell_i(t)$。计算两个专家向量的内积时，两个平方根相乘得到 $w_t$，从而恢复共同激活 Gram 矩阵 $G$：</p>
+<p>$$
+G_{ij}=x_i^\top x_j=\sum_{t=1}^{N} w_t\,\ell_i(t)\ell_j(t)
+=\mu_i\mu_j+\mathrm{Cov}_w(\ell_i,\ell_j),
+$$</p>
+<p>其中，$\mu_i=\sum_{t=1}^{N} w_t\,\ell_i(t)$ 是专家 $i$ 的加权平均负载，$\mathrm{Cov}_w(\ell_i,\ell_j)$ 是加权协方差。该式来自标准恒等式 $\mathbb{E}_w[\ell_i\ell_j]=\mu_i\mu_j+\mathrm{Cov}_w(\ell_i,\ell_j)$，且 $\sum_t w_t=1$。</p>
+<p>再把它应用于按工作量加权的跨 rank 方差 $V(\pi)=\sum_t w_t\,\mathrm{Var}_r(L_r(t))$。因为在每个 step $t$，所有 rank 的平均负载恒为 1，所以：</p>
+<p>$$
+\mathrm{Var}_r(L_r(t))=\frac{1}{R}\sum_r L_r(t)^2 - 1.
+$$</p>
+<p>展开</p>
+<p>$$
+L_r(t)^2=\left(\sum_{i\in\mathcal{E}_r}\ell_i(t)\right)^2
+=\sum_{i,j\in\mathcal{E}_r}\ell_i(t)\ell_j(t),
+$$</p>
+<p>并先对 step $t$ 求和，就能把 $G_{ij}$ 从放置方案 $\pi$ 中分离出来：</p>
+<p>$$
+V(\pi)=\sum_{t=1}^{N} w_t\!\left(\frac{1}{R}\sum_{r=0}^{R-1} L_r(t)^2 - 1\right)
+=\frac{1}{R}\sum_{r=0}^{R-1}\sum_{i,j\in\mathcal{E}_r}\!\left(\sum_{t=1}^{N} w_t\,\ell_i(t)\ell_j(t)\right)-1
+=\frac{1}{R}\sum_{r=0}^{R-1}\sum_{i,j\in\mathcal{E}_r}G_{ij}-1.
+$$</p>
+<p>因子 $1/R>0$ 和偏移量 $-1$ 都与 $\pi$ 无关，去掉它们不会改变最优放置。此外，把 $G_{ij}=x_i^\top x_j$ 代入后，每个 rank 的成对求和可以写成向量和的平方范数：</p>
+<p>$$
+\sum_{i,j\in\mathcal{E}_r}x_i^\top x_j
+=\left\lVert\sum_{i\in\mathcal{E}_r}x_i\right\rVert_2^2.
+$$</p>
+<p>因此，在每个 rank 均放置 $E/R$ 个专家的均衡方案中，下面三个目标具有<strong>完全相同的最优解集合</strong>：</p>
+<p>$$
+\underset{\pi}{\arg\min}\;V(\pi)
+=\underset{\pi}{\arg\min}\sum_{r=0}^{R-1}\sum_{i,j\in\mathcal{E}_r}G_{ij}
+=\underset{\pi}{\arg\min}\sum_{r=0}^{R-1}\left\lVert\sum_{i\in\mathcal{E}_r}x_i\right\rVert_2^2.
+$$</p>
+<p>从几何意义看，rank 向量和 $\sum_{i\in\mathcal{E}_r} x_i$ 的第 $t$ 个元素是 $\sqrt{w_t}\,L_r(t)$，即 rank $r$ 在整个窗口内按权重缩放的负载轨迹。最小化平方范数之和，会推动每个 rank 在每个 step 的负载都趋近于 1。</p>
+<p>这与技术一使用的是完全相同的向量范数目标，但在线版本有一项关键增强。加载时没有流量数据，我们使用中心化、单位长度的探针向量 $\hat{z}_i$ 表示专家；它去除了平均负载与尺度，只在等方差假设下捕获成对相关性 $\rho_{ij}$。在线阶段的 $x_i$ 既未中心化，也未归一化，因此保留了每个专家实测的平均负载 $\mu_i$ 与波动尺度。于是，同一个成对交换求解器无需假设专家方差相同，就能联合最小化一阶平均负载偏斜 $\mu_i\mu_j$ 和二阶逐 step 波动 $\mathrm{Cov}_w(\ell_i,\ell_j)$。</p>
+<p><strong>如何计算和保存 $G$？</strong> 每次重新均衡时，主 GPU stream 约用 10 微秒对负载窗口做 snapshot，随后恢复推理。后台 worker 把 snapshot 复制到 pinned host memory，将物理槽位映射到逻辑专家，再通过 Gloo 聚合各 rank 的 token 数。<a href="https://github.com/vllm-project/vllm/blob/924a0eeed6e0a02df014478fa7c679ce7c1a4c3d/vllm/distributed/eplb/policy/covariance.py#L54-L106">CPU 实现</a>把各行 $U_{t,:}=\phi_t^\top/\sqrt{T_t}$ 堆叠起来，用一次 batched matrix multiplication 计算所有层的 Gram 矩阵：</p>
+<p>$$
+G=\frac{R^2}{D}\sum_t\frac{\phi_t\phi_t^\top}{T_t}
+=\frac{R^2}{D}U^\top U.
+$$</p>
+<p>每个专家只有一个副本时，包含 $W$ 个 step 的 snapshot 会为每层保存 $W\times E$ 个 token count。CPU 以每层 <strong>$O(E^2)$ 空间</strong>保存 $G$。由于 $G$ 只依赖观测到的负载，我们可以在所有候选放置方案间复用它，无需重放整个窗口。</p>
+<p><strong>如何给一次交换打分？</strong> $G$ 的对角线对所有放置方案贡献相同。<a href="https://github.com/vllm-project/vllm/blob/924a0eeed6e0a02df014478fa7c679ce7c1a4c3d/vllm/distributed/eplb/policy/covariance.py#L139-L173">求解器</a>跳过对角线，并把每个专家相对于每个 rank 的 score 缓存在 $E\times R$ 表中：</p>
+<p>$$
+C_{ir}=\sum_{k\in\mathcal E_r,\,k\ne i}G_{ik}.
+$$</p>
+<p>假设把 rank $a$ 上的专家 $i$ 与 rank $b$ 上的专家 $j$ 交换。两者的合计 score 会从 $C_{ia}+C_{jb}$ 变为 $C_{ib}+C_{ja}-2G_{ij}$。减去 $2G_{ij}$ 是因为这两个专家在交换后仍然位于不同 rank。目标函数中的每个专家对会出现两次，因此把 score 降幅乘以 $2/R$，就得到方差下降量 $\Delta V_{\text{swap}}$。</p>
+<p>求解器从当前布局开始，以常数时间为每个候选交换打分，选择方差下降量最大的交换，并且只更新 $C$ 的第 $a$、$b$ 两列。</p>
+<p><strong>什么时候值得迁移？</strong> 当最佳交换不再超过噪声下限 $2/(E\sqrt{N})$，或者已经完成 $\lfloor E/2\rfloor$ 次交换时，求解器停止。随后，它比较当前层方差 $V_{\text{old}}$ 与候选方案方差 $V_{\text{new}}$。只有下面两项检查都通过，才迁移第 $l$ 层的专家：</p>
+<p>$$
+\frac{V_{\text{old}}-V_{\text{new}}}{V_{\text{old}}}\ge\frac{1}{2\sqrt{N}},\quad
+\hat{N}_{\text{rank}}(\sqrt{V_{\text{old}}}-\sqrt{V_{\text{new}}}) > K\,m_l.
+$$</p>
+<ul>
+<li><strong>统计噪声下限。</strong> 相对方差降幅必须超过 $N$ 个活跃 step 对应的采样噪声阈值。</li>
+<li><strong>迁移成本。</strong> 用预计未来 $S$ 个 step 中每个 rank 的 routed token assignment 数 $\hat{N}_{\text{rank}}$ 乘以负载标准差的降幅。对于每个需要迁移的专家，估算收益必须超过 $K=1500$ 个 routed token。某次交换可能在繁忙的 prefill 区间能够回本，但在 decode 阶段达不到门槛。</li>
+</ul>
+<hr>
+<h2>评测</h2>
+<h3>1. 数据集</h3>
+<p>我们在 8 张专用 NVIDIA B200 GPU 上评测了 P/D 分离 prefill 和纯 decode，设置 <code>num_redundant_experts=0</code>、<code>CompilationMode.NONE</code>。这些实验不能证明在启用 compilation 后仍能获得同等收益。Inkling-FP8 使用 <code>TP=8</code>，64 个 MoE 层中每层包含 256 个专家；DeepSeek-V4.1-Flash 使用 <code>DP=8</code>，40 个 MoE 层中每层包含 384 个专家。</p>
+<p>下面的端到端结果来自 <a href="https://github.com/vllm-project/vllm/pull/73582">PR #73582 报告的基准测试</a>。<strong>PR #1</strong> 使用 <a href="https://github.com/vllm-project/vllm/commit/59ec63a9d46c282d7b5a73b24e035cbc8b2e8c9f">#73053 的 ReLU 探针</a>，<strong>PR #2</strong> 加入在线协方差感知交换。早期线性探针结果使用了不同的估算器，因此未纳入这里。</p>
+<table>
+<thead>
+<tr>
+<th align="left">测试套件</th>
+<th align="left">阶段</th>
+<th align="left">工作负载</th>
+<th align="right">Prompt token</th>
+<th align="right">Output token</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>C1</strong></td>
+<td align="left">Prefill</td>
+<td align="left">单一领域图书</td>
+<td align="right">64K</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="left"><strong>C2</strong></td>
+<td align="left">Prefill</td>
+<td align="left">七领域混合</td>
+<td align="right">32K–128K</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="left"><strong>C3</strong></td>
+<td align="left">Prefill</td>
+<td align="left">混合生产网关（短 <code>math</code>/<code>chat</code> + 长上下文）</td>
+<td align="right">2K–128K</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td align="left"><strong>D1</strong></td>
+<td align="left">Decode</td>
+<td align="left">发生领域切换的六轮高并发请求</td>
+<td align="right">4K–8K</td>
+<td align="right">1,024</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>C1</strong>：DeepSeek 使用 256 个请求（1680 万 token），Inkling 使用 32 个请求（210 万 token）。</li>
+<li><strong>C2</strong>：混合七个长上下文领域（<code>book</code>、<code>code</code>、<code>dialogue</code>、<code>icl</code>、<code>multi_qa</code>、<code>single_qa</code> 和 <code>struct</code>）；DeepSeek 使用 161 个请求、1680 万 token，Inkling 使用 18 个请求、210 万 token。</li>
+<li><strong>C3</strong>：模拟混合生产网关。DeepSeek 使用 <code>794</code> 个请求、<code>1680 万</code> token；Inkling 使用 <code>89</code> 个请求、<code>205 万</code> token。高频 <code>math</code> 和 <code>chat</code> 流量约占请求数的 85%，并与来自全部七个 <code>C2</code> 领域、prompt 长度为 <code>2K–128K</code> 的长上下文请求交错，从而持续产生长度与领域切换。</li>
+<li><strong>D1</strong>：第 0–2 轮使用 <code>math</code>，第 3–5 轮切换到八领域混合。每轮中，DeepSeek 并发运行 768 个请求（合计 4,608 个），Inkling 并发运行 512 个请求（合计 3,072 个）。为了隔离真正的 decode 节点行为，每轮先把所有 prompt prefill 到 GPU KV cache，在生成 token 1 后暂停；随后同时释放全部 $B$ 个请求，进入 100% 的 <code>FULL_DECODE_ONLY</code> decode 阶段（<code>0</code> 个混合 prefill step，<code>0</code> 次 preemption）。</li>
+</ul>
+<hr>
+<h3>2. P/D 分离 prefill 结果</h3>
+<p>对于在线策略，<code>W</code> 表示负载窗口中的 step 数，<code>S</code> 表示两次重新均衡之间的 step 数。</p>
+<p><strong>Inkling-FP8（<code>TP=8</code>、<code>W=256, S=256</code>）</strong></p>
+<table>
+<thead>
+<tr>
+<th align="left">配置</th>
+<th align="right">C1</th>
+<th align="right">C2</th>
+<th align="right">C3</th>
+<th align="right">三套测试均值</th>
+<th align="right">相比 Static 的吞吐量</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">Static EP</td>
+<td align="right">41.003 s</td>
+<td align="right">42.399 s</td>
+<td align="right">41.613 s</td>
+<td align="right">41.672 s</td>
+<td align="right"><code>0.00%</code></td>
+</tr>
+<tr>
+<td align="left"><strong>PR #1（<code>#73053</code>）</strong></td>
+<td align="right">39.746 s</td>
+<td align="right">41.371 s</td>
+<td align="right">41.028 s</td>
+<td align="right">40.715 s</td>
+<td align="right"><strong><code>+2.35%</code></strong></td>
+</tr>
+<tr>
+<td align="left">PR #1 + <code>DefaultEPLB</code></td>
+<td align="right">38.904 s</td>
+<td align="right">41.380 s</td>
+<td align="right">41.140 s</td>
+<td align="right">40.474 s</td>
+<td align="right"><code>+2.96%</code></td>
+</tr>
+<tr>
+<td align="left"><strong>PR #1 + PR #2（<code>#73053 + #73582</code>）</strong></td>
+<td align="right"><strong>38.480 s</strong></td>
+<td align="right"><strong>40.095 s</strong></td>
+<td align="right"><strong>40.444 s</strong></td>
+<td align="right"><strong>39.673 s</strong></td>
+<td align="right"><strong><code>+5.04%</code></strong></td>
+</tr>
+<tr>
+<td align="left"><em>零不均衡 Oracle</em></td>
+<td align="right"><em>38.180 s</em></td>
+<td align="right"><em>39.130 s</em></td>
+<td align="right"><em>39.782 s</em></td>
+<td align="right"><em>39.031 s</em></td>
+<td align="right"><em><code>+6.77%</code></em></td>
+</tr>
+</tbody></table>
+<p><strong>DeepSeek-V4.1-Flash（<code>DP=8</code>、8 个 API server；<code>DefaultEPLB</code> 使用 <code>W=256, S=256</code>，PR #2 使用 <code>S=128</code>）</strong></p>
+<table>
+<thead>
+<tr>
+<th align="left">配置</th>
+<th align="right">C1</th>
+<th align="right">C2</th>
+<th align="right">C3</th>
+<th align="right">三套测试均值</th>
+<th align="right">相比 Static 的吞吐量</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">Static EP</td>
+<td align="right">29.375 s</td>
+<td align="right">30.376 s</td>
+<td align="right">32.199 s</td>
+<td align="right">30.650 s</td>
+<td align="right"><code>0.00%</code></td>
+</tr>
+<tr>
+<td align="left"><strong>PR #1（<code>#73053</code>）</strong></td>
+<td align="right">28.624 s</td>
+<td align="right">30.150 s</td>
+<td align="right">31.941 s</td>
+<td align="right">30.238 s</td>
+<td align="right"><strong><code>+1.36%</code></strong></td>
+</tr>
+<tr>
+<td align="left">PR #1 + <code>DefaultEPLB</code>（<code>W=256, S=256</code>）</td>
+<td align="right">27.655 s</td>
+<td align="right">30.603 s</td>
+<td align="right">32.384 s</td>
+<td align="right">30.214 s</td>
+<td align="right"><code>+1.44%</code></td>
+</tr>
+<tr>
+<td align="left"><strong>PR #1 + PR #2（<code>#73053 + #73582</code>、<code>W=256, S=128</code>）</strong></td>
+<td align="right"><strong>27.486 s</strong></td>
+<td align="right"><strong>29.928 s</strong></td>
+<td align="right"><strong>31.611 s</strong></td>
+<td align="right"><strong>29.675 s</strong></td>
+<td align="right"><strong><code>+3.29%</code></strong></td>
+</tr>
+<tr>
+<td align="left"><em>零不均衡 Oracle</em></td>
+<td align="right"><em>26.882 s</em></td>
+<td align="right"><em>29.339 s</em></td>
+<td align="right"><em>30.756 s</em></td>
+<td align="right"><em>28.992 s</em></td>
+<td align="right"><em><code>+5.72%</code></em></td>
+</tr>
+</tbody></table>
+<hr>
+<h3>3. P/D 分离纯 decode 结果</h3>
+<p>吞吐量只在同步的纯 decode 阶段测量，不包括 prefill warm-in 和 token 1；配置为 Native MTP（<code>K=3</code>）、<code>FULL_DECODE_ONLY</code>、<code>W=512, S=768</code>，且 <code>0</code> 次 preemption。</p>
+<p><strong>DeepSeek-V4.1-Flash（<code>DP=8</code>、<code>B=768</code>、Native MTP <code>K=3</code>）</strong></p>
+<table>
+<thead>
+<tr>
+<th align="left">配置</th>
+<th align="right">相比 Static 的吞吐量</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">Static EP</td>
+<td align="right"><code>0.00%</code></td>
+</tr>
+<tr>
+<td align="left"><strong>PR #1（<code>#73053</code>）</strong></td>
+<td align="right"><strong><code>+1.11%</code></strong></td>
+</tr>
+<tr>
+<td align="left"><strong>PR #1 + PR #2（<code>#73053 + #73582</code>）</strong></td>
+<td align="right"><strong><code>+2.29%</code></strong></td>
+</tr>
+</tbody></table>
+<p><strong>Inkling-FP8（<code>TP=8</code>、<code>B=512</code>、Native MTP <code>K=3</code>）</strong></p>
+<table>
+<thead>
+<tr>
+<th align="left">配置</th>
+<th align="right">相比 Static 的吞吐量</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left">Static EP</td>
+<td align="right"><code>0.00%</code></td>
+</tr>
+<tr>
+<td align="left"><strong>PR #1（<code>#73053</code>）</strong></td>
+<td align="right"><strong><code>+0.93%</code></strong></td>
+</tr>
+<tr>
+<td align="left"><strong>PR #1 + PR #2（<code>#73053 + #73582</code>）</strong></td>
+<td align="right"><strong><code>+1.07%</code></strong></td>
+</tr>
+</tbody></table>
+<h2>结论</h2>
+<p>只均衡专家的平均负载，会在 MoE 服务中留下大量逐 step 不均衡。Cov-EPLB 通过加载时专家分散放置和在线协方差感知交换解决这一问题。在所评测的模型上，它无需增加专家副本，就能把 prefill 吞吐量最高提高 <strong>5.04%</strong>，把 decode 吞吐量最高提高 <strong>2.29%</strong>。</p>
+<h2>致谢</h2>
+<p>感谢 vLLM maintainer <a href="https://github.com/abmfy"><strong>@abmfy</strong></a> 和 <a href="https://github.com/aoshen02"><strong>@aoshen02</strong></a>，以及整个 vLLM 社区提供的宝贵反馈、细致评审与持续支持。</p>
+<hr>
+<p>英文原文：<a href="https://vllm.ai/blog/2026-12-12-cov-eplb-expert-load-balancing">Cov-EPLB: Covariance-Aware Expert Load Balancing for MoE Serving in vLLM</a></p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>

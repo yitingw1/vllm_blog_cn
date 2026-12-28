@@ -14,6 +14,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 
 ## 文章
 
+- [Cov-EPLB：面向 vLLM MoE 服务的协方差感知专家负载均衡](2026-12-12-cov-eplb-expert-load-balancing-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-12-cov-eplb-expert-load-balancing)）
 - [优化 NVIDIA Vera Rubin 上的 Kimi K3.1 Pro：单 GPU 吞吐量最高达到 GB300 的 8 倍](2026-12-10-kimi-k31-pro-vera-rubin-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-10-kimi-k31-pro-vera-rubin)）
 - [ZAYA1.5-8B-Diffusion 登陆 vLLM：一次前向同时完成 Draft 与 Verify](2026-12-10-zaya1.5-8b-diffusion-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-10-zaya1.5-8b-diffusion)）
 - [vLLM 与 NVIDIA NIM 如何加速开放模型推理](2026-12-09-vllm-nvidia-nim-open-model-inference-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-09-vllm-nvidia-nim-open-model-inference)）
