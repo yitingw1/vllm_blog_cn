@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="优化 NVIDIA Vera Rubin 上的 Kimi K3.1 Pro：单 GPU 吞吐量最高达到 GB300 的 8 倍">
+  <title>优化 NVIDIA Vera Rubin 上的 Kimi K3.1 Pro：单 GPU 吞吐量最高达到 GB300 的 8 倍</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>优化 NVIDIA Vera Rubin 上的 Kimi K3.1 Pro：单 GPU 吞吐量最高达到 GB300 的 8 倍</h1>
+        <p class="original-title">Optimizing Kimi K3.1 Pro on NVIDIA Vera Rubin: Up to 8× the Throughput of GB300</p>
+        <div class="meta">
+          <span>作者：NVIDIA、Inferact、vLLM 团队</span>
+          <span>发布日期：2026-12-10</span>
+          <a href="https://vllm.ai/blog/2026-12-10-kimi-k31-pro-vera-rubin">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 10 日</p>
+<p><img src="assets/2026-12-10-kimi-k31-pro-vera-rubin/hero.png" alt="NVIDIA Vera Rubin 上的 Kimi K3.1 Pro 优化"></p>
+<h2>要点速览</h2>
+<p>在 <a href="https://inferencex.semianalysis.com/infx/inference/kimi-k31-pro?g_model=Kimi-K3.1-Pro&g_engine=vllm&i_seq=agentic-traces">SemiAnalysis AgentX</a> 上，运行于 NVIDIA Vera Rubin NVL72 的 Dynamo vLLM，在相同交互速度下，服务 Kimi K3.1 Pro 的单 GPU 吞吐量最高达到 NVIDIA GB300 NVL72 的 <strong>8.08 倍</strong>：每张 GPU 达到 103.5K token/s，单用户生成速度为 238 token/s。</p>
+<p>峰值吞吐量达到 <strong>每张 GPU 175.8K token/s</strong>，单请求速度达到 <strong>每用户 885 token/s</strong>。</p>
+<p>这些结果来自以下优化：</p>
+<ul>
+<li><strong>为每个阶段选择合适的并行布局。</strong> Prefill 与 decode 使用独立布局，并随负载变化。低延迟 prefill 使用 TP8 + DCP8；高吞吐 prefill 使用 DEP，并通过 Distributed Weight Data Parallelism（DWDP）切分稠密权重，使 DEP 能装入 8 张 GPU，同时释放更多 KV memory。低并发 decode 使用 TP16 + DCP16；高并发使用 DP8 ×（TP4 + DCP4）的混合布局与宽 EP。</li>
+<li><strong>平衡 rank，并增加 KV 容量。</strong> Data-parallel load balancer（DPLB）结合 NVIDIA Dynamo router 的 context-aware routing，以及 vLLM scheduler 的逐 step 时间预算，让 lockstep DEP prefill rank 保持均衡。DWDP 与 HBM KV pool 协同工作：DWDP 为每张 prefill GPU 释放 58 GiB HBM；KV pool 把这些空间和 decode 侧余量加入由 host DRAM 共享的全局 Mooncake KV Store。两者合计增加 2,752 GiB（+15%）容量，并在最大吞吐量下把 prefix cache 命中率维持在 95.5%。</li>
+<li><strong>接近硬件极限的 kernel。</strong> 为 NVIDIA Rubin 重构的低延迟专用 decode 路径，使 batch 1 的 decode step 加速 1.57 倍；Rubin 本地化 MegaMoE 与持久化 KDA decode kernel，分别让高 batch MoE layer 最高加速 2.8 倍、KDA decode 加速 3.8 倍。</li>
+</ul>
+<p><img src="assets/2026-12-10-kimi-k31-pro-vera-rubin/figure-1.png" alt="SemiAnalysis InferenceX 上 Vera Rubin NVL72 与 GB300 NVL72 的吞吐量和交互速度对比"></p>
+<p><em>图 1：SemiAnalysis InferenceX 中，每张 GPU 的总 token/s 与 P90 交互速度；对比运行 Dynamo vLLM 的 NVIDIA Vera Rubin NVL72 与 GB300 NVL72。</em></p>
+<h2>为每个阶段选择正确的并行策略</h2>
+<p>Kimi K3.1 Pro 是一个 2.78T 参数 MoE，每个 token 激活约 105B 参数。模型共有 93 层，以大约 3:1 的比例混合 Kimi Delta Attention（线性注意力）与稀疏注意力。</p>
+<p>低并发时，每个 step 的延迟决定速度，因此每个请求需要分布到多张 GPU 上。高并发时，每 token 需要读取的专家权重字节数和 KV memory 决定吞吐量。Prefill 与 decode 的瓶颈也不同，因此两个阶段分别使用自己的布局。</p>
+<h3>Prefill</h3>
+<p>低并发 prefill 使用 <strong>TP8 + DCP8</strong>；高吞吐量场景使用 <strong>DEP8 或 DEP16 + DWDP</strong>。</p>
+<h4>高吞吐：DEP + DWDP</h4>
+<p>高负载下，如果每张 GPU 处理相同的 8K 新 token，DEP prefill 的速度约为 TP8 + DCP8 的 1.5 倍。Data parallelism 会把完整请求分配给每张 GPU，因此稠密层不需要 collective，每个 kernel 都能获得规模大、彼此独立的工作。</p>
+<p>DEP 有两项代价。</p>
+<p>第一项是 memory。普通 DEP8 无法装入显存：每张 GPU 除了持有约 180 GiB 路由专家分片，还需要完整保存 68 GiB 稠密权重，模型加载时就会耗尽 memory。</p>
+<p>第二项是 lockstep。DEP16 可以装入，但 16 个 rank 在每个 MoE layer 都要同步，因此最慢的 rank——例如上下文更长，或者专家 token 更多——会决定整个 group 的速度。</p>
+<p>团队使用 <a href="https://nvidia.github.io/TensorRT-LLM/latest/blogs/tech_blog/blog19_DWDP_Distributed_Weight_Data_Parallelism_for_High_Performance_LLM_Inference_on_NVL72.html">TensorRT LLM</a> 开发的 Distributed Weight Data Parallelism（DWDP）解决 memory 问题。每张 GPU 只保存一份稠密权重 shard，并提前两个 layer 通过 NVIDIA NVLink 从其他 GPU 获取其余权重。</p>
+<p>路由专家仍使用 expert parallelism，因为逐层复制专家会传输过多数据。DWDP 很适合 Rubin：NVL72 机架中的 72 张 GPU 共享同一个 NVLink domain，而且 prefill chunk 足够长，可以让权重复制隐藏在计算之后。</p>
+<p>DWDP 带来两项收益：</p>
+<ul>
+<li><strong>DEP 可以装入 8 张 GPU。</strong> 没有 DWDP 时，能够装入模型的最小 DEP prefill group 是 16 张 GPU；启用后，DEP8 也可以运行。这样，在 P/D 分离部署中，可以按 8 张 GPU 的粒度增加 prefill capacity，使之匹配 decode rate。更小的 group 还意味着 lockstep rank 更少，router 可以使用更多独立 prefill queue。</li>
+<li><strong>更多 KV memory。</strong> DEP16 下，DWDP 把每张 GPU 的 KV cache 从 71 GiB 提高到 129 GiB。释放出来的 HBM 还能把全局 KV Store 从 host DRAM 扩展到 GPU HBM。</li>
+</ul>
+<iframe src="assets/2026-12-10-kimi-k31-pro-vera-rubin/interactive/k31r-figure-2.html" title="不同 prefill 布局下每张 GPU 的 HBM 分配" style="width:100%;height:760px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-12-10-kimi-k31-pro-vera-rubin/k31r-figure-2-fallback.png" alt="k31r-figure-2 交互图静态备用图"></p></details>
+
+<p><em>图 2：不同布局下每张 prefill GPU 的 HBM，包括权重、DWDP staging buffer、activation 与 workspace，以及 KV cache。<a href="assets/2026-12-10-kimi-k31-pro-vera-rubin/interactive/k31r-figure-2.html">单独打开本地交互图</a>。</em></p>
+<p>最优布局取决于负载。中等并发下，两个 DEP8 + DWDP8 group 优于一个 DEP16 group，因为等待最慢 rank 的时间更少。达到最大吞吐量时，同时活跃的 session 更多，而且每个 session 的上下文必须在轮次间保持缓存；此时 KV capacity 成为瓶颈，因此拥有最多空闲 HBM 的 DEP16 + DWDP16 胜出。</p>
+<h4>低延迟：TP8 + DCP8</h4>
+<p>低并发时，每次只到达少量 prompt，prefill 吞吐量不是瓶颈，关键是每个 prompt 能多快完成。DEP 会在单张 GPU 上执行一个 prompt；TP8 + DCP8 则把它拆到 8 张 GPU 上，因此 TTFT 低于 DEP。</p>
+<h3>Decode</h3>
+<p>最优 decode 布局同样取决于负载。图 3 展示随着每张 GPU 的请求数增加，不同布局的 decode step 时间：</p>
+<ul>
+<li>每张 GPU 低于约 1.5 个请求时，TP16 + DCP16 最快；</li>
+<li>高于该负载后，采用宽 EP 的 DP8 ×（TP4 + DCP4）混合布局最快。</li>
+</ul>
+<iframe src="assets/2026-12-10-kimi-k31-pro-vera-rubin/interactive/k31r-figure-3.html" title="不同 decode 布局和每 GPU 请求数下的 step 时间" style="width:100%;height:760px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-12-10-kimi-k31-pro-vera-rubin/k31r-figure-3-fallback.png" alt="k31r-figure-3 交互图静态备用图"></p></details>
+
+<p><em>图 3：不同布局与负载下的 decode step 时间，使用 7 个 draft token、78K 上下文和 VR200。<a href="assets/2026-12-10-kimi-k31-pro-vera-rubin/interactive/k31r-figure-3.html">单独打开本地交互图</a>。</em></p>
+<p><strong>每张 GPU 低于 1.5 个请求：TP16 + DCP16。</strong> TP 切分矩阵运算，DCP 按 position 切分每个请求的缓存上下文，因此每个 step 中，每张 GPU 只需读取 1/16 的权重与上下文。当负载不超过每张 GPU 1/4 个请求时，它比 DP 布局快 2 到 3.5 倍。</p>
+<p><strong>每张 GPU 高于 1.5 个请求：DP8 ×（TP4 + DCP4）+ EP32。</strong> DP 把请求分配给由 4 张 GPU 组成的 group。Group 内部由 TP4 和 DCP4 切分稠密计算与每个请求的上下文；MoE layer 则在整个 decode engine 范围内路由 token。</p>
+<p>直到每张 GPU 4 个请求，DP 布局都能把 step 时间保持在 13–16 ms，因为 lockstep rank 无论持有多少行，都必须读取自己的全部专家。EP32 每张 GPU 读取的专家字节数只有 EP16 的一半，即 44.6 GiB 对 89.1 GiB；因此每张 GPU 2 到 16 个请求时快 2 ms，并且能容纳 36 个请求，而 EP16 只能容纳 26 个。</p>
+<p><strong>为什么不使用纯 DEP。</strong> DEP16 与 DEP32 的时间只比混合布局慢 1–2 ms，但每张 GPU 都需要完整保存 68 GiB 非专家权重。混合布局把这些权重切分到 4 张 GPU 上，因此每张 GPU 多出 51 GiB KV capacity，每 step 读取的稠密权重字节数减少 4 倍，且每个 engine 的 lockstep rank 从 32 个降到 8 个。</p>
+<h2>Engine：平衡 rank，并增加 KV capacity</h2>
+<h3>Data-parallel load balancing（DPLB）</h3>
+<p>Data-parallel prefill rank 以 lockstep 方式推进，因此每个 step 的耗时由最繁忙的 rank 决定。在真实智能体工作负载中，prompt 新增 token 数量从几千到几万不等。每个 rank 的 token 数其实已经较为均衡，最繁忙 rank 与平均值之比不超过 1.10；真正不均衡的是长上下文 attention 工作量。</p>
+<p>DPLB 在两个层面进行平衡。</p>
+<p><strong>NVIDIA Dynamo router 中的 context-aware routing。</strong> Router 会同时选择 prefill instance 和 DP rank，并把请求发送到预计最早完成的位置。估算会考虑请求中未缓存的 token 数、已缓存上下文上的 attention 成本，以及该位置已经排队的工作。</p>
+<p>在相同节点、C512 负载下，这项优化把吞吐量提高 7%，P90 TTFT 降低 13%，P99 TTFT 降低 45%。</p>
+<p><strong>vLLM scheduler 中的逐 step 时间预算。</strong> 每个 rank 的 step 不再按 token 数设置上限，而是按预计执行时间设置；长 prompt 会被排在最后。DEP16 的 server 内 A/B 测试中，等待最繁忙 rank 的时间占比从 30.0% 降至 24.5%，prefill 吞吐量提高 10% 到 14%。</p>
+<h3>HBM KV pool：把空闲 HBM 变成额外 KV capacity</h3>
+<p>在最大吞吐量点，限制系统的已经不是计算，而是 KV Store capacity。智能体 session 会在轮次间保持空闲，每个 session 通常超过 100K token 的上下文必须在间隔期间继续缓存，下一轮才能命中 prefix cache。</p>
+<p>并发 session 越多，需要保留的上下文越多。上下文总量超出 Store 后，会在下一轮到来前被逐出；命中率随之下降，每次 miss 都变成长上下文 re-prefill，占用原本可以处理新工作的 prefill 时间。超过这个点后，继续增加并发反而会降低吞吐量。</p>
+<p>缓存上下文保存在一个跨越所有 tray host DRAM 的全局 Mooncake pool 中，因此任意 prefill rank 都可以通过 RDMA 加载任意 session 的 prefix。每个 tray 的 host DRAM 容量固定，但 GPU 仍有空闲 HBM：DEP16 + DWDP16 释放的 prefill HBM 最多，decode 侧也会保留超过当前运行请求 KV 需求的余量。</p>
+<p>团队把 <a href="https://juntian777.github.io/optimize-vllm/m31f-hbm-pool/">MiniMax M3.1 Flash 工作中的 HBM KV pool</a>扩展到 K3.1 Pro。每张 prefill 与 decode GPU 都把服务不需要的 HBM 作为一个 HBM slice 交给 Mooncake，并与 host DRAM 进入同一个全局 pool。</p>
+<p>在 C2176 负载下，这些 slice 新增 2,752 GiB：</p>
+<ul>
+<li>每张 prefill GPU 提供 42 GiB；</li>
+<li>每张 decode GPU 提供 44 GiB；</li>
+<li>相比 17,824 GiB host DRAM，总 capacity 增加 15%；</li>
+<li>测量的一小时内，prefix cache 命中率保持在 95.5%。</li>
+</ul>
+<h2>接近硬件极限的 kernel</h2>
+<p>低 batch 下，一个 decode step 是由许多短 kernel 和跨 GPU 同步组成的长链，因此低延迟优化的重点是减少 launch、同步和串行依赖。</p>
+<p>高 batch 下，MoE layer 与 KDA decode 成为主要耗时，优化重点转为减少数据搬运，并让数据保留在实际读取它的 die 上。</p>
+<h3>低延迟：专用 decode 路径</h3>
+<p>优化从 vLLM 现有 specialized decode backend 出发。该 backend 把每个 step 作为一张 CUDA Graph 执行，其中包含通过 PDL 串联的 CuTe DSL kernel，跨 GPU 通信也在 kernel 内完成。</p>
+<p>面向 Rubin 的进一步 kernel 修改，让 decode step 在 <strong>batch 1 下加速 1.57 倍</strong>，在 <strong>batch 10 下加速 3.2 倍</strong>。</p>
+<iframe src="assets/2026-12-10-kimi-k31-pro-vera-rubin/interactive/k31r-figure-4.html" title="低延迟完整 decode step 的 baseline 与优化后对比" style="width:100%;height:720px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-12-10-kimi-k31-pro-vera-rubin/k31r-figure-4-fallback.png" alt="k31r-figure-4 交互图静态备用图"></p></details>
+
+<p><em>图 4：TP16 + DCP16、7 个 draft token 下的完整 decode step，baseline 与优化后对比。<a href="assets/2026-12-10-kimi-k31-pro-vera-rubin/interactive/k31r-figure-4.html">单独打开本地交互图</a>。</em></p>
+<p>低延迟 decode step 包含以下修改：</p>
+<ul>
+<li><strong>针对 Rubin 重新调优，并使用更细粒度的 overlap。</strong> 每个 kernel 的 dispatch table 都按 Rubin 的 SM 数量调优。许多过去必须等待整个 kernel 完成的 handoff，改用细粒度 signal，让后续 kernel 能在数据到达时立即开始：前一个 MoE tail 尚未结束时，KDA head 就开始流式读取权重；o-proj 在 head 输出到达时启动；路由结果一到，专家立即开始。</li>
+<li><strong>Rubin MoE expert kernel。</strong> 为 Rubin 构建专用 expert kernel，并把 activation 融合进去。共享专家从路由专家路径中分离，两者可以重叠，而不再前后串行。</li>
+<li><strong>融合 KDA head。</strong> KDA projection 与 recurrence 在一个 thread-block cluster kernel 中运行，每个 step 只写一次 recurrent state，而不是每个 draft token 写一次。</li>
+<li><strong>Sharded verify。</strong> 每张 GPU 只在自己的 vocabulary slice 上验证 draft token，因此无需跨 GPU gather 完整 vocabulary logits。</li>
+<li><strong>在 top-k merge 期间执行稀疏 attention。</strong> 跨 GPU top-k merge 只需一次 NVLink multicast；merge 仍在传输时，每张 GPU 就能对本地 candidate 启动稀疏 attention。</li>
+</ul>
+<h3>高吞吐：Rubin 本地化 MegaMoE 与 KDA decode</h3>
+<p>高 batch 下，MoE layer 在 EP16 时比 baseline 快 1.8 倍，在 EP32 时快 2.8 倍；KDA decode 加速 3.8 倍。</p>
+<iframe src="assets/2026-12-10-kimi-k31-pro-vera-rubin/interactive/k31r-figure-5.html" title="高 batch MoE 与 KDA decode kernel 的 baseline 和优化后对比" style="width:100%;height:720px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-12-10-kimi-k31-pro-vera-rubin/k31r-figure-5-fallback.png" alt="k31r-figure-5 交互图静态备用图"></p></details>
+
+<p><em>图 5：高 batch decode kernel 的每层耗时，baseline 与优化后对比；单位为 µs，越低越好。<a href="assets/2026-12-10-kimi-k31-pro-vera-rubin/interactive/k31r-figure-5.html">单独打开本地交互图</a>。</em></p>
+<p><strong>MoE（MegaMoE）。</strong> 该实现以 FlashInfer 的 MegaMoE 为基础。MegaMoE 在一个 persistent kernel 内完成 token dispatch、路由专家计算和 combine。</p>
+<p>团队进一步减轻通信开销：使用 symmetric-memory arena 取代 NVSHMEM，并把每 step 交换的专家 size 数据缩小 32 倍；同时加深 dispatch pipeline，针对不同 shape 调整 tile，并把 input norm 折叠进 combine。优化前后的输出保持逐 bit 一致。</p>
+<p>Kernel 还具有 die awareness。每张 Rubin GPU 包含两个 die：从本地 die 的 HBM 读取时带宽约为 18 TB/s；权重条带化分布在两个 die 上时约为 13 TB/s。团队把每个专家的权重放在单个 die 上，并只让该 die 的 SM 运行对应 tile，使 EP16 decode shape 下的 MoE kernel 时间减少 16% 到 18%。</p>
+<p><strong>KDA decode。</strong> 过去的路径先运行 Triton verify，再运行独立 commit kernel。新路径改用一个 persistent kernel，每个 SM 循环处理一组（request, head）pair。</p>
+<p>对每个 pair，kernel 会：</p>
+<ol>
+<li>读取 64 KiB FP32 state；</li>
+<li>合入上一 step 已接受的 token；</li>
+<li>写入 checkpoint；</li>
+<li>求解 8×8 delta-rule system；</li>
+<li>应用 RMSNorm、gate 和 MXFP8 quantization。</li>
+</ol>
+<p>仅这一项 persistent kernel，就把单层耗时从 162.3 µs 降至 42.7 µs。</p>
+<h2>致谢</h2>
+<p>这项工作由 NVIDIA 的 Wei Zhao 与 Inferact 团队共同牵头。感谢 Moonshot AI 开源 Kimi K3.1 Pro；感谢 NVIDIA 提供 Vera Rubin NVL72 系统，并在 Dynamo 与 Rubin kernel 方面提供工程支持；也感谢 SemiAnalysis 提供 AgentX benchmark 与 InferenceX 测试结果。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
