@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="当 Trace 把问题归咎于 All-Reduce：用物理上界核验 vLLM Profiler">
+  <title>当 Trace 把问题归咎于 All-Reduce：用物理上界核验 vLLM Profiler</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>当 Trace 把问题归咎于 All-Reduce：用物理上界核验 vLLM Profiler</h1>
+        <p class="original-title">When the Trace Blamed All-Reduce: Checking a Profiler Against Physical Bounds in vLLM</p>
+        <div class="meta">
+          <span>作者：AMD 团队</span>
+          <span>发布日期：2026-12-15</span>
+          <a href="https://vllm.ai/blog/2026-12-15-when-the-trace-blamed-all-reduce">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 15 日</p>
+<p><img src="assets/2026-12-15-when-the-trace-blamed-all-reduce/hero.png" alt="Profiler trace、物理上界与真正瓶颈"></p>
+<h2>要点速览</h2>
+<p>一份 TP8 <code>rocprof</code> trace 显示 QuickReduce 占了接近一半 prefill 时间，看起来像主要瓶颈，我们差点因此重写 vLLM 的 all-reduce 实现。Roofline 分析中的一项计算阻止了我们：数据传输理论上只应花 <strong>0.16–0.26 ms</strong>，而 trace 显示 rank 之间延迟 <strong>7.81 ms</strong>。这说明 collective 本身并不慢，大部分时间是在等待。图 1 展示了其中一个 all-reduce 位置的差异。</p>
+<p>延迟真正来自 host：不完整的 HIP graph capture 与 CPU contention 会让 GPU 一次闲置 130–160 ms。修复后重新 profile，真正的 GPU 瓶颈才显现出来：W4A8 grouped MoE GEMM。随后，roofline 分析又帮助我们分别找出 decode 与 prefill 的主要优化机会。</p>
+<p>vLLM 与 AMD AITER 的软件优化，相较此前公开的单节点 8× AMD Instinct™ MI355X baseline，在 decode-heavy workload 上 throughput 最高提升 63%，在 prefill-heavy workload 上最高提升 48。Baseline 是 InferenceX dashboard 在本工作前发布的 MI355X vLLM 结果；比较覆盖其中有 baseline 的 32 个测试配置。<sup><a href="#fn-1">[1]</a></sup></p>
+<p>这项教训不只适用于本案例：profiling trace 告诉你时间记在了哪里，却不会告诉你为什么。本文展示如何用 roofline 与受控实验，在 profiler attribution 与真实原因之间搭桥。</p>
+<p><img src="assets/2026-12-15-when-the-trace-blamed-all-reduce/hero-trace-vs-bound.png" alt="一个 TP8 prefill all-reduce 位置的各 rank 到达时间、等待与传输物理上界"></p>
+<p><em>图 1：一个实测 TP8 prefill all-reduce 位置。7 个 rank 提前到达并等待约 6–8 ms，rank 0 最后到达，只用 0.17 ms 通过。右侧只有绿色区域属于数据移动：39 MB 两遍 BF16 流量在 150–240 GB/s 下的解析上界。它比跨 rank 等待小约 30–49 倍，比另行观测到的 host stall 小约 500–1,000 倍。图中输入数据随文章提供：<code>iter8_l1p0_per_rank_ar.csv</code>。</em></p>
+<h2>实验设置</h2>
+<p>模型为 <code>gpt-oss-120b</code>：36 层、128 个专家、每 token 激活 4 个专家。AMD checkpoint 以 MXFP4 保存 MoE weight，activation 使用 FP8，本文称为 W4A8。这个模型同时暴露多种常见瓶颈：decode 中低 arithmetic intensity GEMM、prefill 中高 intensity GEMM、大量小 tensor-parallel collective、shape-dependent graph capture，以及 TP degree 增大后更小的 K。</p>
+<p>Profiling、kernel tuning 和 serving benchmark 于 2026 年中在单节点 8× AMD Instinct™ MI355X GPU 上完成；文中涉及的 vLLM 与 AITER 更改此后均已 upstream。Benchmark 覆盖 TP1、TP2、TP4、TP8，并发从 4 到 256，ISL/OSL 为 1K/1K 与 8K/1K。TP4、TP8 采集完整 <code>rocprof</code> trace，包括每 rank GPU 与 host timeline。</p>
+<h3>Roofline 分析模型</h3>
+<p>我们使用三种模型建立性能边界：</p>
+<ol>
+<li>**Kernel 与 HBM Roofline：**比较 GPU kernel 的 arithmetic intensity 与 compute、memory-bandwidth 上限。W4A8 expert GEMM 对应 MI355X 规格上限 5.0 PFLOP/s、8 TB/s，ridge point 约为 625 FLOP/byte。</li>
+<li>**Collective latency 与 bandwidth：**区分 startup/synchronization latency、数据传输时间、等待其他 rank 或 host progress 的时间。大 prefill message 更受 bandwidth 影响，极小 decode message 更受 latency 影响。</li>
+<li>**Host timeline 与 control experiment：**通过对比 GPU time、end-to-end time、重复运行、captured/eager path、CPU placement 和 per-rank arrival time，诊断 host dispatch gap。</li>
+</ol>
+<h2>当 Profiling Trace 把问题归咎于 All-Reduce</h2>
+<p>图 2 是后来被分析推翻的最初假设，展示第一份 trace 的 decode 视角。第一批 TP8 prefill trace 中问题更明显：collective range 占 profile step 约一半；最慢 rank 在其中花费约为最快 rank 的两倍，对应约 61% 的跨 rank imbalance。这里 imbalance 定义为 <code>(最慢 rank − 最快 rank) / rank 平均值</code>。图 3 baseline 窗口按同一定义为 28.1%。</p>
+<p>我们差点开始重写 all-reduce。动手前，先用 payload 大小和 bandwidth 估算了应有传输时间。</p>
+<p><img src="assets/2026-12-15-when-the-trace-blamed-all-reduce/fig_bottleneck_reframed.png" alt="最初 TP8 decode attribution 中 all-reduce range 所占时间"></p>
+<p><em>图 2：最初的 TP8 decode attribution。All-reduce segment 是 profiler range 的持续时间，包含 synchronization wait，并不是 wire time 分解。在干净运行中，collective 约占 decode kernel time 的 14%。</em></p>
+<h2>为传输部分建立上界</h2>
+<p>对于 4,096-token prefill chunk，all-reduce payload 为 <code>4096 × 2880 × 2 bytes ≈ 22.5 MB</code>。TP8 的 two-pass all-reduce 约搬运 <code>2(p−1)/p = 2×7/8 = 1.75</code> 倍 payload，即估算 wire traffic 约 39 MB。</p>
+<p>这还是上界：profile 中 all-reduce 使用 quantized INT4 路径，实际字节数低于 16-bit payload。该系统上一条干净的 two-pass collective 能维持约 150–240 GB/s effective bandwidth，因此 byte-transfer component 约为 <code>39 MB / (150–240 GB/s) ≈ 0.16–0.26 ms</code>。</p>
+<p>Profile 的跨 rank stagger 为 7.81 ms。即使使用保守的 bandwidth 下限，它仍比传输时间大约 30 倍。Startup latency 的确存在，但在干净运行能达到更高 bandwidth 的路径上，它不会把 39 MB 传输变成 7.81 ms link activity。</p>
+<p>这项计算支持一个具体结论：</p>
+<blockquote>
+<p>对这个 payload 与 execution window，bandwidth 无法解释观测到的 rank spread。Collective 大部分时间是在等待，而不是传输。</p>
+</blockquote>
+<h2>检验第一个解释</h2>
+<p>我们连续两次运行同一 serving command，并分解每次 iteration：</p>
+<ul>
+<li>每 iteration GPU compute 的重复性在 0.7% 以内。</li>
+<li>End-to-end throughput 却变化约 24%，从 53.3 降到 42.9 request/s。</li>
+<li>慢运行出现 130–160 ms host gap，并同时影响全部 8 个 rank。</li>
+<li>Gap 集中在 <code>_fused_add_rmsnorm_pad</code> 附近，而不是某个长时间运行的数据传输 kernel 内。</li>
+</ul>
+<p>在没有 noisy neighboring workload 的机器上，同一配置没有 catastrophic stall；最差 host gap 为 2.7 ms，中位数只有 32 µs。</p>
+<p>GPU 执行本身保持一致，throughput variation 来自 host-side system effect，而非 GPU compute。<sup><a href="#fn-2">[2]</a></sup> Per-rank timeline 说明 host delay 为什么看起来像 communication 问题：一个 rank 较晚到达 blocking all-reduce，其他 rank 则在 collective range 内等待。</p>
+<h2>修复：不完整的 HIP Graph Coverage 与 CPU Contention</h2>
+<p>Serving path 使用固定 graph-capture window。一些 shape 被 capture 进 HIP graph，另一些 shape 回退到 eager、逐 kernel dispatch。Shape 走 eager path 时，CPU 必须提交更长的 launch chain；contended host 可能中断这条 chain，让 GPU 闲置。</p>
+<p>Blocking collective 只是暴露了 arrival-time skew。Profiler attribution 没有错——时间确实经过了 all-reduce range——但我们第一次对原因的解释错了。</p>
+<p>修复包含两部分：</p>
+<ul>
+<li><strong>为受影响操作使用 AITER kernel。</strong> 把相关 Triton path 切到 AITER，降低执行 variation，并让 graph capture 更一致。</li>
+<li><strong>扩大 graph capture，compile 更多 serving shape。</strong> <code>widegraph</code> 配置 capture 更大区域，减少 eager fallback。</li>
+</ul>
+<p>每项更改作用不同，也有各自证据：</p>
+<ul>
+<li>没有 competing workload 的 host：不再出现 130–160 ms gap；最差 2.7 ms。</li>
+<li>AITER kernel path：bottleneck-rank time 从 6.11 s 降到 3.97 s，提升 1.54 倍；示例 iteration rank stagger 从 7.81 ms 降到 0.017 ms，约 460 倍。<sup><a href="#fn-2">[2]</a></sup></li>
+<li>更宽 graph capture：bottleneck-rank time 从 3.97 s 变为 3.94 s；剩余 communication-imbalance band 从 22.5% 降到 6%–12%。</li>
+<li>Grouped-GEMM tuning 与 swizzle gate：贡献后文的 serving throughput 提升。</li>
+</ul>
+<p>Kernel path 更改让 rank stagger 缩小 460 倍，证明原区间不是 bandwidth-bound。真正受 bandwidth 限制的 39 MB 传输不可能靠 interconnect 优化加速 460 倍。</p>
+<p><img src="assets/2026-12-15-when-the-trace-blamed-all-reduce/fig_stage_ladder_reframed.png" alt="逐阶段修复后的 bottleneck-rank time 与跨 rank imbalance"></p>
+<p><em>图 3：AITER kernel path 把所选 profile 窗口累计 bottleneck-rank time 从 6.11 s 降到 3.97 s；扩大 HIP graph capture 只轻微降到 3.94 s，但改善 rank 一致性。没有 competing workload 时，130–160 ms host stall 不再出现。该图不是 collective transfer 分解，也不是可相加的 end-to-end throughput ablation。</em></p>
+<h2>重新 Profile：真正瓶颈是 W4A8 MoE</h2>
+<p>移除 host-side noise 后，最大的 GPU block 清楚显现：W4A8 MoE 路径中的 grouped expert GEMM。我们转而用常规 compute/HBM roofline 分析该 kernel。</p>
+<h3>一个 Kernel，两种工作区间</h3>
+<p>图 4 把实测 tuned-kernel 时间与 modeled arithmetic intensity 结合。Y 轴来自每个 tuned W4A8 MoE GEMM shape 的最佳 <code>best_us</code>；X 轴由 byte model 计算，不是 HBM counter 实测：MXFP4 weight 每元素 0.5 byte，加每 32 个 weight 1 byte scale；FP8 activation 每元素 1 byte；BF16 output 每元素 2 byte。</p>
+<p>这是规格 Roofline 加实测 kernel point，不是直接 HBM traffic 测量。低 M 时，routing collision 可能减少 active expert 数，使上界模型中的点向右移动；decode 结论仍成立，因为该点离 625 FLOP/byte ridge 很远。</p>
+<p><code>M=16</code> 代表 decode，modeled arithmetic intensity 约 3.8 FLOP/byte，kernel 达到 8 TB/s 规格 memory Roofline 的约 <strong>76%</strong>。<sup><a href="#fn-3">[3]</a></sup> 既然已接近 bandwidth roof，单纯提高 arithmetic 速度不会产生大收益。Decode 优化应减少字节数、改善 memory access、避免 padding，并移除 GEMM 周围 latency。</p>
+<p><img src="assets/2026-12-15-when-the-trace-blamed-all-reduce/fig_roofline.png" alt="W4A8 MoE GEMM Roofline"></p>
+<p><em>图 4：Full-model TP1 gate/up 与 down shape 的 W4A8 MoE GEMM Roofline。斜线 8 TB/s 与水平线 5.0 PFLOP/s 是 MI355X 规格上限，蓝/橙点来自 tuned AITER kernel 实测时间；灰色 FP4/BF16 线仅供参考。</em></p>
+<p>高 M 代表 prefill，modeled arithmetic intensity 约 680 FLOP/byte，略高于 625 FLOP/byte 规格 ridge。实测 1.19 PFLOP/s，约为 5.0 PFLOP/s 规格 compute roof 的 24%。</p>
+<p>这不证明所有生产 prefill shape 都明确 compute-bound；routing balance、padding、metadata 和 TP-specific small-K shape 都会移动 operating point。但 large-M TP1 sweep 明显比 decode 有更多 compute headroom，值得调 tile shape、pipeline stage、occupancy、scale handling 与 small-K behavior。</p>
+<h3>优化 1：按 Serving Shape 调优 Grouped GEMM</h3>
+<p>我们为 gfx950 上 <code>gpt-oss</code> expert shape 增加 per-shape configuration，并改进 AITER fallback selection。更改为相关 gfx950 shape 添加 tuned <code>(block_m, N, K)</code> entry；未调优 shape 则回退到适合 CDNA4 scale handling 的配置。</p>
+<h4>Output Buffer Layout：按 Padded Tile 分配</h4>
+<p>Kernel 在 padded N 上计算 tile，因此 output buffer 按 padded N 分配，但暴露给 caller 的 logical output shape 保持不变。这是 correctness/layout 要求，不是速度优化，不计入 performance gain。</p>
+<h3>优化 2：按 Tensor Parallelism 决定是否 Swizzle MX Scale</h3>
+<p>CDNA4 可使用 swizzled MX-scale layout，对某些 shape 很高效；但 swizzle 会带来 block size 与 padding 约束。Tensor parallelism 会缩小每 GPU contraction dimension：TP4 的 <code>K=720</code>，TP8 的 <code>K=360</code>。</p>
+<p>这些 small-K 情况下，swizzled path 的 block-size constraint 可能比 layout 收益更贵。两条路径都重新调优后，plain strided layout 在 28 个 TP4/TP8 case 中赢 23 个；decode-heavy 1K/1K case 中，swizzled 最慢可达 19%。Swizzle 只在 TP1/TP2 和一个 high-concurrency prefill 小区域仍有优势。</p>
+<p>vLLM gate 因此选择：TP1、TP2 开启 swizzle；TP4、TP8 使用 strided layout。Weight-load layout 与 kernel argument 共用同一个 <code>should_use_cdna4_mx_scale_swizzle()</code> helper，防止决策不一致而静默破坏 scale tensor。</p>
+<p><img src="assets/2026-12-15-when-the-trace-blamed-all-reduce/swizzle-gate-heatmap.png" alt="28 个测试配置上的 strided 与 swizzled MX-scale layout 对比"></p>
+<p><em>图 5：每个方格是同一 image、每个 case 清空 vLLM torch-compile、Triton、inductor cache 后的 layout A/B。以 2% 内为 tie，strided 赢 23 个，swizzled 赢 3 个，2 个持平。14 个 decode-heavy case 中 swizzled 全部落后，最多 18.9%；仅在 8K/1K、并发 128/256 时保留优势。</em></p>
+<p>两条路径已在同等 tuning 质量下比较。Swizzled MX-scale layout 能提高 scale load 效率，但要求 <code>BLOCK_K ≥ 256</code>。TP8 的 <code>K=360</code> 时，swizzled entry 使用 512 extent，strided 使用 384，分别 mask 152 与 24 个元素，浪费计算超过 scale-load 收益。TP4 的 <code>K=720</code> 时两者都 pad 到 768、mask 48 个元素；这里 regression 不能由 padding 解释，而是 swizzled constraint 把 K step 从 128 翻到 256，strided 在 decode-heavy case 仍获胜。图中数据随文章提供：<code>swizzle_ab_28cell.csv</code>。</p>
+<h2>更高 TP Degree 的代价：更小 K 与更多 Padding</h2>
+<p>Tensor parallelism 会切分 MoE down-projection contraction dimension：<code>K=2880/TP</code>，TP4 为 720，TP8 为 360。K 越小，每次 launch 在 reduction dimension 上工作越少，padding 占 tile extent 比例越大。</p>
+<ul>
+<li>TP8 padding 急剧增加：swizzled 的 <code>BLOCK_K ≥ 256</code> 约束把 K=360 扩到 512，masked padding 为 +42.2%；strided 扩到 384，只增加 +6.7%。TP4 的 K=720 两者都扩到 768，均为 +6.7%。</li>
+<li>更小 K 降低 matrix-unit efficiency。从 TP4 到 TP8，expert GEMM strong-scaling efficiency 只有约 61%。<sup><a href="#fn-4">[4]</a></sup></li>
+</ul>
+<p>另有两项成本不会随 GPU 增加而缩小：router GEMM 被复制而非切分；TP8 时进入 two-pass split-K，耗时约从 200 µs 升到 411 µs。Collective 也多一个 stage；TP8 two-stage all-reduce 会给每 token step 约 73 次 collective 增加固定成本。</p>
+<p>代表性 trace 中，MoE block 在 TP4 为 4,363 µs，TP8 为 4,466 µs，反而慢约 2.4%。<sup><a href="#fn-4">[4]</a></sup> TP8 的净收益来自 attention，而不是 MoE block。</p>
+<p><img src="assets/2026-12-15-when-the-trace-blamed-all-reduce/tp4-tp8-crossover.png" alt="TP4 与 TP8 随并发变化的单实例总吞吐量"></p>
+<p><em>图 6：56-case sweep 中 TP4（4 GPU）与 TP8（8 GPU）的 single-instance total throughput。并发 4 时 TP8 在两种 shape 都落后；在 4–8 间 crossover，并发 256 时，1K/1K 总 throughput 为 TP4 的 1.12 倍，8K/1K 为 1.28 倍，但使用两倍 GPU，对应 per-GPU 只有约 0.56 倍与 0.64 倍。8-GPU node 上，两份 TP4 replica（DP2×TP4）能提供更高 per-GPU aggregate throughput；TP8 用 GPU efficiency 换 single-instance capacity 或 latency。</em></p>
+<p>不存在通用最佳 TP degree。应根据 latency target、KV-cache requirement 和 throughput-per-GPU budget，在 TP8 与 replicated TP4（DP2×TP4）间选择。</p>
+<h2>vLLM 与 AITER 改了什么？</h2>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>更改</th>
+<th>目的</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>vLLM runtime</td>
+<td>更宽 HIP graph capture、compile 更多 serving shape</td>
+<td>减少 eager fallback 与 host launch gap</td>
+</tr>
+<tr>
+<td>vLLM dispatch</td>
+<td>TP-aware CDNA4 MX-scale swizzle gate</td>
+<td>TP4/TP8 选 strided，避免 padding 与 decode regression，并保持 layout 决策一致</td>
+</tr>
+<tr>
+<td>AITER kernel path</td>
+<td>用 AITER 替换受影响 Triton 操作</td>
+<td>降低 variation，提高 captured execution 稳定性</td>
+</tr>
+<tr>
+<td>AITER grouped GEMM</td>
+<td>Per-shape gfx950 W4A8 tuning 与改进 fallback</td>
+<td>优化热点 expert GEMM shape，为未调优 shape 选合适配置</td>
+</tr>
+<tr>
+<td>AITER output layout</td>
+<td>按 padded N 分配 W4A8 MoE output</td>
+<td>让 buffer size 匹配 padded tail tile</td>
+</tr>
+<tr>
+<td>Benchmark operation</td>
+<td>CPU isolation/pinning 与重复运行</td>
+<td>区分 host noise 与 GPU execution</td>
+</tr>
+</tbody></table>
+<p>Upstream 更改包括 AITER PR <a href="https://github.com/ROCm/aiter/pull/3428">#3428</a>、<a href="https://github.com/ROCm/aiter/pull/3580">#3580</a> 和 vLLM PR <a href="https://github.com/vllm-project/vllm/pull/44804">#44804</a>。</p>
+<h3>Ablation：为每项修复匹配正确指标</h3>
+<p>优化彼此相互作用，收益不能相加；每项使用最相关指标评价。</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>证据</th>
+<th>观测效果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Baseline trace</td>
+<td>TP8 prefill</td>
+<td>bottleneck-rank 6.11 s；sample rank stagger 7.81 ms；noisy run 有 catastrophic host gap</td>
+</tr>
+<tr>
+<td>AITER kernel path</td>
+<td>同一 profile 窗口</td>
+<td>bottleneck-rank 3.97 s；sample stagger 0.017 ms</td>
+</tr>
+<tr>
+<td>更宽 graph capture</td>
+<td>重复 TP8 运行</td>
+<td>bottleneck-rank 3.94 s；剩余 imbalance 降至 6%–12%</td>
+</tr>
+<tr>
+<td>无 competing workload 的 host</td>
+<td>相同 serving 配置</td>
+<td>无 130–160 ms gap；最差 2.7 ms，中位数 32 µs</td>
+</tr>
+<tr>
+<td>Grouped-GEMM tuning</td>
+<td>kernel dispatch 与热点 shape</td>
+<td>更好的 gfx950 tile/stage；未单独隔离完整 sweep 贡献</td>
+</tr>
+<tr>
+<td>Swizzle gate</td>
+<td>28 个 TP4/TP8 case</td>
+<td>strided 赢 23 个；1K/1K 上 swizzled 最慢 19%</td>
+</tr>
+<tr>
+<td>完整 stack</td>
+<td>baseline 覆盖的 32 个 case</td>
+<td>decode-heavy geomean 1.63 倍；prefill-heavy 1.48 倍；单 case 最高 2.3–2.4 倍</td>
+</tr>
+</tbody></table>
+<h2>端到端结果</h2>
+<p>一个测试配置由 TP degree、concurrency、request shape 组成。我们评测 TP1/2/4/8、并发 4–256、1K/1K 与 8K/1K，共 56 个 case；每次从 cold cache 开始，input/output length 匹配。</p>
+<p>此前 InferenceX 发布的 MI355X vLLM baseline 覆盖其中 32 个：TP1 12 个，TP4 10 个，TP8 10 个，TP2 没有。Geometric mean 覆盖这 32 个 case，两种 request shape 各 16 个。优化 stack 相比 baseline：</p>
+<ul>
+<li>Decode-heavy 1K/1K throughput geometric mean 提升 <strong>1.63 倍</strong>。<sup><a href="#fn-1">[1]</a></sup></li>
+<li>Prefill-heavy 8K/1K throughput geometric mean 提升 <strong>1.48 倍</strong>。<sup><a href="#fn-1">[1]</a></sup></li>
+<li>最佳单个 case 提升 <strong>2.3–2.4 倍</strong>。<sup><a href="#fn-5">[5]</a></sup></li>
+</ul>
+<p>这些是 full-stack 结果，组合了更完整 graph capture、AITER kernel path、grouped-GEMM tuning 与 TP-aware layout selection。</p>
+<p><img src="assets/2026-12-15-when-the-trace-blamed-all-reduce/fig_boost.png" alt="完整 stack 相对已发布 MI355X baseline 的加速"></p>
+<p><em>图 7：匹配 case 上完整 stack 相对已发布 baseline 的加速。深色为 geometric mean，浅色为最佳单个 case；不能把总收益归因于单一更改。</em></p>
+<p><img src="assets/2026-12-15-when-the-trace-blamed-all-reduce/before-after-frontier-1k1k.png" alt="Decode-heavy 1K/1K 的 throughput-interactivity frontier"></p>
+<p><em>图 8：MI355X decode-heavy 1K/1K 优化前后。灰色虚线为已发布 baseline 在同 16 个 case 上的 frontier，蓝线为优化 stack。</em></p>
+<p><img src="assets/2026-12-15-when-the-trace-blamed-all-reduce/before-after-frontier-8k1k.png" alt="Prefill-heavy 8K/1K 的 throughput-interactivity frontier"></p>
+<p><em>图 9：MI355X prefill-heavy 8K/1K 优化前后，使用同 16 个 case。Interactivity 为 median TPOT 的倒数。</em></p>
+<h3>准确率</h3>
+<p>AMD 优化后的 serving path 在相同 evaluation condition 下提高性能，同时保持与 baseline 相当的准确率。<sup><a href="#fn-6">[6]</a></sup></p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Harness</td>
+<td><code>lm-evaluation-harness 0.4.9.2</code></td>
+</tr>
+<tr>
+<td>Task</td>
+<td><code>gsm8k</code>，task version 3.0，5-shot，1,319/1,319 sample</td>
+</tr>
+<tr>
+<td>Interface</td>
+<td>对 served OpenAI-compatible endpoint 使用 <code>local-chat-completions</code></td>
+</tr>
+<tr>
+<td>Decoding</td>
+<td><code>temperature=0</code>、<code>top_p=1</code>、<code>max_tokens=1152</code></td>
+</tr>
+<tr>
+<td>Metric</td>
+<td>strict-match 与 flexible-extract 下的 exact_match</td>
+</tr>
+</tbody></table>
+<p>优化路径的代表性运行 strict-match 0.961、flexible-extract 0.961，standard error 均为 0.005；重复运行范围 0.951–0.965。该 spread 与 standard error 相当，因此范围内差异视为 run-to-run noise。</p>
+<p>Baseline 来自同一 sweep 的 InferenceX MI355X 结果，task definition 与 sample count 相同：TP1 strict/flexible 均 0.954，TP8 均 0.942，standard error 均 0.006。</p>
+<p>两种 metric 在这里相差不超过 0.001，但会用 prose 回答的模型可能 strict-match 大幅下降、flexible-extract 仍高，因此 GSM8K score 若不说明 filter 就具有歧义。本文不把它作为 headline，只作为 serving-path 变更的 regression guard，而不是模型 reasoning quality 主张。</p>
+<h2>Serving Recipe</h2>
+<p>以下命令复现实验使用的优化 serving path。Nightly image 会变化；发布结果时应固定 image digest 与 source commit SHA。</p>
+<pre><code class="language-bash"># 本次测量使用 vLLM 0.23.1-dev + AITER 0.1.16 + Triton 3.6.0
+# 下列命令也在当前 vLLM 0.35.0rc1 image 上验证
+IMAGE=vllm/vllm-openai-rocm:nightly-44d15cc43dd72c1ef9eca8e37ff08704897eb7b8
+MODEL=amd/gpt-oss-120b-w-mxfp4-a-fp8
+
+export VLLM_ROCM_USE_AITER=1
+export VLLM_ROCM_USE_AITER_TRITON_ROPE=1
+export VLLM_ROCM_QUICK_REDUCE_QUANTIZATION=INT4
+export AMDGCN_USE_BUFFER_OPS=0
+
+vllm serve &quot;$MODEL&quot; \
+  --tensor-parallel-size 8 \
+  --attention-backend ROCM_AITER_UNIFIED_ATTN \
+  --compilation-config &#39;{&quot;pass_config&quot;: {&quot;fuse_rope_kvcache&quot;: true}}&#39; \
+  --block-size 64 \
+  --gpu-memory-utilization 0.95 \
+  --no-enable-prefix-caching \
+  --reasoning-parser openai_gptoss
+</code></pre>
+<p><code>--reasoning-parser openai_gptoss</code> 是本文 vLLM 0.23.x 配置的必需项。没有正确 parser，Harmony-channel output 可能不出现在预期的 chat-completions <code>content</code> field，使 accuracy test 无效。</p>
+<p>TP-aware CDNA4 MX-scale layout decision 完全在内部完成，无需用户 flag：TP1/TP2 选择 swizzled，TP4/TP8 选择 strided。<code>VLLM_ROCM_QUICK_REDUCE_QUANTIZATION=INT4</code> 只在 dispatch 条件满足时启用 quantized collective；profile 的 TP8 trace 中所有 all-reduce 都走 INT4 路径。</p>
+<h2>结论</h2>
+<p>第一份 trace 给出一个非常可信的故事：all-reduce 看似占主导，所以 communication 像瓶颈。但一个简单上界就证明，字节数无法解释观测延迟。Control experiment 随后把缺失时间定位到 host。修复 HIP graph coverage 与不稳定 execution path 后，假瓶颈消失，真正瓶颈才出现：decode 中 memory-bound、prefill 中远低于 compute roof 的 W4A8 grouped MoE GEMM。</p>
+<p>这个排查顺序比任何单项 kernel 更改都重要：</p>
+<ol>
+<li>Profiler range 告诉我们时间被归到哪里。</li>
+<li>Performance bound 判断 attribution 能否解释 runtime。</li>
+<li>Controlled experiment 建立因果关系。</li>
+<li>Re-profiling 揭示下一个瓶颈。</li>
+</ol>
+<p>同一个 kernel 可能需要方向相反的修复。Expert GEMM 在 decode 达到 memory roofline 的 76%，在 prefill 只达到 compute roofline 的 24%；decode 需要减少字节，prefill 需要更好的 tile/pipeline。</p>
+<p>在一个 TP degree 获胜的 layout，下一档可能落败。TP8（K=360）下，swizzled 每 pass pad 152 个元素，strided 只 pad 24 个；TP4（K=720）下，两者虽同样 pad 48 个元素，strided 在 decode-heavy case 仍更快。</p>
+<p>vLLM 与 AITER 的组合更改，使 MI355X serving sweep 在 decode-heavy traffic 上 geometric mean 提升 1.63 倍，prefill-heavy 提升 1.48 倍，且已全部 upstream。更重要的是，这次调查留下了一条适用于下一个模型、kernel 和 accelerator 的方法：</p>
+<blockquote>
+<p>Trace 显示实测时间；roofline 显示 kernel 应有成本；两者之间的差距，才是真正瓶颈藏身之处。</p>
+</blockquote>
+<h2>致谢</h2>
+<p>感谢 Xiaohu Guo、Chang Liu、Chun Fang、Rohan Potdar、Lixun Zhang、Peng Sun、Andy Luo、Hongxia Yang 等所有贡献者。</p>
+<h2>资源</h2>
+<ul>
+<li><a href="https://github.com/vllm-project/vllm">vLLM</a></li>
+<li><a href="https://github.com/ROCm/aiter">AMD AITER</a></li>
+<li><a href="https://inferencex.semianalysis.com/">InferenceX dashboard</a></li>
+<li><a href="https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html">AMD Instinct MI355X specifications</a></li>
+<li><a href="https://huggingface.co/amd/gpt-oss-120b-w-mxfp4-a-fp8">AMD W4A8 gpt-oss-120b checkpoint</a></li>
+<li><a href="https://openai.com/index/introducing-gpt-oss/">OpenAI gpt-oss model overview</a></li>
+</ul>
+<h2>Benchmark 免责声明</h2>
+<p>测量平台为 8× AMD Instinct MI355X（gfx950），host 为 2× AMD EPYC 9575F 64-Core processor。软件为 Ubuntu 22.04.5 LTS、ROCm/HIP runtime 7.2.53211、vLLM <code>0.23.1rc1.dev1120+g0f0f28b53</code>、PyTorch <code>2.11.0+gitd0c8b1f</code>、Transformers 5.13.1、Python 3.12.13、AITER 0.1.16、Triton 3.6.0。</p>
+<p>结果仅适用于文中硬件、软件、模型、request shape、tensor-parallel degree 与测量方法。Server 配置、firmware、framework/vLLM 版本、kernel selection、clock、driver、optimization 或 concurrent system activity 的差异，都可能显著改变性能。</p>
+<h2>脚注</h2>
+<ol class="footnotes">
+<li id="fn-1">AMD 于 2026 年 7 月在单节点 8× MI355X 上测试 W4A8 <code>gpt-oss-120b</code>。与已发布 MI355X vLLM 结果比较，只覆盖 56 个 case 中有公开 baseline 的 32 个。性能提升来自 vLLM、AITER、kernel、tuning 与软件优化组合。系统厂商配置可能不同。MI350-082。 <a href="#fnref-1" aria-label="返回正文">↩</a></li>
+<li id="fn-2">AMD 在同一 MI355X 系统上进行详细 profiling 与 controlled validation。分析确认延迟来自 host-side execution 与 synchronization，而非 network 或 data-transfer bandwidth。Rank stagger 降幅是 profile-window synchronization metric，不是 end-to-end throughput。MI350-087。 <a href="#fnref-2" aria-label="返回正文">↩</a></li>
+<li id="fn-3">AMD 于 2026 年 5 月测试代表性 decode shape <code>M=16</code>，实测 kernel 22.9 TFLOP/s；W4A8 路径 modeled arithmetic intensity 约 3.8 FLOP/byte。按 MI355X 8 TB/s peak HBM3E 规格 roofline，约为 76% bandwidth utilization。结论来自 kernel 时间与 workload model，并非直接 HBM counter。MI350-088。 <a href="#fnref-3" aria-label="返回正文">↩</a></li>
+<li id="fn-4">AMD 在单节点 8× MI355X 上使用 <code>amd/gpt-oss-120b-w-mxfp4-a-fp8</code> 与官方 vLLM serving harness 测试。Throughput 与 scaling efficiency 随 workload shape、concurrency、serving config 改变。MI350-089。 <a href="#fnref-4" aria-label="返回正文">↩</a></li>
+<li id="fn-5">AMD 于 2026 年 7 月在所述系统上，从 56-case sweep 取最佳结果，与已发布 baseline 比较。2.3–2.4 倍是最高单 case，aggregate 另见 MI350-082。MI350-083。 <a href="#fnref-5" aria-label="返回正文">↩</a></li>
+<li id="fn-6">AMD 于 2026 年 7 月用相同 evaluation setting 比较优化与 baseline serving。Strict-match 0.9613、flexible-extract 0.9606，standard error 0.0053；未发现统计显著 accuracy regression。MI350-086。 <a href="#fnref-6" aria-label="返回正文">↩</a></li>
+</ol>
+
+<hr>
+<p>英文原文：<a href="https://vllm.ai/blog/2026-12-15-when-the-trace-blamed-all-reduce">When the Trace Blamed All-Reduce: Checking a Profiler Against Physical Bounds in vLLM</a></p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
