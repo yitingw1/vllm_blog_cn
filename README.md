@@ -14,6 +14,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 
 ## 文章
 
+- [别让一张 NPU 拖慢整个 MoE 集群：深入 vLLM Ascend 异步 EPLB](2026-12-18-vllm-ascend-eplb-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-18-vllm-ascend-eplb)）
 - [在 AMD Instinct MI355X 上使用 vLLM 多节点 P/D 分离推理扩展 Kimi K3.1 Pro](2026-12-16-kimi-k31-pro-di-mi355x-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-16-kimi-k31-pro-di-mi355x)）
 - [生产环境中的 vLLM-GR：在 TikTok 服务 OneTrans](2026-12-16-vllm-gr-onetrans-production-serving-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-16-vllm-gr-onetrans-production-serving)）
 - [当 Trace 把问题归咎于 All-Reduce：用物理上界核验 vLLM Profiler](2026-12-15-when-the-trace-blamed-all-reduce-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-15-when-the-trace-blamed-all-reduce)）

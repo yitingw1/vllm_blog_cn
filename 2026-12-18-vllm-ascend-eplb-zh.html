@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="别让一张 NPU 拖慢整个 MoE 集群：深入 vLLM Ascend 异步 EPLB">
+  <title>别让一张 NPU 拖慢整个 MoE 集群：深入 vLLM Ascend 异步 EPLB</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>别让一张 NPU 拖慢整个 MoE 集群：深入 vLLM Ascend 异步 EPLB</h1>
+        <p class="original-title">Don't Let One NPU Stall Your MoE Cluster: Inside vLLM Ascend's Async EPLB</p>
+        <div class="meta">
+          <span>作者：Fuwei Tian</span>
+          <span>发布日期：2026-12-18</span>
+          <a href="https://vllm.ai/blog/2026-12-18-vllm-ascend-eplb">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 18 日</p>
+<p><img src="assets/2026-12-18-vllm-ascend-eplb/fig1_eplb_overview.png" alt="启用 vLLM Ascend EPLB 前后的 NPU 专家负载对比"></p>
+<p>在多张 NPU 上服务 DeepSeek、Qwen3‑MoE、GLM 等大型 Mixture-of-Experts（MoE）模型时，通常会启用 Expert Parallelism（EP），把数百个专家切分到不同设备。</p>
+<p>生产流量的 token routing 天然偏斜：少数热门专家会让所在 NPU 饱和，冷门专家所在设备却大多空闲。每个 MoE layer 都要跨 rank 同步，因此最慢的一张 NPU 会拖住整个集群，同时抬高 Time to First Token（TTFT）与 Time Per Output Token（TPOT）。</p>
+<p>EPLB（Expert Parallelism Load Balancer）的思路很直接：为 hot expert 创建额外 replica，把它们放到利用率较低的 NPU，摊平负载。</p>
+<p>要在生产环境中做到这一点而不损害 latency，需要解决三项工程问题：放置策略不能反复 oscillate；数 MB 的 expert weight 迁移不能阻塞 active inference；routing lookup 与 load tracking 必须兼容 static graph replay。</p>
+<p>本文介绍 vLLM Ascend Model Runner V2（兼容 vLLM v0.34.0 与 <code>main</code>，支持 A2/A3/A5）如何解决这些问题，并给出实际 benchmark。</p>
+<h2>1. Pure-Async 三平面架构：解耦 Planning、Movement 与 Inference</h2>
+<p>vLLM Ascend 没有重新实现一套 parallel load balancer，而是直接复用 upstream vLLM EPLB control plane，包括 load window 与 rearrangement transaction；Ascend 专用执行被拆成 Control、Movement、Data 三个 plane，以 layer-by-layer commit 完全异步运行。</p>
+<p><img src="assets/2026-12-18-vllm-ascend-eplb/fig2_async_three_plane.png" alt="vLLM Ascend pure-async 三平面 EPLB pipeline"></p>
+<p><em>图 2：vLLM Ascend pure-async 三平面 EPLB pipeline。</em></p>
+<ul>
+<li><strong>逐层异步 commit，不产生 global stall。</strong> Background worker 一次迁移一个 layer 的 expert weight。只有两个 forward step 之间，main thread 才 commit 已完成 layer，原地 refresh routing table，并通过 deferred event 通知 worker 可以复用 receive buffer。Foreground inference 不会因 transfer 暂停，也不会读到 half-written weight。</li>
+<li><strong>从 step 0 开始均衡。</strong> 配置 redundant expert 后，vLLM Ascend 在 startup 时 round-robin 分布 replica，而不是把它们集中在最后几个 rank；第一次 rearrangement 之前就拥有均衡初始 layout。</li>
+</ul>
+<h2>2. 核心设计</h2>
+<h3>2.1 STAIR：为突发流量设计的默认 Placement Policy</h3>
+<p>只看平均 token count 的 greedy policy 容易反复移动。vLLM Ascend 默认使用 STAIR（Statistically and Temporally Aware Incremental Rearrangement，见 RFC #17506），同时建模 temporal variance、co-activation 与 cluster topology。</p>
+<ul>
+<li><strong>Covariance-aware risk model。</strong> STAIR 把 load window 压缩为时间顺序 bin，默认 64 个；计算 weighted mean、variance 和完整 expert-to-expert covariance matrix，再用 quantile risk <code>μ + z·σ</code> 为 rank 打分。经常同时达到峰值的两个专家会被放到不同 NPU，避免 resonance hotspot。</li>
+<li><strong>双 hysteresis gate 与 non-regression check。</strong> 只有 balancedness 低于 relative threshold 0.95 或 absolute threshold 0.90 时才触发 rearrangement，防止无意义 thrashing。若 candidate layout 的 mean 或 P95 peak-to-average rank imbalance 任一退化，就拒绝。</li>
+<li><strong>Topology budget 与无 GIL subprocess planning。</strong> Operator 可限制 per-rank 与 cross-node transfer，例如 <code>cross_node_transfer_limit=0</code> 完全禁止跨节点迁移。保留的专家继续使用原 slot，优先 intra-node transfer。MoE layer round-robin 分片到所有 EP rank，并由持久隔离 subprocess 规划，使 CPU planning 完全离开 main Python inference thread 的 GIL。</li>
+</ul>
+<h3>2.2 HIXL One-Sided Transfer + Native FRACTAL_NZ，无需 Format Cast</h3>
+<p>Ascend NPU 上，量化 MoE weight 加载后通常转换为 Cube 友好的 FRACTAL_NZ layout，包括低比特量化使用的 <code>FRACTAL_NZ_C0_16</code> 等参数化 C0 variant。如果把 weight 转回 ND，经 host CPU staging，再在目标 NPU cast 回 NZ，会增加 latency、PCIe 与 CPU contention。</p>
+<p><img src="assets/2026-12-18-vllm-ascend-eplb/fig3_hixl_nz_vs_trad.png" alt="传统 CPU staging 与 HIXL one-sided native FRACTAL_NZ transfer"></p>
+<p><em>图 3：传统 CPU staging 对比 vLLM Ascend HIXL one-sided native FRACTAL_NZ transfer。</em></p>
+<ul>
+<li><strong>HIXL one-sided READ 到专用 receive buffer。</strong> 默认由 receiving NPU 从 remote NPU HBM 直接发起 HIXL READ，写入本地 receive buffer：没有 host CPU copy，不在 inference 期间写 live weight，也不打断 sender foreground stream。Expert weight 与 receive buffer 注册到 2 MiB 对齐的 merged region，底层 storage pinned。</li>
+<li><strong>保留 native FRACTAL_NZ，buffer-to-workspace commit。</strong> 每种 quantization method 通过 <code>get_eplb_weight_views()</code> 暴露 kernel 实际读取的 tensor。Receive buffer 使用 <code>torch_npu.empty_with_format</code> 分配，保留 source expert 的精确 NZ format 与 stride，避免普通 <code>empty_like</code> 触发 ACLNN 静默 fallback 到 ND。Layer transfer 完成后，main thread 在 step 间把 native NZ buffer on-device copy 到 live weight workspace，再 refresh routing table；Fused MoE/MegaMoE kernel 可直接使用，无 format cast。</li>
+<li><strong>Group-wide consensus 与 <code>NzCastSpec</code> fallback。</strong> Startup 时所有 EP rank 协商 HIXL availability，支持官方 <code>hixl</code> Python package 与内置 <code>ctypes</code> binding。任一 rank 缺少匹配 binding 时，整个 group 安全回退到 <code>torch_gloo</code>，并限制未设置的 STAIR migration limit，避免 staging storm；weight view 携带统一 <code>NzCastSpec</code>，使 W4A8 MXFP4 等参数化 NZ C0 variant 仍能在 device 上准确重建。</li>
+</ul>
+<h3>2.3 ACL Graph Safety、Gating 与 EPLB Operator Fusion</h3>
+<p>Ascend 高吞吐 serving 强依赖 ACL Graph static capture/replay。Data plane 用两项优化把 EPLB hot-path overhead 降到最低：</p>
+<ul>
+<li><strong>固定 shape periodic routing table。</strong> 不做 random replica sampling，每 layer 使用固定 <code>[1024, E]</code> deterministic device table。Commit 时通过 <code>copy_(non_blocking=True)</code> 原地更新内容，tensor identity 与 device address 不变，ACL Graph replay 继续有效，也没有 host <code>.item()</code> sync。</li>
+<li><strong>Fused Gating + EPLB mapping operator。</strong> Softmax 和 renormalized Sigmoid gating，包括 grouped/ungrouped，直接与 logical-to-physical expert table lookup 融合，移除独立 mapping kernel launch。Non-fused path 使用 startup JIT warmup 预编译、无 atomic Triton kernel。</li>
+</ul>
+<p>Atlas A3、CANN 9.2.0 上，对 1–8,192 row 做 25 次 NPU Graph replay 取中位数，operator fusion 降低 latency <strong>37.0%–80.7%</strong>。</p>
+<p><img src="assets/2026-12-18-vllm-ascend-eplb/fig4_a3_fusion_benchmark.png" alt="Atlas A3 未融合与融合 gating/EPLB mapping latency"></p>
+<h3>2.4 广泛 Quantization 与跨代硬件覆盖</h3>
+<p>Quantization-owned weight view 与 format-preserving transfer 让 EPLB 支持多代 Ascend 的主流 weight format。不支持的 block-wise FP8、W4A16 会在 startup fail fast，不会静默产生错误。</p>
+<table>
+<thead>
+<tr>
+<th>Weight format</th>
+<th>状态</th>
+<th>Storage 与 transfer 行为</th>
+<th>硬件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>BF16 / FP16</td>
+<td>支持</td>
+<td>直接移动未量化 weight 与 bias</td>
+<td>A2/A3/A5</td>
+</tr>
+<tr>
+<td>W8A8 / W8A8 Dynamic</td>
+<td>支持</td>
+<td>持久 per-expert weight（NZ-aware）与 scale</td>
+<td>A2/A3/A5</td>
+</tr>
+<tr>
+<td>W4A8</td>
+<td>支持</td>
+<td>持久 per-expert weight、scale、scale bias</td>
+<td>A2/A3/A5</td>
+</tr>
+<tr>
+<td>W4A4 / W8A8 MXFP</td>
+<td>支持</td>
+<td>直接移动 native ND expert tensor</td>
+<td>A5</td>
+</tr>
+<tr>
+<td>W4A8 MXFP</td>
+<td>支持</td>
+<td>移动 per-expert FRACTAL_NZ weight list，携带 <code>NzCastSpec</code>；scale 保持 ND</td>
+<td>A5</td>
+</tr>
+</tbody></table>
+<p>A2 不支持 redundant expert，<code>num_redundant_experts</code> 必须为 0；A3、A5 支持。</p>
+<h3>2.5 从 Ceiling Profiling 到零开销 Static Deployment</h3>
+<p><img src="assets/2026-12-18-vllm-ascend-eplb/fig5_dynamic_to_static.png" alt="测量 ceiling、校准导出、static zero-overhead serving 的三步 workflow"></p>
+<p>两项 operational feature 完善生产部署：</p>
+<ul>
+<li><strong>Colocated P/D 的 phase-filtered load collection。</strong> <code>load_collection_phase</code> 可只收集 prefill（优化 TTFT）、decode（优化 TPOT）或全部 batch。Disaggregated P/D cluster 已按节点分离角色，不需要该选项。</li>
+<li><strong>内置 observability。</strong> 开启 balancedness logging 后，<code>ms_metrics</code> 复用已 reduce 的 load statistic，报告 <code>avg_tokens</code>、<code>max_tokens</code>、<code>balancedness</code>，不增加 collective；同时跟踪每 layer HIXL migrated expert、transfer request 和 byte volume。</li>
+</ul>
+<h2>3. 端到端 Benchmark</h2>
+<p>在单节点 8× A5、CANN 9.3.0 上，我们测试 DeepSeek‑V4.1‑Flash（MXFP quantization + 5-token MTP speculative decoding）。配置为 DP8/TP1/EP8 colocated P/D，使用 <code>FULL_DECODE_ONLY</code> ACL Graph；AISBench workload 为 16K input / 1K output、<code>ignore_eos</code>、固定并发 64，256/256 请求成功。</p>
+<p>Baseline 关闭 EPLB；异步 EPLB 使用：<code>policy=stair</code>、<code>communicator=hixl</code>、<code>num_redundant_experts=8</code>、<code>window_size=300</code>、<code>step_interval=500</code>。</p>
+<p><img src="assets/2026-12-18-vllm-ascend-eplb/fig6_e2e_a5_benchmark.png" alt="8× A5 baseline 与 EPLB-HIXL 端到端结果"></p>
+<ul>
+<li><strong>Throughput 提高 7.5%。</strong> Total throughput 从 9,784.3 增到 10,514.6 tok/s；output throughput 从 562.5 增到 604.5 tok/s。256 请求总运行时间从 466.0 s 降到 433.7 s（−6.9%）。</li>
+<li><strong>Mean 与 tail latency 都降低。</strong> Mean TPOT 从 105.6 降到 97.3 ms（−7.9%），mean E2EL 从 113.4 降到 104.7 s（−7.7%），TTFT P90 从 14.15 降到 13.05 s（−7.8%）。Live EPLB 没有惩罚 prefill responsiveness，反而改善。</li>
+<li><strong>11 次 live migration 无可见 stall。</strong> Background worker 完成 11 次已 commit rearrangement cycle，测量前另有 5 次 warmup；ITL P99 仍从 726.3 降到 603.1 ms（−17.0%），说明 HIXL one-sided read 与 async layer commit 能保持 foreground decode 平滑。</li>
+</ul>
+<h2>总结</h2>
+<p>vLLM Ascend EPLB 把 covariance-aware STAIR scheduling、HIXL one-sided NPU transfer、graph-safe fused routing kernel、保留 FRACTAL_NZ format 的 weight movement，以及 dynamic-to-static production workflow 组合在一起，针对 Ascend hardware 提供生产级异步专家负载均衡。</p>
+<p>配置与使用方法参见 <a href="https://docs.vllm.ai/projects/ascend/en/latest/user_guide/feature_guide/expert_parallel_load_balancer.html">vLLM Ascend EPLB User Guide</a>，也欢迎在 vLLM Ascend repository 提交 issue 与反馈。</p>
+<hr>
+<p>英文原文：<a href="https://vllm.ai/blog/2026-12-18-vllm-ascend-eplb">Don&#39;t Let One NPU Stall Your MoE Cluster: Inside vLLM Ascend&#39;s Async EPLB</a></p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
