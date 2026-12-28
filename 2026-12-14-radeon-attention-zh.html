@@ -1,0 +1,1710 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="拆分、共享、压缩：vLLM Attention Backend 如何在 AMD Radeon 上读取 KV Cache">
+  <title>拆分、共享、压缩：vLLM Attention Backend 如何在 AMD Radeon 上读取 KV Cache</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>拆分、共享、压缩：vLLM Attention Backend 如何在 AMD Radeon 上读取 KV Cache</h1>
+        <p class="original-title">Split, Share, Compress: How vLLM Attention Backends Read the KV Cache on AMD Radeon</p>
+        <div class="meta">
+          <span>作者：AMD 与 Embedded LLM</span>
+          <span>发布日期：2026-12-14</span>
+          <a href="https://vllm.ai/blog/2026-12-14-radeon-attention">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 14 日</p>
+<p><img src="assets/2026-12-14-radeon-attention/figure-1-work-groups.png" alt="R9700 上未切分与切分 Attention 的 work group 对比"></p>
+<h2>要点速览</h2>
+<p>假设你用两张 32 GB AMD Radeon™ AI PRO R9700 GPU 服务 <code>Qwen3.8-27B-FP8</code>。短 prompt 很快就能响应；但当一个编程智能体积累到 <strong>32,768 token</strong> 的对话历史后，使用 <code>ROCM_ATTN</code> 时，每生成一个新 token 要花 <strong>108.4 ms</strong>。此时 memory 和 bandwidth 都还有余量，真正的问题是 attention kernel 同一时间提供给 GPU 的工作太少。</p>
+<p>本文说明 vLLM 面向 AMD Radeon™ Graphics 的 attention backend 如何用三种方式更快地读取 KV cache：</p>
+<ol>
+<li><strong>拆分（Split）</strong>：把每个请求的历史分给多个 work group，再合并各自的部分结果。</li>
+<li><strong>共享（Share）</strong>：让使用同一 KV head 的所有 query head 共享一次 KV 读取。</li>
+<li><strong>压缩（Compress）</strong>：使用 Octave 压缩 KV cache，减少每个 token 的 key 和 value 所占字节数。</li>
+</ol>
+<p>本文比较六种 vLLM attention backend：<code>ROCM_ATTN</code>、<code>TRITON_ATTN</code>、<code>ROCM_SEGMENTED_ATTN</code>、<code>ROCM_AITER_UNIFIED_ATTN</code>、<code>ROCM_OCTAVE</code> 和 <code>ROCM_RDNA_ATTN</code>。</p>
+<p>评测覆盖三代 AMD Radeon™ Graphics：</p>
+<ul>
+<li>两张 AMD Radeon™ AI PRO R9700（RDNA™ 4，gfx1201）</li>
+<li>两张 AMD Radeon™ RX 7900 XTX（RDNA™ 3，gfx1100）</li>
+<li>AMD Ryzen™ AI Max+ 395 中的一张 AMD Radeon™ 8060S Graphics，即 Strix Halo（RDNA™ 3.5，gfx1151）</li>
+</ul>
+<p><strong>该怎么选：</strong></p>
+<ul>
+<li>**R9700 和 RX 7900 XTX：**保留默认的 <code>TRITON_ATTN</code>。它的 split decode kernel 已经把 32K 单请求 decode 从未切分 <code>ROCM_ATTN</code> 的 <strong>108.4 ms 降到 38.0 ms</strong>（2.85 倍），以及从 <strong>93.2 ms 降到 18.6 ms</strong>（5.01 倍）。</li>
+<li>**Strix Halo：**不要使用默认但不切分的 <code>ROCM_ATTN</code>（137.1 ms TPOT / 182.9 s TTFT）。<code>ROCM_RDNA_ATTN</code>、<code>ROCM_SEGMENTED_ATTN</code> 和 <code>ROCM_AITER_UNIFIED_ATTN</code> 为 82.1–85.3 ms / 150.7–156.0 s；未针对该 GPU 调优的 <code>TRITON_ATTN</code> 为 103.0 ms / 397.9 s。</li>
+<li>只有在 KV memory 不够时才加入 <code>ROCM_OCTAVE</code>（<code>octave_k3v4</code>）：有损的 3/4-bit 压缩能在相同空间中容纳 <strong>1.86–3.59 倍</strong>的 token，单请求速度大致相当。</li>
+</ul>
+<p><strong>继续阅读可以了解：</strong></p>
+<ul>
+<li>为什么拆分贡献了 <strong>97%</strong> 的 decode 提升，使 attention 只占 R9700 token 时间的 3%–11%。</li>
+<li>为什么共享 KV 读取在 8K prefill chunk 上只带来 <strong>1.01–1.11 倍</strong>收益，在 16-token chunk 上却能达到 <strong>1.37–3.14 倍</strong>。</li>
+<li>六种 Radeon backend 如何拆分历史、共享 KV 读取并存储 KV cache。</li>
+</ul>
+<blockquote>
+<p>**说明：**本文的所有示例、数字和图表都基于同一个模型 <code>Qwen3.8-27B</code>：R9700 使用 FP8，RX 7900 XTX 与 Strix Halo 使用 W4A16。Work group 数、切片大小和加速比都会随模型、prompt 长度与 GPU 改变，其他模型可能表现不同。第 6.1 节列出机器和完整设置。</p>
+</blockquote>
+<h2>1. 先数并行度：一个请求能获得多少个 Work Group？</h2>
+<p>设想一家超市有 <strong>64 名两两配合的收银员</strong>，但一位顾客只推来两辆很大的购物车。每辆车交给一组收银员，最多只有 <strong>4 名收银员</strong>逐件扫码，至少 <strong>60 人</strong>闲置。继续增开收银通道没有用；要利用这些闲置人员，只能把两车商品拆到更多柜台。</p>
+<p>在 GPU 上，收银员对应 <strong>compute unit（CU）</strong>，购物车对应 <strong>work group</strong>，也就是由 GPU 调度到 CU 上的独立线程块。一个 work group 最多使用 2 个 CU，因此，kernel 如果只启动少量 work group，大部分 CU 都会闲置。两个 work group 最多只能让 R9700 的 64 个 CU 中有 4 个忙起来。</p>
+<p>代入 <code>Qwen3.8-27B</code> 的实际参数：64 个 Transformer layer 中，48 层使用常量状态的 Gated DeltaNet recurrence，16 层使用完整 causal Grouped-Query Attention（GQA）。每个 full-attention layer 有 24 个 query head 和 4 个 KV head，因此每个 KV head 由 <code>G = 6</code> 个 query head 共享。Head dimension 为 <strong><code>D = 256</code></strong>。在两张 GPU 上使用 tensor parallelism（<code>TP = 2</code>）后，每张 GPU、每层持有两个 KV head。</p>
+<p>Decode 时，每个请求在每个 step 新增一个 token。如果 backend 不拆分历史，其 decode kernel 会为每个 <code>(request, KV head)</code> 组合建立一个 work group。因此在 R9700 上，一个请求只会给每张 GPU 带来 <code>1 × 2 = 2</code> 个 work group。三台机器遵循相同规则：</p>
+<table>
+<thead>
+<tr>
+<th>机器</th>
+<th>GPU（架构）</th>
+<th align="right">每张 GPU 的 CU</th>
+<th align="right">TP</th>
+<th align="right">每张 GPU 的 KV head</th>
+<th align="right">并发 1 时未切分 work group</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>2× Radeon AI PRO R9700</td>
+<td>gfx1201（RDNA 4）</td>
+<td align="right">64</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td align="right"><strong>2</strong></td>
+</tr>
+<tr>
+<td>2× Radeon RX 7900 XTX</td>
+<td>gfx1100（RDNA 3）</td>
+<td align="right">96</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td align="right"><strong>2</strong></td>
+</tr>
+<tr>
+<td>Ryzen AI Max+ 395（Strix Halo）</td>
+<td>gfx1151（RDNA 3.5）</td>
+<td align="right">40</td>
+<td align="right">1</td>
+<td align="right">4</td>
+<td align="right"><strong>4</strong></td>
+</tr>
+</tbody></table>
+<p>即使在这里情况最好的 Strix Halo 上，4 个 work group 也最多只能让 40 个 CU 中的 8 个工作。</p>
+<p>图 1 展示 R9700 对一个具有 32,768-token 历史的请求进行 decode。<code>ROCM_ATTN</code> 只启动 2 个 work group，因此 64 个 CU 中最多只有 4 个在工作。<code>ROCM_SEGMENTED_ATTN</code> 把每个 KV head 的历史拆成 32 段，并启动 64 个 work group，使 64 个 CU 全部繁忙。按单层计时，耗时从 4.37 ms 降到 0.099 ms。</p>
+<iframe src="assets/2026-12-14-radeon-attention/interactive/anim1-cu-starvation.html?v=zh1" title="图 1：R9700 上未切分与切分 decode 的 CU 利用率" style="width:100%;height:820px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+
+<p><a href="assets/2026-12-14-radeon-attention/interactive/anim1-cu-starvation.html">单独打开图 1 的本地交互页面</a></p>
+<details><summary>查看图 1 静态备用图</summary>
+
+<p><img src="assets/2026-12-14-radeon-attention/figure-1-work-groups.png" alt="一个 64-CU R9700 上的未切分 ROCM_ATTN 与切分后的 ROCM_SEGMENTED_ATTN"></p>
+</details>
+
+<p><em>图 1：在一张 64-CU R9700 GPU 上处理一个 32K 请求。该 GPU 持有模型四个 KV head 中的两个。<code>ROCM_ATTN</code> 为每个 KV head 启动一个 work group，各自读取完整的 32,768-token 历史，单层耗时 4.37 ms。<code>ROCM_SEGMENTED_ATTN</code> 把每个 KV head 的历史拆成 32 个 1,024-token 切片，因此启动 <code>2 × 32 = 64</code> 个 work group，连同合并在内耗时 0.099 ms。动画为了便于观察而放慢；可用并发按钮查看请求增加时切片数如何减少。读取速率标签与 R9700 理论 640 GB/s 对比；若改用实测 623.5 GB/s，未切分读取仍只有 1.2%，切分读取为 56%。</em></p>
+<h3>一个未切分层到底有多慢？</h3>
+<p>为了量化 CU 闲置的代价，我们使用 AMD profiler <code>rocprofv3</code> 测量 attention kernel 的执行时间。所有机器都以 <code>ROCM_ATTN</code> 为参照，即使它不是默认 backend，因为对这个模型，它不会拆分历史。</p>
+<p>每张 GPU 只有两个 work group 时，未切分 <code>ROCM_ATTN</code> kernel 仅使用 R9700 实测 memory bandwidth 的 <strong>1.2%</strong>。R9700 在 32K、decode、并发 1 时的计算如下：</p>
+<ul>
+<li>**读取数据量：**FP8 中，一个 KV head 的 key 和 value 占 <code>32,768 × 256 × 2 × 1 B = 16.8 MB</code>。每张 R9700 GPU 持有两个 KV head，因此每个 full-attention layer、每个 decode step 读取 <strong>33.55 MB</strong>。</li>
+<li><strong>时间：</strong><code>ROCM_ATTN</code> 每层耗时 <strong>4.37 ms</strong>，有效读取速率仅 <strong>7.7 GB/s</strong>。</li>
+<li>**GPU 能力：**由 memory clock 和 bus width 得到的理论峰值是 640 GB/s。一个独立于 vLLM、大小为 512 MiB、超过片上 AMD Infinity Cache™ 的持续读取探针，实测 <strong>623.5 GB/s</strong>。本文百分比均使用实测值。</li>
+<li><strong>结果：</strong><code>7.7 ÷ 623.5 = 1.2%</code>。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>32K decode，并发 1</th>
+<th align="right">R9700</th>
+<th align="right">RX 7900 XTX</th>
+<th align="right">Strix Halo</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>每层、每 decode step 的 KV 读取量</td>
+<td align="right">33.55 MB</td>
+<td align="right">67.1 MB</td>
+<td align="right">134.2 MB</td>
+</tr>
+<tr>
+<td><code>ROCM_ATTN</code> 每层 kernel 时间</td>
+<td align="right">4.37 ms</td>
+<td align="right">4.71 ms</td>
+<td align="right">5.16 ms</td>
+</tr>
+<tr>
+<td>有效读取速率</td>
+<td align="right">7.7 GB/s</td>
+<td align="right">14.3 GB/s</td>
+<td align="right">26.0 GB/s</td>
+</tr>
+<tr>
+<td>规格值</td>
+<td align="right">640 GB/s</td>
+<td align="right">960 GB/s</td>
+<td align="right">256 GB/s</td>
+</tr>
+<tr>
+<td>实测持续读取</td>
+<td align="right">623.5 GB/s</td>
+<td align="right">897.4 GB/s</td>
+<td align="right">241.1 GB/s</td>
+</tr>
+<tr>
+<td><strong>有效速率占实测值比例</strong></td>
+<td align="right"><strong>1.2%</strong></td>
+<td align="right"><strong>1.6%</strong></td>
+<td align="right"><strong>10.8%</strong></td>
+</tr>
+</tbody></table>
+<p>三台机器的探针都能达到规格值的 93.5%–97.4%。R9700 使用 FP8 cache；RX 7900 XTX 与 Strix Halo 使用 16-bit cache。</p>
+<h3>默认运行哪个 Backend？</h3>
+<p>请求是否遇到 CU 闲置问题，取决于 attention backend。上面的 <code>ROCM_ATTN</code> 对这个模型不拆分历史，本文另外五种 backend 都会拆分。因此，首先要确认默认会选到哪一种。</p>
+<p>如果不传 <code>--attention-backend</code>，vLLM 会依据 GPU 类型和部分配置选取 backend；逻辑位于 <code>vllm/platforms/rocm.py</code>：</p>
+<ul>
+<li>**R9700 与 RX 7900 XTX：**默认 <code>TRITON_ATTN</code>。<a href="https://github.com/vllm-project/vllm/pull/60418">PR #60418</a> 在这两种 GPU 上把 <code>TRITON_ATTN</code> 的优先级移到了 <code>ROCM_ATTN</code> 之前。</li>
+<li>**Strix Halo：**默认 <code>ROCM_ATTN</code>。<a href="https://github.com/vllm-project/vllm/pull/67445">PR #67445</a> 计划把 <code>ROCM_RDNA_ATTN</code> 设为默认，但本文写作时仍未合并。因此，除非显式选择其他 backend，Strix Halo 会采用未切分路径。</li>
+</ul>
+<p><code>ROCM_SEGMENTED_ATTN</code>、<code>ROCM_AITER_UNIFIED_ATTN</code>、<code>ROCM_RDNA_ATTN</code> 和 <code>ROCM_OCTAVE</code> 都需要显式传 flag。另有两个设置会改变默认值：<code>VLLM_ROCM_USE_AITER=1</code> 会让 R9700 优先使用 <code>ROCM_AITER_UNIFIED_ATTN</code>；<code>fp8_e5m2</code> KV cache 则让 R9700 和 RX 7900 XTX 继续优先使用 <code>ROCM_ATTN</code>。本文 R9700 使用 <code>fp8</code>（e4m3）。</p>
+<p><strong><code>ROCM_ATTN</code> 只有在原生 kernel 上才会拆分。</strong> 它确实有一个原生、会切分的 decode kernel：把历史切成 256-token 片段再合并。但在 RDNA 上，只有以下条件全部通过，vLLM 才会使用它：</p>
+<pre><code class="language-python"># vllm/platforms/rocm.py，第 495–506 行，RDNA 分支
+return (
+    _ON_GFX1X                                                # RDNA GPU
+    and (sliding_window == 0 or sliding_window == (-1, -1))  # 没有 sliding window
+    and (qtype == torch.half or qtype == torch.bfloat16)     # 16-bit query
+    and head_size == 128                                     # Qwen3.8-27B 为 256：失败
+    and block_size == 16                                     # 每个 page 16 token
+    and (gqa_ratio &gt;= 3 and gqa_ratio &lt;= 16)                 # 每个 KV head 3–16 个 query head
+    and max_seq_len &lt;= 128 * 1024                            # context 不超过 131,072 token
+    and alibi_slopes is None                                 # 无 ALiBi
+    and kv_cache_dtype == &quot;auto&quot;                             # 16-bit KV cache；R9700 FP8：失败
+    and sinks is None                                        # 无 attention sink
+)
+</code></pre>
+<p><code>Qwen3.8-27B</code> 有三处不满足：</p>
+<ul>
+<li>**Head size（全部三台机器）：**模型 head size 为 256，而 HIP kernel 只支持 64 和 128；同一函数的 CDNA 分支同时允许两者，RDNA 分支只允许 128。</li>
+<li>**FP8 KV cache（R9700）：**R9700 的 FP8 KV cache 也不满足检查。</li>
+<li>**Page size（16-bit 运行）：**调用方还要求 page size 是 2 的幂。<code>Qwen3.8-27B</code> 混合 attention 与 linear-attention layer；在本文 16-bit 运行中，vLLM 为它分配 784-token page，同样不满足条件。</li>
+</ul>
+<p>检查失败时，<code>ROCM_ATTN</code> 回退到一个不拆分的 Triton kernel。该 kernel 为每个请求和 KV head 分配一个 work group，让它读取完整历史。<a href="https://github.com/vllm-project/vllm/pull/69521">PR #69521</a> 为 Strix Halo 的宽 head 加入了 16-token tile，但仍然没有拆分历史。</p>
+<hr>
+<h2>2. 跨 Work Group 拆分历史：R9700 的 32K TPOT 从 108.4 ms 降到 38.0–42.4 ms</h2>
+<p>为了利用闲置 CU，<strong>split-KV decode</strong> 会把每个 KV head 的历史切成多段，每段交给一个独立 work group，从而在一个 decode step 中启动更多 work group。这类似让一个团队总结长篇报告：不再让一个人读完全部页面，而是每人读一节、写一份短摘要，再由编辑合并。</p>
+<p>Decode 中的拆分包含四步：</p>
+<ol>
+<li>**切分：**backend 把历史分成互不重叠的切片。</li>
+<li>**读取：**每个 work group 只读取自己的切片，各 work group 同时运行。若有四个等长切片，每组只读四分之一历史。</li>
+<li>**返回：**work group 不能直接给出最终答案，因为 softmax 需要完整历史的 score 才能得到总和为 1 的 weight。每组返回该切片的部分结果，以及表示该切片持有多少 attention weight 的 <strong>piece score</strong>。</li>
+<li>**合并：**merge step 把每个 piece score 转成 weight，对部分结果做加权平均。除 floating-point rounding 外，结果与单个 work group 读取完整历史相同。</li>
+</ol>
+<iframe src="assets/2026-12-14-radeon-attention/interactive/fig2-split-merge.html?v=zh1" title="图 2：四个 work group 拆分、读取并合并一段历史" style="width:100%;height:760px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+
+<p><a href="assets/2026-12-14-radeon-attention/interactive/fig2-split-merge.html">单独打开图 2 的本地交互页面</a></p>
+<details><summary>查看图 2 静态备用图</summary>
+
+<p><img src="assets/2026-12-14-radeon-attention/figure-2-split-merge.png" alt="16 个 page 的历史被分成四段，再按权重合并"></p>
+</details>
+
+<p><em>图 2：Decode 拆分的四个步骤。四个 work group 共享一段包含 16 个 page 的历史；每组返回部分结果和一个 weight（示例中为 1、0.25、0.5、0.125），merge 再将其合成一个输出。示例像 <code>ROCM_SEGMENTED_ATTN</code> 一样使用 2 的幂计算 weight。</em></p>
+<h3>图 2 中的 Weight 从哪里来？</h3>
+<p>读取自身切片时，每个 work group 会为每个 query head 维护三个累计值：</p>
+<ul>
+<li>**最大 score：**该切片中目前最大的 attention score。</li>
+<li>**Weight sum：**已读取 token 的 weight 之和。</li>
+<li>**Value sum：**各 token 的 value vector 乘以其 weight 后求和。</li>
+</ul>
+<p>切片的部分结果为 <code>value sum ÷ weight sum</code>。图 2 中 work group 返回的 piece score 为 <code>maximum score + log2(weight sum)</code>；值越大，说明该切片承载的 attention weight 越多。Kernel 代码把 piece score 称为 log-sum-exp（LSE）。</p>
+<p>假设四个切片返回的 piece score 是 10、8、9、7，merge 会：</p>
+<ol>
+<li>减去最大 piece score 10，再以 2 为底求幂：<code>2^0, 2^−2, 2^−1, 2^−3</code>，得到 1、0.25、0.5、0.125。先减最大值可保证所有 weight 不超过 1，避免 overflow。</li>
+<li>求和得到 <code>1 + 0.25 + 0.5 + 0.125 = 1.875</code>。</li>
+<li>每个 weight 除以 1.875，得到各切片 attention 占比 53.3%、13.3%、26.7%、6.7%；最终输出为各部分结果乘以占比再求和。</li>
+</ol>
+<p>除法保证占比总和为 100%。若省略，输出会是正确值的 1.875 倍。</p>
+<h3>各 Backend 如何拆分与合并？</h3>
+<p>所有会拆分的 backend 都遵循以上四步，差异在四处：如何切历史、work group 返回什么、merge 在哪里运行、token weight 使用 2 的幂还是自然常数 <em>e</em> 的幂。</p>
+<p><strong>如何切历史。</strong> 多数 backend 会按 kernel tile 边界，把历史切成连续等长片段。<code>ROCM_OCTAVE</code> 也切成连续等长片段，但 R9700 上不要求与 tile 对齐，因此片段可以从 KV page 中间开始。<code>ROCM_RDNA_ATTN</code> 则像发牌：若分成五段，每段从每 80 个 token 中取连续 16 个，例如第 1 段读取 0–15、80–95、160–175，以此类推。</p>
+<p><strong>Work group 返回什么。</strong> 两种形式只在除以 weight sum 的时机上不同，除 rounding 外结果相同：</p>
+<ul>
+<li>**Merge 前完成除法：**返回部分结果 <code>value sum ÷ weight sum</code> 和 piece score，merge 按上面的示例处理。</li>
+<li>**Merge 后完成除法：**原样返回 value sum、weight sum、maximum score。Merge 依据所有切片中的最大 score 缩放各片段的 value sum 和 weight sum，分别求和，最后用总 value sum 除以总 weight sum。</li>
+</ul>
+<p><strong>使用 2 的幂还是 <em>e</em> 的幂。</strong> Token weight 可以计算为 <code>2^(score − maximum)</code> 或 <code>e^(score − maximum)</code>。GPU 计算 2 的幂更快；使用 2 的幂时先把 score 乘以 <code>log2(e) ≈ 1.4427</code>，根据 <code>e^x = 2^(1.4427 × x)</code>，结果保持一致。</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>历史切法</th>
+<th>Work group 返回值</th>
+<th>Merge 位置</th>
+<th>Weight 的幂底数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>TRITON_ATTN</code></td>
+<td>按连续的 32-token（R9700）或 16-token tile 切分</td>
+<td>Merge 后除法</td>
+<td>第二个 kernel</td>
+<td><em>e</em></td>
+</tr>
+<tr>
+<td><code>ROCM_SEGMENTED_ATTN</code></td>
+<td>按连续 32-token tile 切分</td>
+<td>Merge 前除法，32-bit floating point</td>
+<td>第二个 kernel；不拆分时不启动</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td>按连续 64-token tile 切分</td>
+<td>Merge 后除法</td>
+<td>第二个 kernel</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>ROCM_RDNA_ATTN</code>（Strix Halo）</td>
+<td>按每组 16 token 交错发牌</td>
+<td>Merge 后除法</td>
+<td>同一个 kernel；最后完成的 work group 执行 merge</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code>（RX 7900 XTX）</td>
+<td>连续片段，长度为 16 token 的倍数</td>
+<td>Merge 后除法</td>
+<td>第二个 kernel，同时撤销 value rotation</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code>（R9700）</td>
+<td>连续片段，不与 tile 对齐</td>
+<td>Merge 前除法，且已撤销 rotation</td>
+<td>第二个 kernel</td>
+<td><em>e</em></td>
+</tr>
+</tbody></table>
+<p><code>ROCM_RDNA_ATTN</code> 中，每个 work group 保存结果并把共享 counter 加 1。把 counter 加到切片总数的 work group 知道自己最后完成，因此负责 merge；每个 full-attention layer 可少启动一个 kernel。<code>ROCM_OCTAVE</code> 以 rotated form 保存 key 和 value，因此输出必须旋转回来。RX 7900 XTX 在 merge 后统一旋转一次；R9700 上各 work group 会在返回前旋转自己的部分结果。R9700 merge kernel 还会检查 infinity 或 NaN，若发现无效值，就不切分并重新计算该输出。</p>
+<h3>每种 Backend 会选多少个切片？</h3>
+<p>各 backend 使用不同规则，多数以目标 work group 数为导向，让 GPU CU 保持繁忙。下表给出单个请求、32K 历史时的结果。</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>切片数规则</th>
+<th>R9700</th>
+<th>RX 7900 XTX</th>
+<th>Strix Halo</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ROCM_ATTN</code></td>
+<td><code>D = 256</code> 时不切分</td>
+<td>2 个 WG</td>
+<td>2 个 WG</td>
+<td>4 个 WG</td>
+</tr>
+<tr>
+<td><code>ROCM_SEGMENTED_ATTN</code></td>
+<td>目标 64 个 WG</td>
+<td>32 段，64 个 WG</td>
+<td>32 段，64 个 WG</td>
+<td>16 段，64 个 WG</td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td>每个 CU 目标 16 个 WG，最多 128 段</td>
+<td>128 段，256 个 WG</td>
+<td>128 段，256 个 WG</td>
+<td>128 段，512 个 WG</td>
+</tr>
+<tr>
+<td><code>TRITON_ATTN</code></td>
+<td>默认 16 段，按 GPU 代际调优</td>
+<td>32 段，64 个 WG</td>
+<td>64 段，128 个 WG</td>
+<td>16 段，64 个 WG</td>
+</tr>
+<tr>
+<td><code>ROCM_RDNA_ATTN</code></td>
+<td>按 shape 使用固定表</td>
+<td>—</td>
+<td>—</td>
+<td>5 段，120 个 WG</td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code></td>
+<td>RX 7900 XTX 固定 32 段；R9700 依据并发和 page-table 长度</td>
+<td>256 段，512 个 WG</td>
+<td>32 段，16 个 WG（每 WG 4 段）</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<p>具体例外如下：</p>
+<ul>
+<li><code>ROCM_SEGMENTED_ATTN</code>：<code>切片数 = 64 ÷ (请求数 × KV head 数)</code>，向上取为 2 的幂，最大 64；短历史使用更少切片。</li>
+<li><code>ROCM_AITER_UNIFIED_ATTN</code>：历史不超过 512 token 时不拆分；如果未切分启动的 work group 已超过上限，也不拆分。上限在 R9700、RX 7900 XTX、Strix Halo 上分别是 256、24、160。</li>
+<li><code>TRITON_ATTN</code>：RDNA 4（R9700）上，FP8 query 会把 work group 数增加到约 64；RDNA 3（RX 7900 XTX）上，若 <code>128 ÷ (请求数 × KV head 数)</code> 大于 16，则切片数取该值向上取为 2 的幂。Strix Halo 使用 16。</li>
+<li><code>ROCM_RDNA_ATTN</code>：单请求使用 5 段，每个 query head 一个 work group；两个或更多请求时，每个请求和 KV head 使用 2 段。只支持 16-token 与 784-token KV page，其他 page size 回退到 <code>TRITON_ATTN</code>。</li>
+<li><code>ROCM_OCTAVE</code>：RX 7900 XTX 上每个 work group 处理多个片段；R9700 上 page-table 长度由 <code>--max-model-len</code> 决定，<code>--max-model-len 65536</code>、单请求时为 256 段。</li>
+</ul>
+<p>随着一个 decode step 中请求增加，每个请求都会带来自己的 work group，因此较少切片就能达到同一目标。本文并发 1–8 都在 <code>TRITON_ATTN</code> 会拆分的范围内。</p>
+<p><img src="assets/2026-12-14-radeon-attention/figure-3-split-counts.png" alt="R9700 不同 backend 随并发变化的 work group 数"></p>
+<p><em>图 3：2× R9700 上，一个 full-attention layer、32,768-token 历史时，随并发增加的每 GPU work group 数；每张 GPU 有 64 个 CU。<code>ROCM_RDNA_ATTN</code> 仅运行于 40-CU Strix Halo，因此未画入。</em></p>
+<ul>
+<li><code>ROCM_ATTN</code> 不切分，每个请求和 KV head 一个 work group，因此总数保持在 2–16。</li>
+<li><code>ROCM_SEGMENTED_ATTN</code> 在所有并发下都保持 64 个 work group。</li>
+<li><code>TRITON_ATTN</code> 与 <code>ROCM_AITER_UNIFIED_ATTN</code> 的 work group 数随并发增加。</li>
+<li><code>ROCM_OCTAVE</code> 使用 512–2,048 个 work group；其切片数跟随由 <code>--max-model-len</code> 决定的 page-table 长度，而不是实际历史长度。</li>
+<li>Strix Halo 上的 <code>ROCM_RDNA_ATTN</code> 在并发 1 时使用 120 个 work group，在并发 2 时切换 kernel，使用 16 个。</li>
+</ul>
+<p>拆分会多出 merge，但成本很低。R9700、32K、并发 1 的 kernel trace 显示：</p>
+<ul>
+<li><code>ROCM_SEGMENTED_ATTN</code> 用 96 µs 读取 32 段、2.5 µs 合并，总计 99 µs；关闭切分后同一 kernel 需要 2,590 µs，慢 26 倍。</li>
+<li><code>TRITON_ATTN</code> 合并 32 段耗时 3.4 µs。</li>
+<li><code>ROCM_AITER_UNIFIED_ATTN</code> 合并 128 段耗时 28.8 µs，约占每层 300 µs 的 10%。</li>
+</ul>
+<h3>Prefill 会拆分吗？</h3>
+<p>生成首个 token 前，GPU 必须 prefill prompt：以最多 <code>--max-num-batched-tokens</code> 个 token 为一个 chunk，为每个 prompt token 计算 attention。GPU 会把 chunk 分成 query block，每个 block 一个 work group，因此 8,192-token chunk 即使不切历史，也已启动数百个 work group。短 chunk 接在长历史之后时，query block 很少，每个 block 却要读完整历史；这时部分 backend 也会在 prefill 中切历史，再像 decode 一样合并。</p>
+<ul>
+<li><code>ROCM_ATTN</code>：prefill 中始终整段读取历史。</li>
+<li><code>TRITON_ATTN</code>：仅对不超过 8 token 的 chunk 拆分。</li>
+<li><code>ROCM_AITER_UNIFIED_ATTN</code>：沿用 decode 规则，但计数时使用 chunk 中每个 query token，而不是每个请求只算一个。</li>
+<li><code>ROCM_SEGMENTED_ATTN</code>：依据 chunk 长度、<strong>总 context</strong>（已在 KV cache 中的历史加新 chunk）和临时 buffer 大小，为 prefill 设置独立的 work group 目标。</li>
+<li><code>ROCM_RDNA_ATTN</code>：单请求时以每对 CU 四个 work group 为目标，即 Strix Halo 的 40 CU 对应 80 个；chunk 的 query block 不足时切历史。</li>
+<li><code>ROCM_OCTAVE</code>：不超过 128 token 的 chunk 使用 decode kernel，按 decode 规则拆分；更长 chunk 按 GPU 采用不同规则。</li>
+</ul>
+<p>规则中的关键数字：</p>
+<ul>
+<li><code>ROCM_SEGMENTED_ATTN</code> 在 R9700 FP8 cache 上，短于 256 token 的 chunk 目标约 192 个 work group，因此 128-token chunk（48 个 query block）会分 4 段。从 256 token 起，若总 context 至少 32,768 token，会使用更宽 tile，目标约 512 个 work group并受临时 buffer 限制；512-token chunk 分 8 段，甚至 2,048-token chunk 也会拆。</li>
+<li><code>ROCM_RDNA_ATTN</code> 单请求时，每种 prefill build 都设置最大切片数，短于 64 token 的 chunk 最大 4 段。批量请求时，超过平均工作份额的 query block 最多拆 16 段；causal prompt 中通常是读取历史最多的末尾 block。</li>
+<li><code>ROCM_OCTAVE</code> 在 RX 7900 XTX 上，不超过 128 token 的 chunk 会共享 decode split buffer，16 token 对应 32 段，128 token 对应 4 段。更长 chunk 会把 cached history 切成每段至少 2,048 token、最多 16 段，目标约 1,024 个 work group。R9700 单请求的长 chunk 会先把 cached history 展开为 16-bit scratch buffer，再整段读取。</li>
+</ul>
+<p>假设已有 32,768 token 缓存在 KV cache 中，且没有 sliding window；下表给出 prefill 新 chunk 时 cached history 的切片数。新 chunk 本身不拆，1 表示整段读取。</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>GPU</th>
+<th align="right">16 token</th>
+<th align="right">128 token</th>
+<th align="right">512 token</th>
+<th align="right">2,048 token</th>
+<th align="right">8,192 token</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ROCM_ATTN</code>、<code>TRITON_ATTN</code></td>
+<td>三台机器</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td><code>ROCM_SEGMENTED_ATTN</code></td>
+<td>R9700</td>
+<td align="right">16</td>
+<td align="right">4</td>
+<td align="right">8</td>
+<td align="right">2</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td></td>
+<td>RX 7900 XTX</td>
+<td align="right">16</td>
+<td align="right">2</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td></td>
+<td>Strix Halo</td>
+<td align="right">8</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td>R9700</td>
+<td align="right">64</td>
+<td align="right">8</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td></td>
+<td>RX 7900 XTX</td>
+<td align="right">128</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td></td>
+<td>Strix Halo</td>
+<td align="right">32</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td><code>ROCM_RDNA_ATTN</code></td>
+<td>Strix Halo</td>
+<td align="right">4</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code></td>
+<td>R9700</td>
+<td align="right">64</td>
+<td align="right">64</td>
+<td align="right">1</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td></td>
+<td>RX 7900 XTX</td>
+<td align="right">32</td>
+<td align="right">4</td>
+<td align="right">16</td>
+<td align="right">6</td>
+<td align="right">2</td>
+</tr>
+</tbody></table>
+<p>总体规律是：chunk 越短，切片越多。16 token 时，除 <code>ROCM_ATTN</code> 和 <code>TRITON_ATTN</code> 外全部拆分；8,192 token 时，只有 RX 7900 XTX 上的 <code>ROCM_OCTAVE</code> 仍分 2 段。</p>
+<h2>3. 在 Query Head 间共享 KV 读取：8K Chunk 提升 1.01–1.11 倍，16 Token 提升 1.37–3.14 倍</h2>
+<p><code>Qwen3.8-27B</code> 中，<strong>六个 query head</strong>（<code>Q1..Q6</code>）使用<strong>同一个 KV head</strong>。Backend 可以只加载一次该 KV head 的历史并供六个 query head 共用，也可以为每个 query head 分别加载一次。</p>
+<iframe src="assets/2026-12-14-radeon-attention/interactive/anim3-gqa-shared-reads.html?v=zh1" title="图 4：六个 query head 共享一次 KV 读取" style="width:100%;height:820px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+
+<p><a href="assets/2026-12-14-radeon-attention/interactive/anim3-gqa-shared-reads.html">单独打开图 4 的本地交互页面</a></p>
+<details><summary>查看图 4 静态备用图</summary>
+
+<p><img src="assets/2026-12-14-radeon-attention/figure-4-shared-kv-loads.png" alt="六个 query head 共享一个 KV head"></p>
+</details>
+
+<p><em>图 4：Prefill 中，<code>ROCM_ATTN</code> 为每个 query head 分别读取一次 KV head 历史，<code>Qwen3.8-27B</code> 因而读取六次；把六个 query head 放进同一 tile 的 backend 只读一次并共享。可用按钮比较每个 KV head 对应 1、4、6 个 query head 的情况。</em></p>
+<p>Decode 中，本文所有 backend 都会为六个 query head 只读取一次 KV head 历史。差异在 prefill：</p>
+<ul>
+<li><strong>读取六次：</strong><code>ROCM_ATTN</code> 的 prefill kernel <code>_fwd_kernel</code> 每个 work group 只处理一个 query head，因此六个 work group 重复加载相同 key 和 value。</li>
+<li><strong>读取一次：</strong><code>ROCM_SEGMENTED_ATTN</code>、<code>ROCM_AITER_UNIFIED_ATTN</code>、<code>TRITON_ATTN</code> 和 Strix Halo 的 <code>ROCM_RDNA_ATTN</code> 把同一 KV head 的六个 query head 放在一个 tile 内；tile 每一行是一个 token 与六个 query head 之一的组合，一个 work group 为六个 head 只加载一次 key/value block。</li>
+<li>**取决于 GPU：**R9700 上的 <code>ROCM_OCTAVE</code> 只读一次。RX 7900 XTX 上 prefill 分两步：读取 cached history 的步骤由六个 head 共享一次；读取新 chunk 自身 key/value 的步骤则每个 query head 一个 work group。</li>
+</ul>
+<p>我们用 <code>rocprofv3</code> trace 一个 32,768-token prompt、并发 1 时的 prefill attention kernel。Prompt 分四个 8K chunk prefill；每个 cell 是一个 chunk、一个 attention layer 的时间，并对四个 chunk 取平均。</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>Prefill 是否共享 KV 读取</th>
+<th align="right">R9700</th>
+<th align="right">RX 7900 XTX</th>
+<th align="right">Strix Halo</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ROCM_ATTN</code></td>
+<td>否</td>
+<td align="right">94.4 ms</td>
+<td align="right">60.1 ms</td>
+<td align="right">823.7 ms</td>
+</tr>
+<tr>
+<td><code>TRITON_ATTN</code></td>
+<td>是</td>
+<td align="right">34.0 ms</td>
+<td align="right">37.6 ms</td>
+<td align="right">4,949.9 ms*</td>
+</tr>
+<tr>
+<td><code>ROCM_SEGMENTED_ATTN</code></td>
+<td>是</td>
+<td align="right">28.5 ms</td>
+<td align="right">30.6 ms</td>
+<td align="right">313.3 ms</td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td>是</td>
+<td align="right">17.9 ms</td>
+<td align="right">48.0 ms</td>
+<td align="right">283.3 ms</td>
+</tr>
+<tr>
+<td><code>ROCM_RDNA_ATTN</code></td>
+<td>是</td>
+<td align="right">—</td>
+<td align="right">—</td>
+<td align="right">169.4 ms</td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code>（<code>octave_k3v4</code>）</td>
+<td>R9700：是；RX 7900 XTX：cached history 是，新 chunk 否</td>
+<td align="right">15.9 ms</td>
+<td align="right">32.6 ms</td>
+<td align="right">—</td>
+</tr>
+</tbody></table>
+<p>星号表示 Strix Halo 上的 <code>TRITON_ATTN</code> 使用默认 prefill tile。镜像只为 R9700 和 RX 7900 XTX 调优了 prefill：4,096 token 以上的 chunk 每个 tile 处理 128 个 query row。默认值只有 16 行；有六个 query head 时，相当于每个 work group 只处理两个 query token。一个 8,192-token chunk 因而为每个 KV head 启动 4,097 个 work group，每个都读取到自身位置为止的历史。其 decode 也使用默认的 16 段和默认 tile，单层 2.20 ms；相同 64 个 work group 的 <code>ROCM_SEGMENTED_ATTN</code> 只需 0.733 ms。因此 Strix Halo 上它的 32K TTFT 为 397.9 s，而其他 backend 为 150.7–182.9 s。</p>
+<p><code>ROCM_OCTAVE</code> cell 汇总了一个 chunk、一个 layer 的全部 prefill attention kernel。R9700 上包括 <code>expand_prefill</code>、两次 <code>dense_prefill</code> 和 <code>finish_prefill</code>；RX 7900 XTX 上包括 <code>prefix_attn</code>、<code>chunk_attn</code> 及四次 <code>rotate</code>（query、key、value、output）。</p>
+<p>以上对比同时改变了两件事：是否共享读取，以及 tile size、每个 work group 一次处理多少 query row 和历史 token、每 tile 的 wave 数。因此它们反映的是组合效果。下面隔离共享本身。</p>
+<h3>单独共享 KV 读取能节省多少？</h3>
+<p>我们用相同 tile 配置直接调用 <code>ROCM_SEGMENTED_ATTN</code> prefill kernel 两次：一次把六个 query head <strong>packed</strong> 到同一个 tile，一次保持 <strong>unpacked</strong>、每个 query head 一个 work group。只有 packing 变化，输出完全一致。测试两种 KV layout：</p>
+<ul>
+<li>六个 query head 共享一份 KV 数据。它能放入 R9700 的 64 MB、RX 7900 XTX 的 96 MB Infinity Cache，并接近 Strix Halo 的 32 MB。</li>
+<li>六份独立副本。它们无法放入 cache，重复读取会访问 GPU memory。</li>
+</ul>
+<p>历史长度为 32,768 token；时间取十次运行中位数。表中为 packed → unpacked，括号内是 unpacked 除以 packed。</p>
+<table>
+<thead>
+<tr>
+<th>新 chunk</th>
+<th>KV layout</th>
+<th align="right">R9700</th>
+<th align="right">RX 7900 XTX</th>
+<th align="right">Strix Halo</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>8,192 token</td>
+<td>一份共享副本</td>
+<td align="right">22.81 → 23.14 ms（1.01）</td>
+<td align="right">26.71 → 26.90 ms（1.01）</td>
+<td align="right">74.56 → 75.31 ms（1.01）</td>
+</tr>
+<tr>
+<td>8,192 token</td>
+<td>六份副本</td>
+<td align="right">47.20 → 49.58 ms（1.05）</td>
+<td align="right">55.87 → 57.09 ms（1.02）</td>
+<td align="right">86.65 → 95.78 ms（1.11）</td>
+</tr>
+<tr>
+<td>16 token</td>
+<td>一份共享副本</td>
+<td align="right">0.160 → 0.220 ms（1.37）</td>
+<td align="right">0.251 → 0.442 ms（1.76）</td>
+<td align="right">0.444 → 0.617 ms（1.39）</td>
+</tr>
+<tr>
+<td>16 token</td>
+<td>六份副本</td>
+<td align="right">0.225 → 0.449 ms（1.99）</td>
+<td align="right">0.328 → 0.858 ms（2.62）</td>
+<td align="right">0.434 → 1.360 ms（3.14）</td>
+</tr>
+</tbody></table>
+<ul>
+<li>**8,192-token chunk：**unpacked kernel 慢 1.01–1.11 倍，共享节省 1%–10%。即使不 packing，每个 tile 也已被 query token 填满，时间主要由 matrix math 而非加载决定。因此相较 <code>ROCM_ATTN</code> 的大部分 prefill 收益来自 tiling。</li>
+<li>**16-token chunk：**tile 中 query row 很少，共享更重要；unpacked kernel 慢 1.37–3.14 倍。</li>
+</ul>
+<h2>4. 使用 Octave 压缩 KV Cache：相同空间容纳 1.86–3.59 倍 KV Token</h2>
+<p>拆分和共享改变 kernel 读取 KV cache 的方式；<strong>Octave</strong> 则改变 cache 为每个 token 保存多少字节。<code>ROCM_OCTAVE</code> 用 3-bit 或 4-bit code 打包 key/value。格式名 <code>octave_k3v4</code> 中，<code>k3</code> 表示 3-bit key code，<code>v4</code> 表示 4-bit value code。原生 Octave kernel 已合入 RDNA 3、RDNA 4 和 Strix Halo；后者在本文镜像构建后才合入，因此本文 Octave 结果不含 Strix Halo。</p>
+<p><code>D = 256</code> 时，每个 token、每个 KV head 的 key 与 value 合计字节数如下：</p>
+<table>
+<thead>
+<tr>
+<th><code>--kv-cache-dtype</code></th>
+<th align="right">每 token、每 KV head 的字节数</th>
+<th align="right">相对 16-bit</th>
+<th>本文用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>auto</code>（16-bit）</td>
+<td align="right">1,024</td>
+<td align="right">1.00×</td>
+<td>RX 7900 XTX 与 Strix Halo 参照</td>
+</tr>
+<tr>
+<td><code>fp8</code></td>
+<td align="right">512</td>
+<td align="right">0.50×</td>
+<td>R9700 参照</td>
+</tr>
+<tr>
+<td><code>octave_k3v4</code></td>
+<td align="right">248</td>
+<td align="right">0.24×</td>
+<td>R9700 与 RX 7900 XTX 的 Octave 组</td>
+</tr>
+</tbody></table>
+<p><code>octave_k3v4</code> 的存储方式：</p>
+<ul>
+<li>**Key：**每个 key 有 256 个值，分成四个 64-value block。第一个是 <strong>RoPE block</strong>，<code>Qwen3.8-27B</code> 会对前 64 个值应用 RoPE。每个 block 先经过固定随机符号翻转和 Walsh-Hadamard transform，使值均匀分散；之后以 3-bit code 保存，每个 block 一个 scale，RoPE block 使用 4-bit code。</li>
+<li>**Value：**用相同方式 rotate，再以 4-bit code 保存。</li>
+<li>**Attention：**在 rotated space 中计算 score，query 采用与 key 相同的 rotation；每个 query head 的输出只旋转回来一次。</li>
+</ul>
+<p><strong>输出质量。</strong> 本文评测 <code>octave_k3v4</code> 的速度和容量。ROCm Octave 原文在 4× RX 7900 XTX、<code>Qwen3.8-27B</code> W4A16 上测得：GSM8K 为 91.4，16-bit cache 为 91.8，单次运行波动约 ±1.2 分；在一个 380K-token 文档上，next-token NLL 只比 16-bit cache 高 0.00086 nat。</p>
+<p>每 token 字节更少意味着相同 KV memory 能放更多 token。每张 GPU 固定 8 GiB KV memory 时，R9700 上 <code>octave_k3v4</code> 比 FP8 多容纳 1.86 倍 token，RX 7900 XTX 上比 16-bit cache 多 3.59 倍。</p>
+<h2>5. 六种 Backend 一览</h2>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th align="right">Prefill 每次 KV 读取服务的 query head 数</th>
+<th>Decode 是否拆历史</th>
+<th>KV cache 格式</th>
+<th>选择方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ROCM_ATTN</code></td>
+<td align="right">1</td>
+<td>否；<code>D = 256</code> 时回退到未切分 Triton kernel，每个请求和 KV head 一个 WG</td>
+<td>16-bit、FP8</td>
+<td>Strix Halo 默认；其他 GPU 用 <code>--attention-backend</code></td>
+</tr>
+<tr>
+<td><code>TRITON_ATTN</code></td>
+<td align="right">6</td>
+<td>是；默认 16 段，单请求在 R9700 / RX 7900 XTX / Strix Halo 上为 32 / 64 / 16 段</td>
+<td>16-bit、FP8</td>
+<td>RX 7900 XTX 与 R9700 默认</td>
+</tr>
+<tr>
+<td><code>ROCM_SEGMENTED_ATTN</code></td>
+<td align="right">6</td>
+<td>是；目标 64 个 WG</td>
+<td>16-bit、FP8</td>
+<td><code>--attention-backend</code></td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td align="right">6</td>
+<td>是；每 CU 目标 16 个 WG，最多 128 段</td>
+<td>16-bit、FP8</td>
+<td><code>--attention-backend</code></td>
+</tr>
+<tr>
+<td><code>ROCM_RDNA_ATTN</code>（仅 Strix Halo）</td>
+<td align="right">6</td>
+<td>是；单请求 5 段；更多请求时每请求、每 KV head 2 段</td>
+<td>16-bit</td>
+<td><code>--attention-backend</code></td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code>（R9700、RX 7900 XTX）</td>
+<td align="right">6；RX 7900 XTX 的新 chunk 为 1</td>
+<td>是；RX 7900 XTX 32 段；R9700 单请求 256 段</td>
+<td><code>octave_*</code></td>
+<td><code>--kv-cache-dtype octave_k3v4 --attention-backend ROCM_OCTAVE</code></td>
+</tr>
+</tbody></table>
+<hr>
+<h2>6. 实验</h2>
+<h3>6.1 设置</h3>
+<p>所有实验使用相同的 vLLM Docker image；每台机器使用相同 model revision，同一组对比使用相同 server flag，只改变 <code>--attention-backend</code>，Octave 对比则改变 KV cache 格式。附录给出完整设置。所有数字按显示的小数位四舍五入，正文中的比率和差值根据舍入后的数值计算。模型名中的 W4A16 表示 4-bit weight、16-bit activation。</p>
+<table>
+<thead>
+<tr>
+<th>机器</th>
+<th>模型</th>
+<th>参照 KV cache</th>
+<th align="right">TP</th>
+<th>Backend</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>2× R9700（gfx1201）</td>
+<td>Qwen/Qwen3.8-27B-FP8</td>
+<td>FP8</td>
+<td align="right">2</td>
+<td><code>ROCM_ATTN</code>、<code>TRITON_ATTN</code>、<code>ROCM_SEGMENTED_ATTN</code>、<code>ROCM_AITER_UNIFIED_ATTN</code>、<code>ROCM_OCTAVE</code></td>
+</tr>
+<tr>
+<td>2× RX 7900 XTX（gfx1100）</td>
+<td>dbirks/Qwen3.8-27B-W4A16-AutoRound</td>
+<td>16-bit</td>
+<td align="right">2</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>Strix Halo（gfx1151）</td>
+<td>dbirks/Qwen3.8-27B-W4A16-AutoRound</td>
+<td>16-bit</td>
+<td align="right">1</td>
+<td><code>ROCM_ATTN</code>、<code>TRITON_ATTN</code>、<code>ROCM_SEGMENTED_ATTN</code>、<code>ROCM_AITER_UNIFIED_ATTN</code>、<code>ROCM_RDNA_ATTN</code></td>
+</tr>
+</tbody></table>
+<h3>6.2 三台机器上的随机 Prompt：2K 与 32K，并发 1、2、4、8</h3>
+<p>每组实验使用 2,048 或 32,768 个随机 prompt token，生成 256 个 output token；in-flight 请求数为 1、2、4 或 8；先做 4 个 warmup 请求，再测量 32 个请求，运行一次。</p>
+<p>指标定义：</p>
+<ul>
+<li>**TPOT：**首 token 之后，每个 output token 的时间。</li>
+<li>**TTFT：**首 token 延迟。</li>
+<li>**Output throughput：**全部请求的 output token 数除以运行时间，单位 tok/s。</li>
+</ul>
+<p>下表为 32K、并发 1；图 5 给出全部 case，附录列出每一个数值。</p>
+<table>
+<thead>
+<tr>
+<th>Backend，32K prompt，并发 1</th>
+<th>R9700 TPOT / TTFT / tok/s</th>
+<th>RX 7900 XTX TPOT / TTFT / tok/s</th>
+<th>Strix Halo TPOT / TTFT / tok/s</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ROCM_ATTN</code></td>
+<td>108.4 ms / 14.5 s / 6.1</td>
+<td>93.2 ms / 21.0 s / 5.7</td>
+<td>137.1 ms / 182.9 s / 1.18</td>
+</tr>
+<tr>
+<td><code>TRITON_ATTN</code></td>
+<td>38.0 ms / 10.8 s / 12.5</td>
+<td>18.6 ms / 19.4 s / 10.6</td>
+<td>103.0 ms / 397.9 s / 0.60</td>
+</tr>
+<tr>
+<td><code>ROCM_SEGMENTED_ATTN</code></td>
+<td>38.1 ms / 10.4 s / 12.7</td>
+<td>19.2 ms / 19.0 s / 10.7</td>
+<td>82.9 ms / 154.4 s / 1.46</td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td>42.4 ms / 9.7 s / 12.4</td>
+<td>19.7 ms / 20.2 s / 10.2</td>
+<td>85.3 ms / 156.0 s / 1.44</td>
+</tr>
+<tr>
+<td><code>ROCM_RDNA_ATTN</code></td>
+<td>—</td>
+<td>—</td>
+<td>82.1 ms / 150.7 s / 1.49</td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code>（<code>octave_k3v4</code>）</td>
+<td>38.5 ms / 9.6 s / 13.2</td>
+<td>19.4 ms / 19.1 s / 10.6</td>
+<td>—</td>
+</tr>
+</tbody></table>
+<p><img src="assets/2026-12-14-radeon-attention/figure-5-random-prompts-32k.png" alt="32K 随机 prompt 下三台机器的 TPOT、TTFT 和 output throughput"></p>
+<p><img src="assets/2026-12-14-radeon-attention/figure-5-random-prompts-2k.png" alt="2K 随机 prompt 下三台机器的 TPOT、TTFT 和 output throughput"></p>
+<p><em>图 5：并发 1、2、4、8 时的 TPOT、TTFT 和 output throughput。上图为 32,768-token prompt，下图为 2,048-token prompt。每一行代表一台机器，各 panel 使用独立 scale。</em></p>
+<p><code>ROCM_ATTN</code> 与其他 backend 的差距取决于 prompt 长度和并发：</p>
+<ul>
+<li>**2K、并发 1：**R9700 上，<code>ROCM_ATTN</code> TPOT 是其他 backend 的 1.07–1.11 倍；RX 7900 XTX 上为 1.25–1.28 倍。</li>
+<li>**32K、并发 1：**R9700 上为 2.56–2.85 倍；RX 7900 XTX 上为 4.73–5.01 倍。</li>
+<li>**32K、并发 8：**R9700 上为 1.90–2.08 倍；RX 7900 XTX 上为 1.26–1.33 倍。此时新请求的 prefill chunk 与其他请求的 decode 在同一 step 运行，因此 TPOT 也包含 prefill 时间。</li>
+</ul>
+<p>差距随 prompt 变长，是因为每个 decode step 的 attention 都要读取完整历史，而 <code>ROCM_ATTN</code> 每张 GPU 只用两个 work group 读取。</p>
+<p>Strix Halo 的 32K、并发 1：</p>
+<ul>
+<li><code>ROCM_ATTN</code> TPOT 为 137.1 ms，是其他 backend 82.1–103.0 ms 的 1.33–1.67 倍。</li>
+<li><code>ROCM_ATTN</code> TTFT 为 182.9 s；<code>ROCM_RDNA_ATTN</code>、<code>ROCM_SEGMENTED_ATTN</code>、<code>ROCM_AITER_UNIFIED_ATTN</code> 为 150.7–156.0 s；<code>TRITON_ATTN</code> 为 397.9 s。</li>
+<li><code>TRITON_ATTN</code> 最慢，是因为该镜像只为 R9700 和 RX 7900 XTX 调优 prefill/decode，在 Strix Halo 上使用默认配置。</li>
+</ul>
+<h4>时间花在哪里：Kernel Trace</h4>
+<p>更换 backend 会同时改变 kernel 代码（tile、FP8 handling）和 work group 数。为了分离两者，我们以 2× R9700、<code>ROCM_SEGMENTED_ATTN</code>、32K 单请求并发 1 为例，用 <code>rocprofv3</code> trace；control 是关闭拆分的同一 backend，它与 <code>ROCM_ATTN</code> 拥有相同 work group 数。端到端 TPOT、TTFT 来自不带 profiler 的独立运行。</p>
+<table>
+<thead>
+<tr>
+<th>每个 full-attention layer 的 decode attention</th>
+<th align="right">Work group</th>
+<th align="right">每层时间</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1. <code>ROCM_ATTN</code>，未切分</td>
+<td align="right">2</td>
+<td align="right">4.37 ms</td>
+</tr>
+<tr>
+<td>2. <code>ROCM_SEGMENTED_ATTN</code>，关闭拆分</td>
+<td align="right">2</td>
+<td align="right">2.59 ms</td>
+</tr>
+<tr>
+<td>3. <code>ROCM_SEGMENTED_ATTN</code>，默认拆分</td>
+<td align="right">64</td>
+<td align="right">0.099 ms</td>
+</tr>
+<tr>
+<td><code>TRITON_ATTN</code></td>
+<td align="right">64</td>
+<td align="right">0.070 ms</td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td align="right">256</td>
+<td align="right">0.299 ms</td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code></td>
+<td align="right">512</td>
+<td align="right">0.086 ms</td>
+</tr>
+</tbody></table>
+<p>第 1 行到第 2 行只隔离 kernel 代码，单层加速 1.69 倍；第 2 行到第 3 行只隔离拆分，又加速 26 倍。时间包含 merge，是两张 GPU、全部 4,080 次 decode launch（255 step × 16 layer）的平均值。其他机器 trace 也展示相同过程：</p>
+<ul>
+<li>RX 7900 XTX：每层 <code>4.71 → 3.45 → 0.145 ms</code>。</li>
+<li>Strix Halo：未切分 5.16 ms，对比切分后 0.733 ms。</li>
+<li>其他拆分 backend：64–512 个 work group，每层 0.070–0.299 ms。</li>
+</ul>
+<p>Trace 是否能解释端到端差值？</p>
+<ul>
+<li><strong>Decode 预测：</strong><code>16 layer × (4.373 − 0.099) ms = 68.4 ms</code>。实测 TPOT 差为 <code>108.4 − 38.1 = 70.3 ms</code>。</li>
+<li><strong>Prefill 预测：</strong><code>16 layer × 4 chunk × (94.38 − 28.54) ms = 4.21 s</code>。实测 TTFT 差为 <code>14.54 − 10.41 = 4.13 s</code>。</li>
+</ul>
+<p>16 个 attention layer 解释了 70.3 ms decode 差距中的 68.4 ms，即 <strong>97%</strong>；prefill 预测与实测只差 0.08 s。对 R9700 与 RX 7900 XTX 的其他 backend 做相同核对，decode 误差 0.8–1.9 ms，prefill 误差 0.02–0.13 s。</p>
+<p><img src="assets/2026-12-14-radeon-attention/figure-6-decode-time.png" alt="不同 backend 的 TPOT、单层 attention 时间与 trace 瀑布图"></p>
+<p><em>图 6：A：各机器、各 backend 在 32K、并发 1 时的 TPOT。B：2× R9700 上一个 full-attention layer 的 decode attention 三阶段。C：从 <code>ROCM_ATTN</code> 的 108.4 ms TPOT 到 <code>ROCM_SEGMENTED_ATTN</code> 的 38.1 ms；trace 解释了 70.3 ms 差距中的 68.4 ms（97%）。</em></p>
+<p><img src="assets/2026-12-14-radeon-attention/figure-7-attention-time.png" alt="R9700 上 TPOT 与 TTFT 中 attention 所占时间"></p>
+<p><em>图 7：2× R9700、32K、并发 1 时，TPOT 与 TTFT 中有多少时间属于 attention。每个 bar 是实测 TPOT 或 TTFT；彩色部分为 16 个 full-attention layer 的 kernel 时间，灰色为其他部分。</em></p>
+<p>拆分后，attention 只占 decode step 的很小一部分。下表为每个 decode step 的 GPU busy time，并给出占比；all-reduce 包含一张 GPU 等待另一张的时间。各行独立舍入，因此求和可能比 total 多 0.1 ms，占比可能为 98% 或 101%。</p>
+<table>
+<thead>
+<tr>
+<th>2× R9700，32K C1，每 decode step 的 GPU 时间</th>
+<th align="right"><code>ROCM_ATTN</code></th>
+<th align="right"><code>ROCM_SEGMENTED_ATTN</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Dense matrix multiply（linear layer、LM head）</td>
+<td align="right">21.9 ms（21%）</td>
+<td align="right">21.9 ms（66%）</td>
+</tr>
+<tr>
+<td>Full attention（16 层，含 merge）</td>
+<td align="right">70.0 ms（68%）</td>
+<td align="right">1.6 ms（5%）</td>
+</tr>
+<tr>
+<td>两张 GPU 间 all-reduce</td>
+<td align="right">3.4 ms（3%）</td>
+<td align="right">2.9 ms（9%）</td>
+</tr>
+<tr>
+<td>Gated DeltaNet（48 层）</td>
+<td align="right">1.5 ms（1%）</td>
+<td align="right">1.5 ms（4%）</td>
+</tr>
+<tr>
+<td>其他（norm、RoPE、activation、KV write）</td>
+<td align="right">5.5 ms（5%）</td>
+<td align="right">5.6 ms（17%）</td>
+</tr>
+<tr>
+<td>GPU busy 总计</td>
+<td align="right">102.2 ms</td>
+<td align="right">33.4 ms</td>
+</tr>
+<tr>
+<td>实测 TPOT</td>
+<td align="right">108.4 ms</td>
+<td align="right">38.1 ms</td>
+</tr>
+</tbody></table>
+<p>拆分后，dense matrix multiply 占 GPU busy time 的 66%，full attention 只占 5%；即使完全移除 attention，每 step 也只能再减少 1.6 ms。</p>
+<h3>6.3 2× R9700 案例：多轮对话与智能体回放</h3>
+<p>下面两项实验在 2× R9700 上使用该机器支持的五种 backend：GuideLLM 多轮对话中历史逐轮增长；<code>agentperf-local</code> 则回放记录好的智能体工作负载。</p>
+<h4>多轮对话（GuideLLM）</h4>
+<p>每段对话八轮；每轮新增 2,048 个 prompt token，生成 512 个 output token。并发分别为 1 和 8。这里 TPOT 沿用 GuideLLM 定义：整轮时间（含 TTFT）除以 512 个 output token，与随机 prompt 实验从首 token 后开始计算的 TPOT 不同。</p>
+<p>每段对话结束一轮后立即发下一轮，因此始终有 1 或 8 轮在运行；所有行的 output tok/s 与 <code>并发 × 1000 / TPOT</code> 相差不超过 0.2%。</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th align="right">C1 output tok/s</th>
+<th align="right">C1 TPOT</th>
+<th align="right">C8 output tok/s</th>
+<th align="right">C8 TPOT</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ROCM_ATTN</code></td>
+<td align="right">16.8</td>
+<td align="right">59.6 ms</td>
+<td align="right">98.1</td>
+<td align="right">81.5 ms</td>
+</tr>
+<tr>
+<td><code>TRITON_ATTN</code></td>
+<td align="right">25.2</td>
+<td align="right">39.7 ms</td>
+<td align="right">133.6</td>
+<td align="right">59.8 ms</td>
+</tr>
+<tr>
+<td><code>ROCM_SEGMENTED_ATTN</code></td>
+<td align="right">25.2</td>
+<td align="right">39.7 ms</td>
+<td align="right">132.0</td>
+<td align="right">60.6 ms</td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td align="right">24.4</td>
+<td align="right">41.0 ms</td>
+<td align="right">123.8</td>
+<td align="right">64.5 ms</td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code></td>
+<td align="right">24.8</td>
+<td align="right">40.3 ms</td>
+<td align="right">126.4</td>
+<td align="right">63.1 ms</td>
+</tr>
+</tbody></table>
+<p>并发 1 时，<code>ROCM_ATTN</code> 为 16.8 tok/s，四种拆分 backend 为 24.4–25.2 tok/s；并发 8 时分别为 98.1 tok/s 与 123.8–133.6 tok/s。</p>
+<h4>智能体回放</h4>
+<p>我们用 <code>agentperf-local</code> 0.3.4 对五种 R9700 backend 回放同一个工作负载：8 个任务共 168 轮，包括 Django、Sphinx issue 的 3 个编程任务，以及会议记录、Kubernetes 调试等 5 个任务。Prompt 平均 14,878 token，每轮严格生成记录中的 output 长度，总计 30,883 token；一次只运行一轮，不执行 tool call。启用 prefix caching，且每次运行使用独立 cache namespace，避免跨运行复用。</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th align="right">总时间</th>
+<th align="right">Output tok/s</th>
+<th align="right">每轮时间中位数</th>
+<th align="right">TTFT 中位数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ROCM_ATTN</code></td>
+<td align="right">48.2 min</td>
+<td align="right">10.7</td>
+<td align="right">5.16 s</td>
+<td align="right">649 ms</td>
+</tr>
+<tr>
+<td><code>TRITON_ATTN</code></td>
+<td align="right">21.7 min</td>
+<td align="right">23.8</td>
+<td align="right">3.59 s</td>
+<td align="right">514 ms</td>
+</tr>
+<tr>
+<td><code>ROCM_SEGMENTED_ATTN</code></td>
+<td align="right">21.8 min</td>
+<td align="right">23.6</td>
+<td align="right">3.69 s</td>
+<td align="right">522 ms</td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td align="right">23.1 min</td>
+<td align="right">22.3</td>
+<td align="right">3.71 s</td>
+<td align="right">484 ms</td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code></td>
+<td align="right">22.2 min</td>
+<td align="right">23.2</td>
+<td align="right">3.68 s</td>
+<td align="right">781 ms</td>
+</tr>
+</tbody></table>
+<p><code>ROCM_ATTN</code> 需要 48.2 分钟，是其他四种 backend 21.7–23.1 分钟的 2.1–2.2 倍。TTFT 中位数从 <code>ROCM_AITER_UNIFIED_ATTN</code> 的 484 ms 到 <code>ROCM_OCTAVE</code> 的 781 ms。</p>
+<h3>6.4 相同 KV Memory 下的 Octave 容量</h3>
+<p>每台机器给 <code>octave_k3v4</code> 和参照格式相同 KV memory：每张 GPU 8 GiB（<code>--kv-cache-memory-bytes 8589934592</code>）。Case 为 32K、并发 1；参照使用 <code>ROCM_SEGMENTED_ATTN</code>，Octave 使用 <code>ROCM_OCTAVE</code>。</p>
+<table>
+<thead>
+<tr>
+<th>机器</th>
+<th align="right">每 GPU KV 预算</th>
+<th align="right">参照 KV token</th>
+<th align="right"><code>octave_k3v4</code> KV token</th>
+<th align="right">可容纳 65,536-token 请求数，参照 → Octave</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>2× R9700</td>
+<td align="right">8 GiB</td>
+<td align="right">486,422（FP8）</td>
+<td align="right">903,850</td>
+<td align="right">7.42 → 13.79</td>
+</tr>
+<tr>
+<td>2× RX 7900 XTX</td>
+<td align="right">8 GiB</td>
+<td align="right">251,597（16-bit）</td>
+<td align="right">903,850</td>
+<td align="right">3.84 → 13.79</td>
+</tr>
+</tbody></table>
+<p>这些值来自 vLLM startup log。相同空间内，R9700 的 <code>octave_k3v4</code> 比 FP8 多容纳 1.86 倍 token；RX 7900 XTX 比 16-bit cache 多 3.59 倍。</p>
+<p>该比例低于按每 token 字节数计算的 2.06 倍与 4.13 倍，原因有二：每个请求还要为非 full-attention layer 保存固定大小状态，Octave 不会压缩它；vLLM 以完整的 65,536-token 请求与完整 KV page 计算容量，<code>octave_k3v4</code> 每 page 3,264 token，因此 65,536 token 需要 21 个 page。</p>
+<p>32K、并发 1 的速度接近：</p>
+<ul>
+<li>R9700：<code>octave_k3v4</code> TPOT 38.9 ms，FP8 为 38.1 ms；TTFT 9.6 s 对 10.4 s。</li>
+<li>RX 7900 XTX：<code>octave_k3v4</code> TPOT 19.4 ms，16-bit 为 19.2 ms；TTFT 19.2 s 对 19.0 s。</li>
+</ul>
+<h2>7. 总结与运行方法</h2>
+<p>**拆分历史：**单请求 decode 的瓶颈是 work group 太少，拆分能解决这一问题。</p>
+<ul>
+<li><code>ROCM_ATTN</code> 在 R9700 每张 GPU 只启动 2 个 work group，最多使用 64 个 CU 中的 4 个；会拆分的 backend 启动 64–512 个。</li>
+<li>32K、并发 1 的单层 decode attention，R9700 上 <code>ROCM_ATTN</code> 为 4.37 ms，其他四种拆分 backend 为 0.070–0.299 ms。</li>
+<li>R9700 TPOT 从 108.4 ms 降到 38.0–42.4 ms；RX 7900 XTX 从 93.2 ms 降到 18.6–19.7 ms；Strix Halo 从 137.1 ms 降到 82.1–103.0 ms。</li>
+<li>R9700 trace 能解释 70.3 ms 差距中的 68.4 ms。</li>
+</ul>
+<p>**共享 KV 读取：**在 <code>ROCM_SEGMENTED_ATTN</code> prefill kernel 的隔离实验中，让同一 KV head 的六个 query head 共享一次读取，可在 8,192-token chunk 上节省 1%–10%；16-token chunk 若不共享，kernel 会慢 1.37–3.14 倍。</p>
+<p>**压缩 KV cache：**每 GPU 8 GiB KV memory 时，<code>ROCM_OCTAVE</code> 的 <code>octave_k3v4</code> 在 R9700 上比 FP8 多容纳 1.86 倍 token，在 RX 7900 XTX 上比 16-bit 多 3.59 倍；32K、并发 1 的 TPOT 与参照格式相差不超过 0.8 ms。</p>
+<p>在会拆分的 backend 之间，32K、并发 1 的 TPOT 跨度在 R9700 为 4.4 ms、RX 7900 XTX 为 1.1 ms、Strix Halo 为 20.9 ms。没有一种 backend 在所有 case 都领先；最低 TPOT、最短 TTFT、最高吞吐量会随 prompt 长度与并发改变。部署前应当用自己的 prompt、并发和硬件测试候选 backend。</p>
+<h3>可直接复制的 <code>vllm serve</code> 命令</h3>
+<pre><code class="language-bash"># Image: vllm/vllm-openai-rocm@sha256:46ec9cdee83e7dc01e7557d38f3e1923e149c93bd968446f8d3abf0c1de002c1
+
+# 2x Radeon AI PRO R9700 (gfx1201): FP8 model, FP8 KV cache.
+# 默认 TRITON_ATTN；对比时可增加：
+# --attention-backend ROCM_SEGMENTED_ATTN 或 ROCM_AITER_UNIFIED_ATTN
+NCCL_PROTO=Simple vllm serve Qwen/Qwen3.8-27B-FP8 \
+  --tensor-parallel-size 2 --kv-cache-dtype fp8 \
+  --max-model-len 65536 --max-num-seqs 8 --max-num-batched-tokens 8192 \
+  --kernel-config.enable_rocm_segmented_attn_autotune=False
+
+# 2x Radeon RX 7900 XTX (gfx1100): W4A16 model, 16-bit KV cache.
+# 默认 TRITON_ATTN，其他 backend 与上面相同。
+HSA_ENABLE_IPC_MODE_LEGACY=0 NCCL_P2P_DISABLE=0 \
+vllm serve dbirks/Qwen3.8-27B-W4A16-AutoRound \
+  --tensor-parallel-size 2 \
+  --max-model-len 65536 --max-num-seqs 8 --max-num-batched-tokens 8192 \
+  --kernel-config.enable_rocm_segmented_attn_autotune=False
+
+# Ryzen AI Max+ 395 Strix Halo (gfx1151): W4A16, 16-bit KV cache.
+# 默认 ROCM_ATTN；这里显式选择 ROCM_RDNA_ATTN。
+vllm serve dbirks/Qwen3.8-27B-W4A16-AutoRound \
+  --gpu-memory-utilization 0.8 \
+  --max-model-len 65536 --max-num-seqs 8 --max-num-batched-tokens 8192 \
+  --attention-backend ROCM_RDNA_ATTN \
+  --kernel-config.enable_rocm_segmented_attn_autotune=False
+
+# R9700 或 RX 7900 XTX 上使用 Octave KV cache：
+# --kv-cache-dtype octave_k3v4 --attention-backend ROCM_OCTAVE
+
+# 按第 6 节协议测量 32K、并发 1 的 TPOT。
+# Server 增加 --no-enable-prefix-caching，确保每个 prompt 完整 prefill。
+
+# 2x Radeon AI PRO R9700
+NCCL_PROTO=Simple vllm serve Qwen/Qwen3.8-27B-FP8 \
+  --tensor-parallel-size 2 --kv-cache-dtype fp8 \
+  --max-model-len 65536 --max-num-seqs 8 --max-num-batched-tokens 8192 \
+  --kernel-config.enable_rocm_segmented_attn_autotune=False \
+  --no-enable-prefix-caching
+vllm bench serve --model Qwen/Qwen3.8-27B-FP8 --dataset-name random \
+  --random-input-len 32768 --random-output-len 256 --random-range-ratio 0 \
+  --seed 20260715 --temperature 0 --ignore-eos \
+  --num-warmups 4 --num-prompts 32 --max-concurrency 1
+
+# 2x Radeon RX 7900 XTX
+HSA_ENABLE_IPC_MODE_LEGACY=0 NCCL_P2P_DISABLE=0 \
+vllm serve dbirks/Qwen3.8-27B-W4A16-AutoRound \
+  --tensor-parallel-size 2 \
+  --max-model-len 65536 --max-num-seqs 8 --max-num-batched-tokens 8192 \
+  --kernel-config.enable_rocm_segmented_attn_autotune=False \
+  --no-enable-prefix-caching
+vllm bench serve --model dbirks/Qwen3.8-27B-W4A16-AutoRound --dataset-name random \
+  --random-input-len 32768 --random-output-len 256 --random-range-ratio 0 \
+  --seed 20260715 --temperature 0 --ignore-eos \
+  --num-warmups 4 --num-prompts 32 --max-concurrency 1
+
+# Ryzen AI Max+ 395 Strix Halo
+vllm serve dbirks/Qwen3.8-27B-W4A16-AutoRound \
+  --gpu-memory-utilization 0.8 \
+  --max-model-len 65536 --max-num-seqs 8 --max-num-batched-tokens 8192 \
+  --attention-backend ROCM_RDNA_ATTN \
+  --kernel-config.enable_rocm_segmented_attn_autotune=False \
+  --no-enable-prefix-caching
+vllm bench serve --model dbirks/Qwen3.8-27B-W4A16-AutoRound --dataset-name random \
+  --random-input-len 32768 --random-output-len 256 --random-range-ratio 0 \
+  --seed 20260715 --temperature 0 --ignore-eos \
+  --num-warmups 4 --num-prompts 32 --max-concurrency 1
+</code></pre>
+<h2>致谢</h2>
+<ul>
+<li><strong>特别感谢：</strong><a href="https://github.com/junkang1991">Jun Kang Chow</a>、<a href="https://github.com/tanpinsiang">Pin Siang Tan</a>、<a href="https://github.com/vllmellm">Ye Hur Cheung</a>、<a href="https://github.com/Geramy">Geramy Loveless</a>、Mei Ling Leung、<a href="https://github.com/hongxiayang">Hongxia Yang</a>、<a href="https://github.com/ChuanLi1101">Chuan (Richard) Li</a> 和 <a href="https://github.com/sunway513">Peng Sun</a>。</li>
+<li>**GPU 硬件：**感谢 <a href="https://www.nextifynow.com/">Nextify</a> 提供 AMD Radeon AI PRO R9700 GPU server。</li>
+<li>**Octave KV 与 Radeon stack：**感谢 Neurothic.io 与 In Cloud Solutions 的 <a href="https://github.com/JartX">Miguel Ángel Hidalgo Mora</a> 创建 Octave KV（PR <code>#59774</code>），并与 <a href="https://github.com/dllehr-amd">Douglas Lehr</a> 共同撰写 AMD ROCm Octave KV 博客；感谢 Embedded LLM 的 <a href="https://github.com/wildwestoat">Yutthana Boonpalit</a> 完成 Strix Halo PR <code>#65696</code>；感谢 Embedded LLM 的 <a href="https://github.com/tjtanaa">Tun Jian Tan</a> 和 <a href="https://github.com/big-yellow-duck">Jeff Aw</a> 合入并维护 Radeon Octave stack 与 RDNA 4 支持。</li>
+<li><strong>其他 AMD ROCm、vLLM 与 Radeon 贡献者：</strong><a href="https://github.com/roberteg16">Robert Esclapez</a>、<a href="https://github.com/lijipeng787">Jipeng Li</a>、<a href="https://github.com/nemanjaudovic">nemanjaudovic</a>、<a href="https://github.com/zohaibm-amd">Zohaib Moti</a>、<a href="https://github.com/micah-wil">Micah Williamson</a>、<a href="https://github.com/mgehre-amd">Matthias Gehre</a>、<a href="https://github.com/AndreasKaratzas">Andreas Karatzas</a> 和 <a href="https://github.com/jamesETsmith">James E T Smith</a>。</li>
+<li>**开放模型与量化：**Qwen 与 <a href="https://github.com/dbirks">David Birks</a>。</li>
+</ul>
+<hr>
+<h2>附录：测量方法</h2>
+<h3>机器与软件</h3>
+<table>
+<thead>
+<tr>
+<th>机器</th>
+<th>GPU 与 memory</th>
+<th>Host CPU / RAM</th>
+<th>OS 与 kernel</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>2× R9700</strong></td>
+<td>2× Radeon AI PRO R9700（gfx1201，32 GB，每张 64 CU）</td>
+<td>Xeon w7-3565X，251.3 GiB</td>
+<td>Fedora 45，Linux <code>7.3.6</code></td>
+</tr>
+<tr>
+<td><strong>2× RX 7900 XTX</strong></td>
+<td>2× Radeon RX 7900 XTX（gfx1100，24 GB，每张 96 CU）</td>
+<td>Ryzen 7 9700X，61.4 GiB</td>
+<td>Ubuntu 26.04.1，Linux <code>7.0.0</code></td>
+</tr>
+<tr>
+<td><strong>Strix Halo</strong></td>
+<td>Radeon 8060S（gfx1151，40 CU，unified memory）</td>
+<td>Ryzen AI Max+ 395，124.9 GiB</td>
+<td>Fedora 44，Linux <code>7.2.13</code></td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>镜像与版本：</strong><code>vllm/vllm-openai-rocm:nightly</code>，index digest <code>sha256:46ec9cdee83e7dc01e7557d38f3e1923e149c93bd968446f8d3abf0c1de002c1</code>；vLLM <code>0.35.0rc1.dev342+gc0e35334b</code>；PyTorch <code>2.14.0+rocm10.1.0</code>、HIP <code>7.16.26385</code>、Triton <code>3.8.0+git669b31ac</code>、amd-aiter <code>0.1.30.post2</code>。所有主 server benchmark、backend trace、代码引用和行号都基于三台机器上未修改的同一镜像。硬件与 setup 测量使用较早的 <code>vLLM 0.35.0rc1.dev208+g9bf392079</code>。Strix Halo 的 <code>ROCM_OCTAVE</code> 支持在主镜像 commit 之后合入，因此本文 Octave 结果仅包含 R9700 和 RX 7900 XTX。</li>
+<li><strong>模型：</strong><code>Qwen/Qwen3.8-27B-FP8</code> @ <code>c3a462cc</code>；<code>dbirks/Qwen3.8-27B-W4A16-AutoRound</code> @ <code>1f05c441</code>，compressed-tensors、group size 128、symmetric。</li>
+<li>**Server flag：**全部机器使用 <code>--max-model-len 65536 --max-num-seqs 8 --max-num-batched-tokens 8192 --load-format safetensors --kernel-config.enable_rocm_segmented_attn_autotune=False</code>，并固定 model revision。R9700 额外使用 <code>--tensor-parallel-size 2 --gpu-memory-utilization 0.92 --kv-cache-dtype fp8</code>；RX 7900 XTX 使用 <code>--tensor-parallel-size 2 --gpu-memory-utilization 0.9</code> 和 16-bit KV cache；Strix Halo 使用 <code>--tensor-parallel-size 1 --gpu-memory-utilization 0.8</code> 和 16-bit KV cache。随机 prompt、trace 和容量实验关闭 prefix caching；GuideLLM 与 agent replay 开启。容量实验另加 <code>--kv-cache-memory-bytes 8589934592</code>。</li>
+<li>**随机 prompt：**每个 case 4 次 warmup、32 个测量请求、运行一次；256 output token、temperature 0、<code>--ignore-eos</code>；排除 warmup 与 health probe。Seed 为 <code>20260715</code>。</li>
+<li>**GuideLLM：**版本 <code>0.7.3</code>，seed <code>20260715</code>；八轮，每轮新增 2,048 prompt token、生成 512 output token；并发 1 和 8。</li>
+<li><strong>Agent replay：</strong><code>agentperf-local</code> 0.3.4，suite <code>agentperf-local-attached</code>；8 个任务共 168 轮，逐轮运行，context 65,536 token，temperature 0.7、top-p 0.8、top-k 20，严格使用记录的 output length；不执行 tool call；开启 prefix caching，每次运行独立 cache namespace；仅 R9700。</li>
+<li>**Backend 核验：**只有在该机器上实际运行自身 kernel 的 backend 才纳入结果；本文所有 backend/机器组合均通过。Strix Halo 上 <code>ROCM_RDNA_ATTN</code> 以自身 kernel 处理全部 prefill/decode，KV page 为 784 token；R9700 与 RX 7900 XTX 的 <code>ROCM_OCTAVE</code> 运行原生 kernel。</li>
+<li>**Kernel trace：**对 warmup 后的 32K、并发 1 运行执行 <code>rocprofv3 --kernel-trace</code>；端到端数据来自不带 profiler 的独立运行。</li>
+<li>**共享隔离实验：**直接调用 <code>ROCM_SEGMENTED_ATTN</code> kernel，对比 packed（<code>G = 6</code>）与 unpacked（<code>G = 1</code>），两者 tile 配置相同；5 次 warmup，10 次 GPU event timing 取中位数，并检查输出一致。硬件 cache counter 无法用于本次检查，因为早期镜像上 gfx1100 的 <code>rocprofv3 --pmc FETCH_SIZE</code> 会中止，所以依据 timing。</li>
+<li>**Memory bandwidth 探针：**512 MiB FP32 HIP read/copy test，大于 Infinity Cache；每台机器测一次，独立于 vLLM 镜像。</li>
+<li>**启动探针：**双 GPU 机器每次启动 server 后用 5 个 2K、并发 1 请求检查；若 TPOT 比该 backend 首次 probe 高约 20 ms，则重启。Probe 不计入结果；本文 server 均无需重启。</li>
+<li>**Segmented autotune：**所有实验关闭，两个镜像的默认值也都是关闭。RX 7900 XTX 的早期镜像上，开启会让启动时间从 97 s 增到 589 s（+492 s），而 steady-state 32K TPOT 几乎不变（19.18 → 19.12 ms）。</li>
+</ul>
+<h3>完整随机 Prompt 矩阵</h3>
+<p>每个 cell 为 <code>TPOT (ms) / TTFT (s) / output throughput (tok/s)</code>。</p>
+<details><summary><strong>2× R9700（gfx1201）</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>Prompt</th>
+<th>C1</th>
+<th>C2</th>
+<th>C4</th>
+<th>C8</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ROCM_ATTN</code></td>
+<td>2K</td>
+<td>40.7 / 0.54 / 23.4</td>
+<td>44.2 / 0.85 / 42.2</td>
+<td>47.1 / 1.79 / 74.1</td>
+<td>53.1 / 2.84 / 124.9</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>108.4 / 14.54 / 6.1</td>
+<td>141.3 / 22.96 / 8.7</td>
+<td>264.3 / 34.46 / 10.0</td>
+<td>513.3 / 47.59 / 11.4</td>
+</tr>
+<tr>
+<td><code>TRITON_ATTN</code></td>
+<td>2K</td>
+<td>37.1 / 0.54 / 25.6</td>
+<td>40.7 / 0.85 / 45.6</td>
+<td>43.4 / 1.79 / 79.6</td>
+<td>49.7 / 2.83 / 131.8</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>38.0 / 10.78 / 12.5</td>
+<td>62.3 / 16.11 / 16.0</td>
+<td>125.4 / 22.20 / 18.9</td>
+<td>269.9 / 29.25 / 20.8</td>
+</tr>
+<tr>
+<td><code>ROCM_SEGMENTED_ATTN</code></td>
+<td>2K</td>
+<td>36.7 / 0.54 / 25.9</td>
+<td>40.0 / 0.85 / 46.3</td>
+<td>44.1 / 1.50 / 80.4</td>
+<td>49.3 / 2.82 / 132.8</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>38.1 / 10.41 / 12.7</td>
+<td>61.8 / 15.58 / 16.3</td>
+<td>124.3 / 21.53 / 19.2</td>
+<td>265.3 / 28.29 / 21.3</td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td>2K</td>
+<td>37.9 / 0.54 / 25.1</td>
+<td>41.7 / 0.85 / 44.5</td>
+<td>44.7 / 1.78 / 77.7</td>
+<td>51.2 / 2.74 / 129.6</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>42.4 / 9.74 / 12.4</td>
+<td>66.2 / 14.56 / 16.3</td>
+<td>129.6 / 19.42 / 19.5</td>
+<td>269.9 / 25.00 / 21.8</td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code></td>
+<td>2K</td>
+<td>37.9 / 0.54 / 25.1</td>
+<td>40.9 / 0.85 / 45.3</td>
+<td>43.8 / 1.79 / 79.1</td>
+<td>49.9 / 2.83 / 131.6</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>38.5 / 9.64 / 13.2</td>
+<td>60.2 / 14.39 / 17.2</td>
+<td>117.7 / 19.81 / 20.5</td>
+<td>246.5 / 26.19 / 23.0</td>
+</tr>
+</tbody></table>
+</details>
+
+<details><summary><strong>2× RX 7900 XTX（gfx1100）</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>Prompt</th>
+<th>C1</th>
+<th>C2</th>
+<th>C4</th>
+<th>C8</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ROCM_ATTN</code></td>
+<td>2K</td>
+<td>21.7 / 1.03 / 39.0</td>
+<td>26.2 / 1.58 / 61.9</td>
+<td>29.1 / 3.36 / 95.0</td>
+<td>45.9 / 5.40 / 119.7</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>93.2 / 20.98 / 5.7</td>
+<td>165.1 / 25.16 / 7.6</td>
+<td>308.0 / 37.08 / 8.9</td>
+<td>560.1 / 72.17 / 9.3</td>
+</tr>
+<tr>
+<td><code>TRITON_ATTN</code></td>
+<td>2K</td>
+<td>17.0 / 1.02 / 47.8</td>
+<td>21.4 / 1.57 / 72.8</td>
+<td>24.6 / 3.34 / 106.4</td>
+<td>41.5 / 5.37 / 128.4</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>18.6 / 19.43 / 10.6</td>
+<td>60.5 / 29.15 / 11.5</td>
+<td>181.5 / 38.57 / 12.1</td>
+<td>422.4 / 58.13 / 12.2</td>
+</tr>
+<tr>
+<td><code>ROCM_SEGMENTED_ATTN</code></td>
+<td>2K</td>
+<td>17.0 / 1.02 / 47.7</td>
+<td>21.7 / 1.57 / 72.1</td>
+<td>24.7 / 3.34 / 106.3</td>
+<td>41.6 / 5.38 / 128.1</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>19.2 / 18.97 / 10.7</td>
+<td>61.3 / 28.54 / 11.6</td>
+<td>196.7 / 38.58 / 11.5</td>
+<td>421.6 / 58.07 / 12.2</td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td>2K</td>
+<td>17.4 / 1.02 / 47.0</td>
+<td>22.2 / 1.57 / 70.8</td>
+<td>25.4 / 3.33 / 104.3</td>
+<td>42.6 / 5.27 / 127.0</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>19.7 / 20.18 / 10.2</td>
+<td>63.4 / 30.25 / 11.0</td>
+<td>188.1 / 40.35 / 11.6</td>
+<td>438.6 / 60.30 / 11.8</td>
+</tr>
+<tr>
+<td><code>ROCM_OCTAVE</code></td>
+<td>2K</td>
+<td>17.4 / 1.03 / 46.7</td>
+<td>22.0 / 1.58 / 71.2</td>
+<td>26.9 / 2.85 / 105.3</td>
+<td>41.9 / 5.31 / 128.1</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>19.4 / 19.12 / 10.6</td>
+<td>61.2 / 28.58 / 11.6</td>
+<td>179.6 / 37.67 / 12.3</td>
+<td>443.1 / 49.26 / 12.6</td>
+</tr>
+</tbody></table>
+</details>
+
+<details><summary><strong>Strix Halo（gfx1151）</strong></summary>
+
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>Prompt</th>
+<th>C1</th>
+<th>C2</th>
+<th>C4</th>
+<th>C8</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ROCM_ATTN</code></td>
+<td>2K</td>
+<td>77.8 / 5.03 / 10.3</td>
+<td>89.1 / 7.76 / 16.8</td>
+<td>110.7 / 25.32 / 19.1</td>
+<td>181.6 / 45.56 / 22.3</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>137.1 / 182.86 / 1.18</td>
+<td>665.0 / 254.14 / 1.21</td>
+<td>1,917.8 / 317.64 / 1.27</td>
+<td>4,624.9 / 484.25 / 1.23</td>
+</tr>
+<tr>
+<td><code>TRITON_ATTN</code></td>
+<td>2K</td>
+<td>75.6 / 5.42 / 10.4</td>
+<td>90.7 / 8.35 / 16.3</td>
+<td>116.3 / 27.29 / 18.0</td>
+<td>195.1 / 49.11 / 20.7</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>103.0 / 397.90 / 0.60</td>
+<td>989.6 / 576.51 / 0.62</td>
+<td>3,860.3 / 649.42 / 0.63</td>
+<td>8,932.1 / 942.52 / 0.64</td>
+</tr>
+<tr>
+<td><code>ROCM_SEGMENTED_ATTN</code></td>
+<td>2K</td>
+<td>74.1 / 4.57 / 10.9</td>
+<td>85.6 / 7.07 / 17.7</td>
+<td>107.4 / 24.16 / 19.9</td>
+<td>174.9 / 43.59 / 23.2</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>82.9 / 154.40 / 1.46</td>
+<td>413.5 / 240.45 / 1.48</td>
+<td>1,510.3 / 288.57 / 1.52</td>
+<td>3,622.9 / 406.96 / 1.54</td>
+</tr>
+<tr>
+<td><code>ROCM_AITER_UNIFIED_ATTN</code></td>
+<td>2K</td>
+<td>75.0 / 4.63 / 10.8</td>
+<td>87.4 / 7.14 / 17.4</td>
+<td>109.9 / 24.68 / 19.4</td>
+<td>178.5 / 44.58 / 22.7</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>85.3 / 156.04 / 1.44</td>
+<td>411.5 / 230.93 / 1.52</td>
+<td>1,492.1 / 272.86 / 1.57</td>
+<td>3,547.8 / 384.99 / 1.59</td>
+</tr>
+<tr>
+<td><code>ROCM_RDNA_ATTN</code></td>
+<td>2K</td>
+<td>73.7 / 4.55 / 11.0</td>
+<td>85.8 / 7.50 / 17.4</td>
+<td>106.6 / 23.71 / 20.1</td>
+<td>182.0 / 45.53 / 22.3</td>
+</tr>
+<tr>
+<td></td>
+<td>32K</td>
+<td>82.1 / 150.71 / 1.49</td>
+<td>391.9 / 225.09 / 1.58</td>
+<td>1,408.4 / 267.79 / 1.63</td>
+<td>3,482.4 / 360.53 / 1.64</td>
+</tr>
+</tbody></table>
+</details>
+
+<h2>资料来源</h2>
+<ol>
+<li><a href="https://rocm.blogs.amd.com/software-tools-optimization/octave-kv/README.html">ROCm Blog：Octave KV: A Native 3-bit KV Cache for AMD GPUs in vLLM</a>。</li>
+<li><code>vllm-project/vllm</code> @ <code>c0e35334</code>：<code>vllm/platforms/rocm.py</code>、segmented attention、RDNA attention、Octave 相关实现。</li>
+<li><code>ROCm/aiter</code> @ <code>0.1.30.post2</code>：unified attention 实现和 gfx1201 配置。</li>
+<li><a href="https://github.com/vllm-project/vllm/pull/60418">vLLM PR #60418</a>：gfx1100/gfx1201 的 <code>TRITON_ATTN</code> 调优与默认优先级。</li>
+<li><a href="https://github.com/vllm-project/vllm/pull/69521">vLLM PR #69521</a>：gfx115x 宽 head 的 16-token tile。</li>
+<li><a href="https://github.com/vllm-project/vllm/pull/67445">vLLM PR #67445</a>：gfx1150–gfx1153 的 <code>ROCM_RDNA_ATTN</code> 与默认优先级。</li>
+<li><a href="https://github.com/vllm-project/vllm/pull/59132">vLLM PR #59132</a>：面向 RDNA 3、3.5、4 的 <code>ROCM_SEGMENTED_ATTN</code>。</li>
+<li><a href="https://github.com/vllm-project/vllm/pull/63383">vLLM PR #63383</a>：gfx1151 单次 launch decode attention；另见 <a href="https://github.com/vllm-project/vllm/pull/67344">PR #67344</a>。</li>
+<li><a href="https://github.com/vllm-project/vllm/pull/59774">vLLM PR #59774</a>：RDNA 3 原生 3-bit <code>ROCM_OCTAVE</code> KV cache。</li>
+<li><a href="https://github.com/vllm-project/vllm/pull/67844">vLLM PR #67844</a> 与 <a href="https://github.com/vllm-project/vllm/pull/70859">PR #70859</a>：RDNA 4 原生 <code>ROCM_OCTAVE</code> 与构建修复。</li>
+<li><a href="https://github.com/vllm-project/vllm/pull/65696">vLLM PR #65696</a>：Strix Halo 原生 <code>ROCM_OCTAVE</code>。</li>
+<li>2026-12-06/07 的硬件与 setup 测量：三台机器的 memory bandwidth probe、segmented autotune 启动时间、PMC counter 检查和 R9700 慢启动分析。</li>
+<li><a href="https://rocm.docs.amd.com/projects/HIP/en/develop/how-to/hip_rtc.html#cu-mode-vs-wgp-mode">AMD HIP 文档：CU mode vs WGP mode</a>。RDNA GPU 上，一个 work group 运行在一个 CU（CU mode）或一对 CU（WGP mode）上。</li>
+</ol>
+<p>AMD、AMD Arrow logo、Radeon、RDNA、Ryzen、ROCm、Infinity Cache 及其组合是 Advanced Micro Devices, Inc. 的商标。其他产品名仅用于识别，也可能是其各自所有者的商标。</p>
+<hr>
+<p>英文原文：<a href="https://vllm.ai/blog/2026-12-14-radeon-attention">Split, Share, Compress: How vLLM Attention Backends Read the KV Cache on AMD Radeon</a></p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
