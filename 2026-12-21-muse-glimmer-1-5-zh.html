@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Muse Glimmer 1.5 在 vLLM 上从 DGX Spark、RTX 5090 扩展至 NVIDIA 与 AMD 数据中心 GPU 的部署、DFlash2 推测解码与性能。">
+  <title>Muse Glimmer 1.5 登陆 vLLM：从 DGX Spark 到数据中心</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>Muse Glimmer 1.5 登陆 vLLM：从 DGX Spark 到数据中心</h1>
+        <p class="original-title">Muse Glimmer 1.5 on vLLM: From DGX Spark to the Datacenter</p>
+        <div class="meta">
+          <span>作者：vLLM Team and Inferact</span>
+          <span>发布日期：2026-12-21</span>
+          <a href="https://vllm.ai/blog/2026-12-21-muse-glimmer-1-5">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><img src="assets/2026-12-21-muse-glimmer-1-5/architecture.png" alt="Muse Glimmer 1.5 架构：296 亿参数、100 万 token 上下文；每 3 层滑动窗口注意力后接 1 层全局注意力，共重复 13 次，合计 52 层。" loading="lazy"><p><em>Muse Glimmer 1.5 在 vLLM 上的架构：296 亿参数、100 万 token 上下文；每 3 层滑动窗口注意力后接 1 层全局注意力，共重复 13 次，合计 52 层。</em></p><p>Meta 发布了 <a href="https://research.meta.ai/blog/muse-glimmer-1-5">Muse Glimmer 1.5</a>。这是一款面向智能体任务与编程、可在单张 GPU 上运行的 30B 多模态模型；vLLM 从发布首日即提供支持。它延续 Muse Glimmer 1.0 的高效架构，同时显著提升了能力。Meta 报告称，在 <code>xhigh</code> 推理强度下，该模型在 <strong>DeepSWE v1.1 得分 74.1</strong>、在 <strong>AutomationBench-AA 得分 65.0</strong>、在 <strong>OSWorld v2.1 得分 32.1</strong>；按 Meta 的说法，这类表现此前通常只有数千亿参数模型才能达到。Glimmer 还用更短的推理轨迹和更少的工具调用完成任务，因此生成的 token 更少。它能够读取图像与视频，允许把推理强度设为 <code>low</code> 到 <code>xhigh</code>，并支持最长 100 万 token 的上下文。Meta 以 Apache 2.0 许可证发布 BF16 和两种 4-bit checkpoint；每种 checkpoint 都配有用于推测解码（speculative decoding）的 DFlash2 drafter。</p><p>无论希望把 Muse Glimmer 1.5 部署在哪里，vLLM 都能提供服务：既可在 NVIDIA DGX Spark 或 GeForce RTX 5090 上本地运行，也可扩展到 NVIDIA 与 AMD 数据中心 GPU。所有平台使用同一套 OpenAI 兼容 API，并一致支持工具调用、推理内容解析和 DFlash2 推测解码。</p><h2 id="section-1">概要</h2><ul><li><strong>DGX Spark 与 RTX 5090 上的本地 AI。</strong> NVFP4 checkpoint（17.4 GB）及其 DFlash2 drafter（1.9 GB）可以同时装入一张 32 GB RTX 5090，并为 KV cache 留出空间。单用户场景中，vLLM 在 RTX 5090 上的 decode 速度达到 <strong>413.5 token/s</strong>，在 DGX Spark 上达到 <strong>64.7 token/s</strong>。</li><li><strong>扩展到 NVIDIA 与 AMD 数据中心 GPU。</strong> 在 128 个并发请求下，单张 GB300 的输出吞吐为 <strong>9,919 token/s</strong>，GB200 为 8,805 token/s，AMD Instinct MI355X 为 <strong>5,072 token/s</strong>。</li><li><strong>随负载自适应的 DFlash2。</strong> GB300 单用户场景中，Glimmer 每个 verification step 平均前进 4.7 个 token（31 次运行的中位数）。随着 batch 增大，vLLM 会减少每个请求核验的 draft token 数，从 15 个逐步降至 3 个。</li><li><strong>AMD 上的 MXFP4。</strong> 在 MI355X 上，vLLM 会在加载时把 NVFP4 checkpoint 的前馈网络层转换为 MXFP4，随后由 AITER 使用 MXFP4 kernel 执行。</li></ul><p>我们提供包含 Muse Glimmer 1.5 支持的 Docker 镜像：NVIDIA 平台（x86_64 与 arm64）使用 <code>vllm/vllm-openai:muse-glimmer-15</code>，AMD 平台使用 <code>vllm/vllm-openai-rocm:muse-glimmer-15</code>。在 NVIDIA Blackwell 数据中心 GPU 上运行：</p><pre><code class="language-bash">docker run --gpus all --ipc=host -p 8000:8000 \
+  -v ~/.cache/huggingface:/root/.cache/huggingface \
+  vllm/vllm-openai:muse-glimmer-15 meta-models/Muse-Glimmer-1.5-30B-NVFP4 \
+  --max-model-len auto --max-num-seqs 128 --generation-config auto \
+  --enable-auto-tool-choice --tool-call-parser muse_glimmer --reasoning-parser muse_glimmer \
+  --speculative-config &#x27;{&quot;method&quot;: &quot;dflash&quot;, &quot;model&quot;: &quot;meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant&quot;, &quot;num_speculative_tokens&quot;: 15, &quot;num_speculative_tokens_per_batch_size&quot;: [[1, 7, 15], [8, 31, 7], [32, 128, 3]]}&#x27;</code></pre><p>DGX Spark 的 CPU 与 GPU 共享内存，因此需要限制 vLLM 使用的内存比例：</p><pre><code class="language-bash">docker run --gpus all --ipc=host -p 8000:8000 \
+  -v ~/.cache/huggingface:/root/.cache/huggingface \
+  vllm/vllm-openai:muse-glimmer-15 meta-models/Muse-Glimmer-1.5-30B-NVFP4 \
+  --max-model-len auto --max-num-seqs 64 --gpu-memory-utilization 0.7 --generation-config auto \
+  --kernel-config &#x27;{&quot;linear_backend_per_quant&quot;: {&quot;nvfp4_w4a16&quot;: &quot;humming&quot;}}&#x27; \
+  --enable-auto-tool-choice --tool-call-parser muse_glimmer --reasoning-parser muse_glimmer \
+  --speculative-config &#x27;{&quot;method&quot;: &quot;dflash&quot;, &quot;model&quot;: &quot;meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant&quot;, &quot;num_speculative_tokens&quot;: 15, &quot;num_speculative_tokens_per_batch_size&quot;: [[1, 3, 15], [4, 15, 7], [16, 31, 3], [32, 64, 2]]}&#x27;</code></pre><p>在 AMD Instinct MI355X 或 MI350X 上运行：</p><pre><code class="language-bash">docker run --device=/dev/kfd --device=/dev/dri --group-add video --ipc=host -p 8000:8000 \
+  -v ~/.cache/huggingface:/root/.cache/huggingface \
+  -e VLLM_ROCM_USE_AITER=1 \
+  vllm/vllm-openai-rocm:muse-glimmer-15 meta-models/Muse-Glimmer-1.5-30B-NVFP4 \
+  --max-model-len auto --max-num-seqs 128 --generation-config auto \
+  --attention-backend ROCM_AITER_FA \
+  --quantization-config &#x27;{&quot;targets&quot;: {&quot;model.layers.*.mlp.*&quot;: &quot;mxfp4&quot;}}&#x27; \
+  --kernel-config &#x27;{&quot;linear_backend_per_quant&quot;: {&quot;mxfp4&quot;: &quot;aiter&quot;}}&#x27; \
+  --enable-auto-tool-choice --tool-call-parser muse_glimmer --reasoning-parser muse_glimmer \
+  --speculative-config &#x27;{&quot;method&quot;: &quot;dflash&quot;, &quot;model&quot;: &quot;meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant&quot;, &quot;num_speculative_tokens&quot;: 15, &quot;num_speculative_tokens_per_batch_size&quot;: [[1, 3, 15], [4, 9, 7], [10, 128, 3]]}&#x27;</code></pre><p>发布镜像包含 <a href="https://github.com/vllm-project/vllm/pull/75696">Glimmer 支持</a>与 <a href="https://github.com/vllm-project/vllm/pull/76086">decoder 优化</a>。其他配置请参阅 <a href="https://recipes.vllm.ai/meta-models/Muse-Glimmer-1.5-30B">vLLM recipe</a>。</p><h2 id="section-2">模型架构</h2><p>Muse Glimmer 1.5 延续了 Muse Glimmer 1.0 的架构。</p><table><thead><tr><th>项目</th><th>细节</th></tr></thead><tbody><tr><td><strong>参数量</strong></td><td>296 亿，其中包含一个用于图像与视频的 18 亿参数 ViT-G/14 encoder</td></tr><tr><td><strong>层数</strong></td><td>52 层：3 层滑动窗口注意力（2,048 token）加 1 层全局注意力，重复 13 次</td></tr><tr><td><strong>注意力</strong></td><td>32 个 query head、2 个 KV head，并在 attention output 上使用一个可学习 gate</td></tr><tr><td><strong>上下文</strong></td><td>100 万 token</td></tr><tr><td><strong>Checkpoint</strong></td><td>BF16、NVFP4 与 INT4，均配有 DFlash2 drafter；vLLM 当前支持服务 BF16 与 NVFP4</td></tr></tbody></table><p>只有 13 个全局注意力层需要保留覆盖完整上下文的 key 和 value，并且每层仅有 2 个 KV head，因此长上下文的 KV cache 成本仍然较低。Meta 报告称，NVFP4 权重加上容纳完整 100 万 token 上下文的 4-bit KV cache，总共约占 22 GiB。</p><h2 id="section-3">在 vLLM 中服务 Muse Glimmer 1.5</h2><p><strong>DFlash2 推测解码。</strong> 一个小型 DFlash2 drafter 读取 Glimmer 的 hidden state，一次提出 15 个 draft token。Glimmer 在一次 forward pass 中核验全部 token，保留其中正确的前缀，再追加目标模型自己生成的一个 token。对单用户而言，每个请求核验 15 个 draft token 的成本很低；但在 128 个并发请求下，这意味着每个 step 要处理 2,048 个 position。vLLM 的 <code>num_speculative_tokens_per_batch_size</code> 会随着 batch 增大而减少每个请求的核验数量，使 DFlash2 在不同负载下都能取得合适的收益。</p><img src="assets/2026-12-21-muse-glimmer-1-5/verification.png" alt="GB200、GB300 与 RTX 5090 上，每个请求随 batch size 变化而核验的 draft token 数。" loading="lazy"><p><em>图 1：GB200、GB300 与 RTX 5090 上，每个请求核验的 draft token 数量。batch size 1–7 时核验 15 个，8–31 时核验 7 个，32–128 时核验 3 个。DGX Spark 与 MI355X 使用各自的调度方案，见前文命令。</em></p><p><strong>更精简的 decoder。</strong> 大部分优化工作集中在 decoder 本身：</p><ul><li><strong>减少 kernel 数量并进行融合。</strong> query、key、value 与 gate projection 合并为一次矩阵乘法；归一化、旋转位置编码（RoPE）、attention gate 与 NVFP4 量化也分别与相邻操作融合。</li><li><strong>无需 <code>torch.compile</code> 的 graph replay。</strong> vLLM 不编译模型，而是把每个 decode step 作为一个 CUDA graph 或 HIP graph 重放。在 MI355X 上，worker 启动时间由 96 秒降至 39 秒。</li></ul><p>相较于使用相同 DFlash2 调度的<a href="https://github.com/vllm-project/vllm/commit/5abeebdb5b181f4c625f00d58ae0cabb58c179d0">上游 vLLM</a>，这些 decoder 改动使 GB200 的单用户 decode 性能提升 29%，GB300 提升 22%；在 128 个并发请求下，两者吞吐分别提升 14% 和 17%。</p><p><strong>推理内容、工具调用与视频。</strong> <code>muse_glimmer</code> parser 会把 Glimmer 的推理内容与最终回答分开，并以结构化 <code>tool_calls</code> 返回工具调用。vLLM 按照 Glimmer 自身 processor 的方式采样视频帧，因此无需额外 flag 即可处理视频。</p><h2 id="section-4">性能</h2><p>我们在每种系统上分别使用单张 GPU，以相同的一组编程与数学 prompt 进行测试。测试启用 DFlash2，推理强度设为 <code>medium</code>，输出上限为 1,024 token；五种系统均服务 NVFP4 checkpoint。</p><table><thead><tr><th>GPU</th><th>单用户 decode</th><th>32 请求，总吞吐</th><th>64 请求，总吞吐</th><th>128 请求，总吞吐</th></tr></thead><tbody><tr><td>GB200</td><td>838.9</td><td>4,995</td><td>7,291</td><td>8,805</td></tr><tr><td>GB300</td><td>804.3</td><td>5,850</td><td>7,728</td><td>9,919</td></tr><tr><td>MI355X（MLP 使用 MXFP4）</td><td>548.1</td><td>3,091</td><td>3,956</td><td>5,072</td></tr><tr><td>DGX Spark</td><td>64.7</td><td>393</td><td>492</td><td>—</td></tr><tr><td>RTX 5090</td><td>413.5</td><td>1,454</td><td>—</td><td>—</td></tr></tbody></table><p><em>单位为输出 token/s 的中位数。第一列测量首 token 之后的 decode 速度；其余列统计所有请求的总输出吞吐，其中包含处理 prompt 的时间。RTX 5090 的功耗上限设为 400 W。</em></p><iframe src="assets/2026-12-21-muse-glimmer-1-5/interactive/throughput.html" title="Muse Glimmer 1.5 在不同 GPU 与并发数下的单用户 decode 速度和聚合输出吞吐" style="width:100%;height:690px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe><p><a href="assets/2026-12-21-muse-glimmer-1-5/interactive/throughput.html">单独打开本地交互图</a> · <a href="assets/2026-12-21-muse-glimmer-1-5/throughput.csv">下载本地 CSV 数据</a></p><p><em>图 2：单张 GPU 上，聚合输出吞吐与单用户 decode 速度之间的关系；每个点对应一个并发档位。可以选择 GPU 和并发请求数，也可以展开完整数据表。</em></p><img src="assets/2026-12-21-muse-glimmer-1-5/throughput-fallback.png" alt="Muse Glimmer 1.5 吞吐交互图的静态备用图。" loading="lazy"><p><em>静态备用图；交互控件不可用时可参考。</em></p><p><strong>桌面端。</strong> 单张 RTX 5090 可以同时服务 16 个请求，每个请求约 120 token/s；DGX Spark 在 64 个并发请求下的聚合吞吐为 492 token/s。</p><p><strong>数据中心。</strong> 单张 GB300 面向单用户时可达到 804 token/s。在 64 个并发请求下，每个用户仍可获得 213 token/s，聚合吞吐达到 7,728 token/s。</p><p><strong>准确率。</strong> 对 GPQA Diamond 的 198 道题目重复评测五次后，Glimmer 在 GB200、GB300 与 MI355X 上的得分分别为 87.6%、88.0% 和 87.1%。</p><h2 id="section-5">使用方法</h2><p>服务端提供 OpenAI 兼容 API。对于编程与工具调用，Meta 建议使用 <code>high</code> 或 <code>xhigh</code> 推理强度：</p><pre><code class="language-python">from openai import OpenAI
+
+client = OpenAI(base_url=&quot;http://localhost:8000/v1&quot;, api_key=&quot;EMPTY&quot;)
+response = client.chat.completions.create(
+    model=client.models.list().data[0].id,
+    messages=[{
+        &quot;role&quot;: &quot;user&quot;,
+        &quot;content&quot;: (
+            &quot;My dashboard counts a $120 annual subscription as $120 per month. &quot;
+            &quot;Write a Python function that returns the monthly cost in cents, &quot;
+            &quot;with a regression test for this case.&quot;
+        ),
+    }],
+    reasoning_effort=&quot;high&quot;,
+    temperature=1.0,
+    top_p=0.95,
+    extra_body={&quot;top_k&quot;: 64},
+)
+print(response.choices[0].message.content)</code></pre><p>如需向 Glimmer 提供工具，请通过 <code>tools</code> 传入工具 schema；模型会在 <code>message.tool_calls</code> 中返回函数调用。</p><h2 id="section-6">致谢</h2><p>感谢 Meta 团队发布 Muse Glimmer 1.5 及其 DFlash2 drafter；感谢 FlashInfer 与 AITER 团队提供本次支持所依赖的 kernel；也感谢 vLLM 社区，包括把 <a href="https://github.com/vllm-project/vllm/pull/75696">Glimmer 支持</a>带入 vLLM 的贡献者。</p>
+        <p class="footer-note">本文为英文原文的简体中文翻译。产品名、命令、API 参数、量化格式与性能数字按原文保留。</p>
+      </div>
+    </article>
+    <aside class="toc"><strong>目录</strong><ol><li><a href="#section-1">概要</a></li><li><a href="#section-2">模型架构</a></li><li><a href="#section-3">在 vLLM 中服务 Muse Glimmer 1.5</a></li><li><a href="#section-4">性能</a></li><li><a href="#section-5">使用方法</a></li><li><a href="#section-6">致谢</a></li></ol></aside>
+  </main>
+</body>
+</html>

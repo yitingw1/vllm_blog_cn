@@ -14,6 +14,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 
 ## 文章
 
+- [Muse Glimmer 1.5 登陆 vLLM：从 DGX Spark 到数据中心](2026-12-21-muse-glimmer-1-5-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-21-muse-glimmer-1-5)）
 - [别让一张 NPU 拖慢整个 MoE 集群：深入 vLLM Ascend 异步 EPLB](2026-12-18-vllm-ascend-eplb-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-18-vllm-ascend-eplb)）
 - [在任意 NVIDIA GPU 组合上走向零不匹配强化学习](2026-12-18-zero-mismatch-gb200-h200-deepseek-v41-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41)）
 - [在 AMD Instinct MI355X 上使用 vLLM 多节点 P/D 分离推理扩展 Kimi K3.1 Pro](2026-12-16-kimi-k31-pro-di-mi355x-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-16-kimi-k31-pro-di-mi355x)）
