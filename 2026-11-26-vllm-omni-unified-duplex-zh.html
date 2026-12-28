@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="vLLM-Omni 全双工对话：从流式回复走向持续交互">
+  <title>vLLM-Omni 全双工对话：从流式回复走向持续交互</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>vLLM-Omni 全双工对话：从流式回复走向持续交互</h1>
+        <p class="original-title">Full-Duplex Conversations with vLLM-Omni</p>
+        <div class="meta">
+          <span>作者：natureofnature、Sy0307、amy-why-3459、chickeyton、linyueqian、psv666、NumberWan</span>
+          <span>发布日期：2026-11-26</span>
+          <a href="https://vllm.ai/blog/2026-11-26-vllm-omni-unified-duplex">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 11 月 26 日</p>
+<p><img src="assets/2026-11-26-vllm-omni-unified-duplex/unified-duplex-architecture.png" alt="vLLM-Omni 全双工对话架构"></p>
+<p>设想一下：你让语音助手解释摄像头里看到的东西。画面中同时有一架飞机和一只鸟。你问：“上面那个是什么？”助手开始描述飞机。回答说到一半，你插话道：“我指的是左边那只鸟。那是鹰吗？”</p>
+<p>在半双工语音交互中，你与助手轮流说话。全双工连接则允许你的纠正在关于飞机的回答仍在播放时就抵达服务器。在 vLLM-Omni 中，Qwen3-Omni 这类轮次式模型会在下一次回复中使用这条纠正；MiniCPM-o 4.5 这类原生双工模型则能在回答过程中处理它，转而描述那只鸟，或者暂停下来继续聆听。</p>
+<iframe src="assets/2026-11-26-vllm-omni-unified-duplex/interactive/interaction.html" title="Chat Completions、轮次式执行与原生双工如何处理用户纠正" style="width:100%;height:820px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-11-26-vllm-omni-unified-duplex/interaction-fallback.png" alt="图 1 交互对比静态备用图"></p></details>
+
+<p><em>图 1：Chat Completions 通过第二个请求接收纠正；两条双工时间线展示 Qwen3-Omni 与 MiniCPM 如何在回答过程中处理同一条纠正。<a href="assets/2026-11-26-vllm-omni-unified-duplex/interactive/interaction.html">单独打开本地交互对比</a>。</em></p>
+<h2>要点速览</h2>
+<ul>
+<li>使用 MiniCPM-o 4.5 时，助手回答期间，你可以继续说话并移动摄像头。模型会自行决定继续说，还是停下来听。</li>
+<li>原生双工模型会把新输入并入正在进行的计算；轮次式模型则根据已经提交的输入和对话历史构建每次回复。在 Qwen3-Omni 快速上手示例中，Server VAD 检测到你重新开始说话后，Web 客户端会停止播放当前回答。</li>
+<li>MiniCPM-o 4.5 与 Qwen3-Omni 快速上手示例使用同一个 Web 客户端，分别展示两种执行模式。</li>
+</ul>
+<h2>从流式回复走向持续交互</h2>
+<p>使用 <strong>Chat Completions</strong> 时，每个 <code>POST /v1/chat/completions</code> 请求都会固定该次回复的输入。设置 <code>stream: true</code> 后，你可以边生成边听到回复。若要告诉模型自己指的是另一个物体，客户端可以在第一次回复仍在播放时发送第二个请求，其中包含新画面、纠正内容，以及模型需要的早期消息。</p>
+<p><strong>双工会话（duplex session）</strong> 会在一条 WebSocket 上持续打开两个方向。服务器向客户端返回音频时，客户端仍然可以继续发送摄像头画面与麦克风音频。</p>
+<p><strong>轮次式执行。</strong> Server VAD 检测到用户开始说话时，Qwen3-Omni Web 客户端会停止播放关于飞机的回答。用户停顿后，服务器提交这一轮输入，并根据纠正内容和对话历史启动新的推理请求。在整个过程中，客户端仍处于同一会话。</p>
+<p><strong>原生双工。</strong> MiniCPM-o 4.5 在生成语音的同时处理新摄像头画面和用户语音。Haru、Nemotron VoiceChat 与 PersonaPlex 也能一边生成自己的音频，一边处理传入音频。</p>
+<iframe src="assets/2026-11-26-vllm-omni-unified-duplex/interactive/interfaces.html" title="接口、交互模式与模型执行路径" style="width:100%;height:720px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-11-26-vllm-omni-unified-duplex/interfaces-fallback.png" alt="图 2 接口与执行路径静态备用图"></p></details>
+
+<p><em>图 2：接口、交互模式与模型执行是彼此独立的层。选择一条路径可以高亮对应的模型配置。<a href="assets/2026-11-26-vllm-omni-unified-duplex/interactive/interfaces.html">单独打开本地交互图</a>。</em></p>
+<p>客户端通过 <code>/v1/realtime?duplex=1</code> 或它的别名 <code>/v1/duplex</code>，使用 WebSocket 建立连接。双工协议沿用 OpenAI Realtime 的事件名称，同时扩展了视频输入、会话恢复和播放状态上报。</p>
+<p>每个模型通过 <a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/serving/realtime_duplex_api.md"><code>session.capabilities</code></a> 声明自己支持的操作。</p>
+<h2>会话 runtime 架构</h2>
+<p>API Server 把摄像头画面与麦克风音频转发到 session runtime，由它把这些输入与模型输出排入正确顺序。</p>
+<p>MiniCPM、AURA 与 Qwen3-Omni 会把生成拆成多个 serving stage：</p>
+<ul>
+<li><strong>Thinker</strong> 解释输入并生成回复内容；</li>
+<li><strong>Talker</strong> 生成语音 token；</li>
+<li><strong>Code2Wav</strong> 把语音 token 解码成 PCM 音频采样；</li>
+<li>AURA v2 在 Thinker 之前运行 Qwen3-ASR；</li>
+<li>Haru 则把 backbone、audio head 与 codec 放在同一个 serving stage 中。</li>
+</ul>
+<iframe src="assets/2026-11-26-vllm-omni-unified-duplex/interactive/architecture.html" title="实时双工会话的通信、会话协调与模型执行架构" style="width:100%;height:820px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-11-26-vllm-omni-unified-duplex/architecture-fallback.png" alt="图 3 会话 runtime 架构静态备用图"></p></details>
+
+<p><em>图 3：沿输入和输出路径前进，或者选择组件查看其职责。<a href="assets/2026-11-26-vllm-omni-unified-duplex/interactive/architecture.html">单独打开本地交互架构图</a>。</em></p>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>API Server</strong></td>
+<td>读取并验证 WebSocket 消息，把消息转换成命令，渲染传出的事件，并管理连接附着与重放信息。</td>
+</tr>
+<tr>
+<td><strong>EngineClient</strong></td>
+<td>向应用暴露会话句柄，协调打开、关闭和恢复操作，提交命令，并把每个会话的事件传递给使用者。</td>
+</tr>
+<tr>
+<td><strong><a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/design/fullduplex.md#architecture">Duplex Orchestrator</a></strong></td>
+<td>执行会话准入、排列会话工作、协调回复和播放状态，并通过 stage 机制提交模型任务。</td>
+</tr>
+<tr>
+<td><strong>模型插件</strong></td>
+<td>准备模型输入、声明能力并解释模型输出，例如 MiniCPM 的 <code>LISTEN</code> / <code>SPEAK</code> 决策。</td>
+</tr>
+<tr>
+<td><strong>模型 stage</strong></td>
+<td>编码输入、执行生成、在支持时保留模型计算状态，并输出文本、codec token 或 PCM 音频。</td>
+</tr>
+</tbody></table>
+<p>API 与 orchestrator 共享一个前端进程，但 orchestrator 使用自己的线程与事件循环。Stage engine 和 GPU worker 运行在独立进程中。<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/configuration/stage_configs.md#duplex-replica-placement">Replica placement</a> 可以把一个会话分配给其他主机上的 stage。设置 <code>replica_policy: least_sessions</code> 后，manager 会在会话打开时预留一组 replica，并在整个会话生命周期内保持该分配。Replica 失效后，客户端需要建立新会话。</p>
+<p>每个会话还有一个容量受限的输出缓冲区。慢客户端让缓冲区超出上限时，该次回复会失败，会话也会关闭；客户端随后创建新会话。</p>
+<h2>用户在回复期间说话时会发生什么</h2>
+<p>用户打断助手时，浏览器可能已经排队缓存了一部分回复。即使模型停止说话或服务器取消生成，最终是否播放这些音频仍由客户端控制。</p>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>发生的变化</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>模型驱动语音</strong></td>
+<td>模型响应持续输入，自行决定接下来继续说话还是保持安静。</td>
+<td>MiniCPM 选择 <code>LISTEN</code> 或 <code>SPEAK</code>；Haru 每 133 ms 生成一帧语音或静音。</td>
+</tr>
+<tr>
+<td><strong>停止本地播放</strong></td>
+<td>客户端停止播放已经排队的音频。若没有单独取消，推理仍可继续。</td>
+<td>在 vLLM-Omni Web 客户端的 <code>aura-ptt</code> 配置中，按下说话按钮会停止本地播放。</td>
+</tr>
+<tr>
+<td><strong>服务器取消</strong></td>
+<td>Runtime 取消仍在进行的生成。</td>
+<td>对 Qwen3-Omni 而言，用户开始说话时，Server VAD 会取消活动回复。</td>
+</tr>
+</tbody></table>
+<p>在 MiniCPM Web 客户端中，<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/examples/online_serving/realtime_web/app/static/app.js#L746-L750"><code>response.listen</code> 只更新聆听状态，不会清空播放队列</a>，因此此前缓存的音频可能继续播放。要停止这些音频，客户端必须执行另一项播放控制操作。</p>
+<p><strong>Server VAD</strong> 使用 <a href="https://github.com/snakers4/silero-vad">Silero</a> 检测语音。会话先缓冲音频；静音持续到配置的时间后，系统提交当前轮次。说话者在句子中间停顿思考，也可能触发这个阈值。</p>
+<p><strong><a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/examples/online_serving/realtime_web/README.md#semantic-vad-silero--smart-turn">Semantic VAD</a></strong> 会在这些停顿处运行 <a href="https://github.com/pipecat-ai/smart-turn">Smart Turn v3.2</a>。分类器最多分析当前轮次最后 8 秒的音频：若判断用户已经说完，会话就提交该轮；否则继续缓冲，直到后续判断认为发言结束，或达到静音超时。</p>
+<p>在 duplex runtime 中，Server VAD 与 Semantic VAD 都要求 <code>interrupt_response=true</code>。<code>create_response</code> 决定检测器触发提交时，是否同时开始生成回复。Semantic VAD 适用于轮次式会话；原生自动回复会话会拒绝 <code>semantic_vad</code>。</p>
+<p>不同模型恢复会话的方式也不同。MiniCPM-o 4.5、AURA、Qwen3-Omni、JoyAI 与 Nemotron VoiceChat 可以在原会话仍存活、事件仍可重放时重新附着客户端。Haru 与 PersonaPlex 断开后必须建立新会话。Engine 或前端重启时，客户端同样需要建立新会话。各模型的限制记录在 <a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/serving/realtime_duplex_api.md">session capabilities</a> 中。</p>
+<h3>共享的工具调用生命周期</h3>
+<p>支持工具的 adapter 会把调用发送给客户端，由客户端执行并返回 <code>function_call_output</code>。工具运行期间，输入仍可继续抵达。Runtime 会把结果与调用配对，并拒绝重复或过晚返回的结果。应用可以使用 <a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/vllm_omni/clients/tool_calls.py"><code>DuplexToolRunner</code></a> 分派已经注册的函数。</p>
+<p>客户端可以使用 <code>function_call.cancel</code> 取消待处理调用。Qwen 会在后续 prompt 中以工具消息形式收到取消和超时通知。不同模型的送达与重试规则见<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/serving/realtime_duplex_api.md#tool-calls-results-deadlines-and-cancellation">工具调用协议</a>。</p>
+<h2>不同模型的执行方式与保留状态</h2>
+<p>MiniCPM-o 4.5、Haru、Nemotron VoiceChat、PersonaPlex、AURA v2 与 Qwen3-Omni 对 encoder、语言模型和音频生成模块的组织方式各不相同。图 4 展示每个 serving stage 中的模块，以及会保留到下一次输入的状态。</p>
+<iframe src="assets/2026-11-26-vllm-omni-unified-duplex/interactive/models.html" title="不同双工模型的神经网络模块、stage 边界与保留状态" style="width:100%;height:920px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-11-26-vllm-omni-unified-duplex/models-fallback.png" alt="图 4 模型执行路径静态备用图"></p></details>
+
+<p><em>图 4：切换模型并逐步查看 encoder、自回归模块、波形 decoder 和保留状态。括号表示 serving stage。<a href="assets/2026-11-26-vllm-omni-unified-duplex/interactive/models.html">单独打开本地交互图</a>。</em></p>
+<h3>MiniCPM-o 4.5：由模型决定何时说话</h3>
+<p>音频与视频抵达时，MiniCPM 会自行作出 <code>LISTEN</code> / <code>SPEAK</code> 决策。Thinker 以 1 秒输入周期（<code>chunk_period_ms=1000</code>）组合输入编码与语言模型计算。单独的 <code>LISTEN</code> 让会话继续聆听；<code>SPEAK</code> 则把文本和模型 feature 交给 Talker 生成语音。</p>
+<p>MiniCPM 会在多个输入 chunk 之间复用语言模型与音频 encoder 状态。长对话中，Thinker 的语言模型使用 sliding window，默认模式为 <code>basic</code>。窗口填满后，系统可以释放较旧 KV entry 的完整 block，并原地更新保留 key 的 rotary position encoding。下一 chunk 到来时，模型由此能够复用保留下来的上下文，无需重新对其执行 prefill。</p>
+<p>相关实现：<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/vllm_omni/model_executor/models/minicpmo_4_5/pipeline.py">三 stage pipeline</a> · <a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/serving/realtime_duplex_api.md?plain=1#L648-L659">会话窗口配置</a> · <a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/vllm_omni/model_executor/models/minicpmo_4_5/duplex/window_kv.py#L8-L28">KV window 实现</a>。</p>
+<h3>Haru：在一个 stage 内完成音频生成</h3>
+<p>Haru 在语言模型循环内部生成音频。Haru-4B 使用稠密 Qwen3.5 backbone，Haru-122B-A10B 使用 MoE backbone。两者都把 backbone、MeanFlow audio head 和 VibeVoice codec 放在<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/vllm_omni/model_executor/models/haru/pipeline.py">同一个 serving stage</a>中，每个生成的 audio latent 都会作为下一帧的输入。</p>
+<p>Haru 以 3,200 sample 为一帧处理 24 kHz 音频，每帧约 133 ms；音频帧持续抵达期间，它会保留同一个 engine request。服务器会把更小的数据包缓冲成完整帧。<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/recipes/higurashi-ai/Haru-4B-H200.md">Haru-4B 服务配方</a>说明了 packet 大小与发送节奏。</p>
+<p>对 <a href="https://huggingface.co/higurashi-ai/Haru-122B-A10B-Preview">Haru-122B-A10B-Preview</a> 的支持在 <a href="https://github.com/vllm-project/vllm-omni/pull/11685">v0.34.0 之后合入</a>。它的 backbone 会为每个 token 从 256 个专家中路由 8 个。<a href="https://github.com/vllm-project/vllm-omni/blob/f2fd25ed47e3fff321b753a221d4f2cf4ba28965/vllm_omni/deploy/haru_122b_nvfp4.yaml">NVFP4 配置</a>可在一张 96 GB Blackwell GPU 上运行 <a href="https://huggingface.co/higurashi-ai/Haru-122B-A10B-Preview-NVFP4">NVFP4 checkpoint</a>；<a href="https://github.com/vllm-project/vllm-omni/blob/f2fd25ed47e3fff321b753a221d4f2cf4ba28965/vllm_omni/deploy/haru_122b.yaml">BF16 配置</a>则通过 tensor parallelism 把模型拆到 4 张 GPU 上。</p>
+<h3>Nemotron VoiceChat 与 PersonaPlex</h3>
+<p>Nemotron VoiceChat 每次处理一帧 80 ms 的麦克风音频。Thinker 在帧之间保留状态，Talker 与 codec 则生成供客户端播放的音频。v0.34.0 中的实验性双工配置支持工具调用。</p>
+<p>PersonaPlex 接收一段 voice prompt 和一段角色文本说明。它以 80 ms 为一步进行聆听和说话，使用 Mimi codec 编码传入音频并解码自身语音。它对 Model Runner V2 的双工支持在 v0.34.0 之后加入。</p>
+<h3>AURA v2 与 Qwen3-Omni：每次回复都从历史重新开始</h3>
+<p>AURA v2 与 Qwen3-Omni 根据当前已经提交的输入和保留的对话历史构建每次回复。</p>
+<p>AURA v2 支持在 <a href="https://github.com/vllm-project/vllm-omni/pull/10552">v0.34.0 之后合入</a>，沿用 AURA v1 的<a href="https://github.com/vllm-project/vllm-omni/blob/4a11d2ad952be4e8fded10ae2449cb17b2bd524d/docs/design/aura_v2_duplex.md">四 stage pipeline</a>。Qwen3.5 Thinker 读取摄像头画面和会话历史；用户说话时还会读取 ASR transcript。第一个 token 选择 <code>&lt;|silent|&gt;</code> 时安静结束该轮，选择 <code>&lt;|respond|&gt;</code> 时开始生成回复。需要语音回复时，Qwen3-TTS Talker 把完整文本转换成 codec token，Code2Wav 再解码成 24 kHz 音频。参见 <a href="https://github.com/vllm-project/vllm-omni/blob/4a11d2ad952be4e8fded10ae2449cb17b2bd524d/recipes/AURA/AURA_v2-H200.md">AURA v2 H200 服务配方</a>。</p>
+<p><a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/vllm_omni/model_executor/models/qwen3_omni/duplex/plugin.py">Qwen3-Omni</a> 会把 audio encoder feature 与视觉 feature 直接交给 Thinker。默认的 <code>full_history</code> 策略保留原始消息与媒体。请求超过部署时设定的上下文或媒体上限后，adapter 会返回 <code>input_capacity_exceeded</code>，不会静默丢弃旧轮次。</p>
+<h3>JoyAI：记住模型已经看过的内容</h3>
+<p>JoyAI 使用轮次式执行，并把视觉记忆带入后续 observation。后台请求会调用它的视觉语言模型，为较早的 frame chunk 生成摘要，并进一步合并成长时记忆；对话文本也可以在空闲时生成摘要。每次请求会在 <a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/serving/realtime_duplex_api.md#joyai-visual-and-conversation-memory">JoyAI memory policy</a> 设定的限制内，组合当前 observation、近期对话与已有记忆。</p>
+<p>JoyAI 支持文本与视频；启用音频的 pipeline 还包含 ASR stage。<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/vllm_omni/deploy/joyai_vl_interaction_duplex.yaml">双工配置</a>会在视觉语言模型、语音 token 生成和波形解码之间流式传递输出。它的 <code>delegate</code> 函数允许应用接管模型无法回答的问题，并在后续 observation 中返回结果。</p>
+<h3>上下文选择与后台摘要</h3>
+<p>除 <code>full_history</code> 和 <code>recent</code> 外，Qwen 还提供<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/design/fullduplex.md#experimental-qwen-history-policy">两种实验性历史策略</a>。<code>bounded_recent</code> 会在上下文与媒体预算内选择完整的近期轮次；<code>incremental</code> 则组合未压缩轮次和摘要，把更早的文本与音频折叠到有界文本记忆中，把图片折叠到视觉记忆中。这两种实验策略都不支持工具调用。</p>
+<p>JoyAI 与 Qwen 的 <code>incremental</code> 策略使用 <code>SessionMemoryRuntime</code> 运行、取消后台摘要请求，并释放相应资源。摘要会保留到源消息的链接，因此编辑或删除消息时，受影响的摘要会失效。</p>
+<h3>原生双工与轮次式双工的实际效果</h3>
+<p><strong>MiniCPM-o 4.5 · 原生双工</strong></p>
+<video controls preload="metadata" poster="assets/2026-11-26-vllm-omni-unified-duplex/minicpm-remember-the-case.jpg" style="width:100%;border-radius:12px">
+  <source src="assets/2026-11-26-vllm-omni-unified-duplex/minicpm-remember-the-case.mp4" type="video/mp4">
+</video>
+
+<p>MiniCPM 在说话时仍持续聆听和观看。用户把一个充电盒收起来，稍后在同一个会话中询问它；MiniCPM 仍记得盒子上的小猪图案。</p>
+<p><strong>AURA v2 · 按键说话</strong></p>
+<video controls preload="metadata" poster="assets/2026-11-26-vllm-omni-unified-duplex/aura-v2-circle-to-ask.jpg" style="width:100%;border-radius:12px">
+  <source src="assets/2026-11-26-vllm-omni-unified-duplex/aura-v2-circle-to-ask.mp4" type="video/mp4">
+</video>
+
+<p>用户圈出一台自动售货机，按住说话按钮问：“这是什么？”随后圈出地面上的标牌并问：“这个呢？”AURA v2 会朗读“小心地滑”的警示。</p>
+<h2>优化 MiniCPM 从实时输入到语音输出的完整路径</h2>
+<p>为了单独测量 MiniCPM-o 4.5 的语音 pipeline，排除实时对话停顿带来的影响，团队通过 Chat Completions 运行<a href="https://github.com/vllm-project/vllm-omni/blob/dee0da70d548420436ffea43ab53b65ee142b3e5/tests/dfx/perf/tests/test_minicpmo_4_5.json#L27-L50">英文 Seed-TTS 工作负载</a>。每个请求预先提供文本与参考录音，并经过双工会话使用的同一组 Thinker、Talker 和 Code2Wav stage。</p>
+<p>对于普通 chat 请求，v0.34 的 CUDA Thinker 可以使用 N-gram 推测，一次 draft <a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/vllm_omni/deploy/minicpmo_4_5.yaml#L201-L208">最多 7 个文本 token</a>。如果一个 batch 中包含原生双工请求，scheduler 统计 token 前会<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/design/minicpm_o45_mrv2_performance.md#thinker-speculative-decoding">丢弃对应 draft</a>。</p>
+<p>在单张 H100 上，图 5 所示时间段内的平均音频 real-time factor（RTF）出现显著下降：</p>
+<ul>
+<li>单请求从 <strong>0.341 降至 0.065</strong>；</li>
+<li>8 路并发请求从 <strong>1.540 降至 0.150</strong>。</li>
+</ul>
+<p>RTF 等于从提交请求到收到最后一个音频 packet 的时间，除以生成语音的时长。8 路并发 Seed-TTS 请求下，平均首音频时间从序列开始时的 4.14 秒降至结束时的 324 ms。</p>
+<p>从 11 月 12 日起，客户端只对真正携带音频的数据包计时。对同一条 stream 而言，排除开头的空 packet 可能提高测得的首音频时间；排除末尾的空 packet 则可能降低测得的 RTF。参见<a href="https://github.com/vllm-project/vllm-omni/blob/e7c72b87a761ab7786bfb3a4f4af1531d604bf8e/vllm_omni/benchmarks/patch/patch.py#L2253-L2257">客户端计时代码</a>。</p>
+<p><img src="assets/2026-11-26-vllm-omni-unified-duplex/minicpm-seed-tts-h100.png" alt="单张 H100 上 Seed-TTS 平均音频 RTF 的长期变化"></p>
+<p><em>图 5：9 月 1 日至 11 月 20 日的 H100 nightly Seed-TTS 测量，共享对数坐标。并发 1 使用 32 个 prompt，并发 8 使用 128 个 prompt；折线跨过 9 月 16–17 日和 11 月 18–19 日的数据空缺。图中标签标出各项优化进入被测 build 的时间。10 月 6 日 H100 build 默认在 Code2Wav 中启用 TF32；从 10 月 7 日起也默认启用融合 DiT。垂直参考线比较 cross-voice batching 与多帧 Talker 两个里程碑下的并发结果。</em></p>
+<p>达到 cross-voice batching 里程碑时，8 路请求的 RTF 比前一次测量低 21%，单请求 RTF 则保持在约 0.15。早期多帧 Talker 里程碑下，两条曲线朝相反方向移动：单请求 RTF 从 0.144 降至 0.090，8 路请求则从 0.237 升至 0.248。</p>
+<p>该 H100 配置包含一个<a href="https://github.com/vllm-project/vllm-omni/pull/9733">每步最多生成 8 帧的 CUDA Talker</a>。图 7 使用 Model Runner V2，在单独的 L20X 实验中隔离测量 8 帧 step 的效果。</p>
+<p>图 6 展示 paged KV cache 与 CUDA Graph replay 如何加速 Thinker 的流式音频 encoder。图 7–10 则从多帧 Talker decode 一路到 waveform 生成，分别分析图 5 中 8 个里程碑里的 4 个。实验使用 H100、H800 与 L20X；每一组对比内部都保持硬件和工作负载不变。</p>
+<h3>Thinker 读取传入的语音与视频</h3>
+<p>v0.34 的 H200 双工配置在音频进入 GPU 前启用增量 feature extraction。每个麦克风 chunk 到达后，CPU 会复用重叠 frame 的 power spectrum，只为新音频和窗口边缘的 frame 计算 spectrum。参见 <a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/vllm_omni/deploy/minicpmo_4_5_duplex_h200.yaml#L22-L27">H200 双工配置</a>。</p>
+<p>在 GPU 上，音频 encoder 把每个会话的 attention history 保存在 paged KV cache 中，并把多个会话的新 chunk 组成 batch。在单张 H100 上，paged KV storage 与 CUDA Graph replay 一起把 8 个 chunk 的编码时间从 <strong>11.88 ms 降至 3.69 ms</strong>。</p>
+<p>标准 SigLIP vision encoder 也可以为形状匹配的图片 replay graph。H200 双工配置启用了 packed vision path；对该路径的单独测试显示，编码一张包含 1,024 个 token 的图片时，graph replay 把耗时从 <strong>8.34 ms 降至 2.52 ms</strong>。</p>
+<p><img src="assets/2026-11-26-vllm-omni-unified-duplex/minicpm-thinker-ab.png" alt="Thinker 音频 encoder 的 eager 与 paged KV 加 CUDA Graph 性能对比"></p>
+<p><em>图 6：单张 H100 上的 Thinker 音频 encoder 时间。每条 stream 提供一个新 chunk，并带有 201 帧音频历史。编码 8 个音频 chunk 时，eager execution 耗时 11.88 ms，paged KV storage 加 CUDA Graph 为 3.69 ms；16 个 chunk 时分别为 17.13 ms 和 5.35 ms。<a href="https://github.com/vllm-project/vllm-omni/pull/8430">音频与视觉 encoder benchmark</a>。</em></p>
+<p>编码完成后，Thinker 可以选择继续聆听或开始回复。原生双工 sampler 在 GPU 上选择 token，随后由 CPU 更新各会话的 token history。在单张 H100、8 个并发会话下启用完整 Stage 0 优化后，从 audio commit 到客户端收到第一个音频 packet 的中位时间从 <strong>245.8 ms 降至 121.2 ms</strong>。参见<a href="https://github.com/vllm-project/vllm-omni/pull/8430">客户端首音频 benchmark</a>。</p>
+<h3>Talker 每步生成多个 frame</h3>
+<p>Talker 可以连续生成多个 codec frame 后，再把控制权交回 scheduler。在“每个 scheduler step 最多连续生成 8 帧”与“每步生成 1 帧”的配对测试中，单请求收益最大：平均 RTF 从 <strong>0.1125 降至 0.0792</strong>。4 路并发时降低 12.8%。在 8、16 和 32 路请求时，单帧配置反而更快；其中单帧优势最大的是并发 16，快 6.0%。</p>
+<p><img src="assets/2026-11-26-vllm-omni-unified-duplex/minicpm-talker-ab.png" alt="Talker 每步 8 个 codec frame 相对单帧 decode 的 RTF 变化"></p>
+<p><em>图 7：相对于单帧 decode 的平均音频 RTF 变化。低于零表示每步 8 帧更快。两次运行在同一张 L20X 上使用相同的轮次式服务配置 <code>d5ac14675</code>、Model Runner V2 和 CUDA MPS。<a href="https://github.com/vllm-project/vllm-omni/pull/10288">Talker 配对 benchmark</a>。</em></p>
+<h3>Code2Wav 分 chunk 解码语音</h3>
+<p>Talker 每输出一组 speech token，Code2Wav 就会生成对应的 mel spectrogram。模型通过 conditional flow matching（CFM）训练，用来预测当前估计值应该如何变化；推理时，Euler solver 逐步应用这些更新。</p>
+<p>早期 decoder 优化会把 mel 长度相近的 chunk 分组，使 solver 能对多个 chunk replay 同一张 CUDA Graph。原始 solver 每个 Euler step 都启动一次 CUDA Graph；<a href="https://github.com/vllm-project/vllm-omni/pull/8007">whole-solver CUDA Graph</a>则在一次 replay 中运行当前 chunk 或 batch 的全部 10 个 step。随后，HiFT 把 mel spectrogram 转成音频。Decoder batch 只有一条 stream 时，可以对 continuation chunk 和 final chunk 使用<a href="https://github.com/vllm-project/vllm-omni/pull/8515">预先捕获的 batch-1 HiFT graph</a>。</p>
+<p>在单张 H100 上关闭所有优化后，Code2Wav 解码一个由 8 个 78-token continuation chunk 组成的 batch 需要 <strong>183 ms</strong>。Slot pool 把 attention state 保存在预分配 GPU memory 中，单独启用时耗时基本不变。融合 solver 的 diffusion transformer（DiT）操作减少了 kernel launch，把时间降到 <strong>169 ms</strong>；该融合后来成为 <a href="https://github.com/vllm-project/vllm-omni/pull/8557">CUDA 默认设置</a>。</p>
+<p>同时开启融合、slot pool 和预捕获 CUDA Graph 后，耗时为 <strong>157 ms</strong>。进一步为 dense projection 和 tiled attention 启用 Code2Wav 默认的 <a href="https://github.com/vllm-project/vllm-omni/blob/79562e97ad8e08a3f9d9480ed99cc9abee69b98a/vllm_omni/model_executor/models/minicpmo_4_5/minicpmo_4_5_code2wav.py#L53-L73">TensorFloat-32（TF32）模式</a>后，同一 batch 只需 <strong>73 ms</strong>，GPU 时间比 baseline 少约 <strong>60%</strong>。</p>
+<p><img src="assets/2026-11-26-vllm-omni-unified-duplex/minicpm-decoder-ab.png" alt="Code2Wav 各项优化的 GPU decode 时间变化"></p>
+<p><em>图 8：对一批 continuation chunk 进行 decode 的 GPU 时间中位数。每个 batch size 先 warmup 3 次，再测量 5 次。零点表示关闭所有优化的 baseline；−60% 表示 GPU 只用 baseline 40% 的时间完成 batch。<a href="https://github.com/vllm-project/vllm-omni/pull/8443">Decoder benchmark</a>。</em></p>
+<h4>对使用不同音色的请求进行 batching</h4>
+<p>过去，CUDA decoder 会按 reference voice 对 continuation chunk 分组。现在，whole-solver CUDA Graph 可以在同一 batch 中接收 reference voice 不同、attention history 长度也不同的 chunk；每个请求仍保留自己的 voice conditioning 和历史。</p>
+<p>在单张 H800 上，单请求平均 RTF 几乎不变，从 0.128 变为 0.127。<strong>8 路并发请求</strong>下，平均 RTF 从 <strong>0.569 降至 0.422</strong>，同时首音频中位时间从 1.03 秒小幅升至 1.08 秒。</p>
+<p><img src="assets/2026-11-26-vllm-omni-unified-duplex/minicpm-voice-batching-ab.png" alt="Cross-voice batching 对不同并发度音频 RTF 的影响"></p>
+<p><em>图 9：单张 H800 上的平均音频 RTF，每个点取 5 次 streaming run 的平均值。并发 8 时，作为 RTF 分母的生成音频时长增加 4.7%；并发 4 和 16 时分别减少 6.3% 与 6.5%。<a href="https://github.com/vllm-project/vllm-omni/pull/9159">配对 benchmark</a>。</em></p>
+<h4>每个 chunk 使用 5 个 solver step</h4>
+<p>默认配置把每个 chunk 的 Euler step 从 10 个减少到 5 个。在单张 L20X、8 路并发 Seed-TTS 请求下，平均音频 RTF 从 <strong>0.2746 降至 0.2008</strong>。</p>
+<p>另一次使用 1,088 条语音的质量检查中，10 个 step 的 word error rate（WER）为 <strong>2.32%</strong>，5 个 step 为 <strong>2.22%</strong>。该质量检查中，两种配置平均每个请求都生成 4.48 秒音频。</p>
+<p><img src="assets/2026-11-26-vllm-omni-unified-duplex/minicpm-solver-ab.png" alt="每个 chunk 使用 5 个和 10 个 solver step 的音频 RTF 对比"></p>
+<p><em>图 10：同一张 L20X 上的 10-step 与 5-step 结果。不同并发度分别使用 32 到 512 个英文 Seed-TTS prompt。<a href="https://github.com/vllm-project/vllm-omni/pull/9872">Solver sweep 与语音质量结果</a>。</em></p>
+<h3>在一张 GPU 上运行三个 stage</h3>
+<p>v0.34 CUDA 配置允许 Talker 每步最多生成 <strong>16 帧</strong>。同时包含 prefill 和 decode 的混合 batch 仍然每步只生成 1 帧。两个 Code2Wav replica 共享同一张 GPU，并以 FP16 运行 flow matching；runtime 还会对 reference audio preparation 进行 batching。</p>
+<p>轮次式英文 Seed-TTS benchmark 只把 16-frame Talker 作为完整服务配置的一部分进行测试。两次运行都使用同一张 L20X 和 25-frame Code2Wav chunk。32 路并发请求下，平均 RTF 从 <strong>0.655 降至 0.323</strong>，p95 首音频时间从 <strong>2,253 ms 降至 790 ms</strong>。参见<a href="https://github.com/vllm-project/vllm-omni/pull/10331">服务配置与 benchmark</a>。</p>
+<h2>尝试 MiniCPM-o 4.5 与 Qwen3-Omni</h2>
+<p>按照<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/getting_started/installation/README.md">安装指南</a>，从 <a href="https://github.com/vllm-project/vllm-omni/tree/06a28821a7f72bdb436c3df656b10f67fded0846">v0.34.0 checkout</a> 安装 vLLM-Omni，然后在该 checkout 中运行下面的命令。每次只运行一个 backend。</p>
+<p>两个快速上手示例都使用<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/examples/online_serving/realtime_web/README.md">实时 Web 客户端</a>。浏览器只有在 localhost 或 HTTPS 环境中才能访问麦克风和摄像头。</p>
+<h3>MiniCPM-o 4.5：原生音频—视频交互</h3>
+<p>此配置在一张 80 GB NVIDIA H100 上运行全部三个 stage。CUDA 环境下，它启用 <a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/configuration/stage_configs.md#experimental-mps-deployment">NVIDIA MPS</a>，让不同 stage 的 kernel 能够在同一张 GPU 上并发运行。即使 MPS daemon 不可用，服务器仍然可以启动。</p>
+<p><code>step-audio2</code> 与 <code>stepaudio2-minicpmo</code> 都会安装名为 <code>stepaudio2</code> 的 Python module。对于 v0.34.0，服务环境中只能安装下面锁定的 package：</p>
+<pre><code class="language-bash">pip install step-audio2==1.0.0
+</code></pre>
+<p>启动 backend：</p>
+<pre><code class="language-bash">vllm serve openbmb/MiniCPM-o-4_5 --omni --trust-remote-code \
+  --deploy-config vllm_omni/deploy/minicpmo_4_5.yaml \
+  --port 8099
+</code></pre>
+<p>Backend 就绪后，在另一个 terminal 中启动 Web 客户端：</p>
+<pre><code class="language-bash">curl --fail http://127.0.0.1:8099/health
+python -m examples.online_serving.realtime_web --profile minicpm-native \
+  --backend ws://127.0.0.1:8099 --port 7862
+</code></pre>
+<p>打开 <code><a href="http://localhost:7862">http://localhost:7862</a></code>，启动会话并启用 <strong>Camera</strong>。先询问一个物体；MiniCPM 回答期间，把摄像头转向第二个物体并说明自己指的是哪一个。观察模型的描述是否随之改变，或者是否暂停下来继续听你说话。</p>
+<p>服务指南还列出了<a href="https://github.com/vllm-project/vllm-omni/blob/21f420241e39a9497daef941172bc989a2d6d035/examples/online_serving/minicpmo/README.md?plain=1#L38-L43">其他 GPU 布局</a>，并说明如何<a href="https://github.com/vllm-project/vllm-omni/blob/21f420241e39a9497daef941172bc989a2d6d035/examples/online_serving/minicpmo/README.md#shared-realtime-ui-implementation">选择 reference voice</a>。</p>
+<h3>Qwen3-Omni：使用 Server VAD 自动控制轮次</h3>
+<p>使用两张 80 GB GPU，例如两张 H100。Thinker 运行在 GPU 0；Talker 与 Code2Wav 共享 GPU 1。建议为后两个 stage 启用 MPS，但此配置默认关闭。如果 MPS server 不存在，backend 可能在启动时发出 warning，然后继续运行。</p>
+<p>在 backend 主机上安装 ONNX Runtime，并下载 v0.34.0 会通过 SHA-256 校验的 Silero v6.2 文件：</p>
+<pre><code class="language-bash">python -m pip install onnxruntime
+hf download istupakov/silero-vad-onnx silero_vad.onnx \
+  --revision 8b14476858ef240c50b3884bb38cc67290c1cc70 \
+  --local-dir ./silero
+</code></pre>
+<p>把下面的 overlay 保存为 <code>qwen3_vad.yaml</code>，并为两个文件都使用绝对路径。v0.34.0 会拒绝<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/examples/online_serving/realtime_web/README.md?plain=1#L138-L153">上游配置指南</a>中的 V1 配置，因此这里以 <code>qwen3_omni_duplex_mrv2.yaml</code> 为 base：</p>
+<pre><code class="language-yaml">base_config: /path/to/vllm-omni/vllm_omni/deploy/qwen3_omni_duplex_mrv2.yaml
+duplex_session:
+  server_vad_model_path: /path/to/silero/silero_vad.onnx
+  model_custom_options:
+    history_policy: recent
+</code></pre>
+<p><code>recent</code> 会裁掉较旧轮次，但不会为它们生成摘要。默认的 <code>full_history</code> 在第 5 个语音轮次时可能超过此配置“最多 4 个音频输入”的限制。</p>
+<p>启动 backend：</p>
+<pre><code class="language-bash">vllm serve Qwen/Qwen3-Omni-30B-A3B-Instruct --omni \
+  --deploy-config qwen3_vad.yaml --port 8091
+</code></pre>
+<p>Backend 就绪后，使用 Qwen 配置启动同一个 Web 客户端：</p>
+<pre><code class="language-bash">curl --fail http://127.0.0.1:8091/health
+python -m examples.online_serving.realtime_web --profile qwen3-turn \
+  --backend ws://127.0.0.1:8091 --vad --port 7863
+</code></pre>
+<p>打开 <code><a href="http://localhost:7863">http://localhost:7863</a></code>。如果需要视频输入，启用 <strong>Camera</strong>。先提出问题并停下来听回答；在回答仍可听见时再次说话。浏览器收到 <code>input_audio_buffer.speech_started</code> 后会清空排队音频，服务器则取消仍在进行的生成。用户再次停顿后，Qwen 使用纠正内容开始新的回复。</p>
+<p>使用此配置时，只播放了一部分的助手回复不会向下一次 prompt 提供 transcript text。详见<a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/serving/realtime_duplex_api.md#optional-history-calibration-for-interrupted-qwen3-omni-replies">被打断回复的历史处理</a>。</p>
+<h2>后续工作</h2>
+<p>团队正在把上下文压缩扩展到原生双工模型，在压缩过程中保留工具结果，并改进回复被打断后的对话历史。推测解码也会扩展到更多双工模型，同时改善跨 GPU 与 host memory 的 prefix cache 复用。</p>
+<p>长上下文测试将检查：经过压缩后，模型能否回忆早期轮次中的细节。多说话者测试将测量轮流发言以及并发会话数增加时的响应时机。团队还计划为 AURA Web 客户端加入可选 VAD，让每个语音轮次在停顿后自动提交，从而不再必须使用说话按钮。</p>
+<h2>致谢</h2>
+<p>感谢 StormMelody、Gaohan123 和 hsliuustc0106 开发第一版双工 runtime 与 MiniCPM-o demo。NickCao 把轮次式 Realtime handler 泛化，LHXuuu 加入 Server VAD。ZhengWG 为实时视频加入增量 prefill，QianCyrus 实现跨 replica 的会话放置。NolenLiang 为每个会话设置输出缓冲区上限，并处理待处理工具调用的超时与取消。</p>
+<p>tc-mb 把 MiniCPM-o 4.5 引入 vLLM-Omni，forty-thousand-wasps 把 Qwen3-Omni 接入双工 Realtime API。yuekaizhang 先移植 Nemotron VoiceChat 离线推理，随后优化其实时音频路径。sphinxkkkbc 把 PersonaPlex Talker 移植到 Model Runner V2。对于 JoyAI，wuli666 实现流式语音输出，kunkunblueberry 加入工具委派。</p>
+<p>也感谢 R2-Y 为 MiniCPM-o 4.5 加入精度与性能测试；BeatSeat 优化 sliding KV window、输入 encoder 与音频 decoder；y-null 为 CUDA 加入多帧 Talker decode。</p>
+<h2>参考资料</h2>
+<ul>
+<li><a href="https://github.com/vllm-project/vllm-omni/issues/6494">全双工服务路线图（RFC #6494）</a></li>
+<li><a href="https://github.com/vllm-project/vllm-omni/issues/7181">统一全双工框架提案（RFC #7181）</a></li>
+<li><a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/design/fullduplex.md">Duplex session runtime 设计</a></li>
+<li><a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/serving/realtime_duplex_api.md">Realtime 与 Duplex API 指南</a></li>
+<li><a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/design/minicpm_o45_mrv2_performance.md">MiniCPM-o 4.5 执行与性能设计</a></li>
+</ul>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>

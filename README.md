@@ -22,6 +22,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 - [vLLM 首日支持 Amazon Ergo](2026-12-01-amazon-ergo-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-01-amazon-ergo)）
 - [GPU 上的 Suffix Decoding：vLLM Model Runner V2 中无需草稿模型的推测解码](2026-11-30-suffix-decoding-mrv2-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-30-suffix-decoding-mrv2)）
 - [Inferact 与 Red Hat AI 为 Kimi K3.1 Pro 和 Muse Spark Open 引入推测解码](2026-12-01-inferact-redhat-speculative-decoding-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-01-inferact-redhat-speculative-decoding)）
+- [vLLM-Omni 全双工对话：从流式回复走向持续交互](2026-11-26-vllm-omni-unified-duplex-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-26-vllm-omni-unified-duplex)）
 - [发布 vLLM-GR：面向生成式推荐的高效推理](2026-11-24-vllm-gr-announcement-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-24-vllm-gr-announcement)）
 - [vLLM 首日支持 ERNIE 5.5 Flash Preview：插件部署与端到端推理加速](2026-11-24-ernie-5-5-flash-preview-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-24-ernie-5-5-flash-preview)）
 - [跳过 DRAM 层：MoRI UMBP 在 NVMe 上运行智能体 KV 缓存](2026-11-23-skip-the-dram-tier-zh.html)（[英文原文](https://vllm.ai/blog/2026-11-23-skip-the-dram-tier)）

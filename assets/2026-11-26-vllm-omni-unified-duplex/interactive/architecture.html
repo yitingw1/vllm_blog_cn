@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head><script>try{var r=document.documentElement,p=parent.document.documentElement;if(p!==r){var s=function(){r.dataset.theme=p.classList.contains('dark')?'dark':'light'};s();new MutationObserver(s).observe(p,{attributes:true,attributeFilter:['class']})}}catch(e){}</script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>实时双工会话内部 | vLLM-Omni</title><link rel="icon" href="data:,">
+<link href="figure.css" rel="stylesheet"/>
+<style>svg text { font-size: 18px; } svg .label { font-size: 20px; } svg .small, svg .meta, svg .edge-label { font-size: 17px; }</style>
+</head>
+<body>
+<main>
+<div class="kicker">vLLM-Omni · unified duplex framework</div>
+<header class="head"><div><h1>实时双工会话内部</h1><p class="sub">沿着输入、会话协调、模型执行和返回路径查看完整流程。</p></div><a href="architecture.html" rel="noopener" target="_blank">单独打开 ↗</a></header>
+<div aria-label="Architecture diagram; scroll horizontally on narrow screens" class="scroll" role="region" tabindex="0">
+<svg aria-labelledby="diagram-title diagram-desc" role="group" viewbox="0 0 960 566">
+<title id="diagram-title">Unified duplex serving architecture</title>
+<desc id="diagram-desc">输入 passes from the user client through API Server and EngineClient into the Duplex Orchestrator. The orchestrator coordinates session state and model stages. Ordinary output returns through a bounded per-session buffer, the session handle, and the API. Select a component to learn more.</desc>
+<defs><marker id="arrow" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3.5"><path d="M0 0L7 3.5L0 7Z" fill="context-stroke"></path></marker></defs>
+<g aria-label="User client: input and playback" class="node" data-step="0" id="client">
+<rect height="68" rx="4" width="230" x="36" y="14"></rect><text class="label" x="51" y="41">用户客户端</text><text x="51" y="63">音频 · 视频 · 播放</text>
+</g>
+<text class="meta" x="307" y="36">REALTIME MESSAGES + DUPLEX EXTENSIONS</text>
+<text x="307" y="61">/v1/realtime?duplex=1  ·  /v1/duplex</text>
+<rect class="boundary" height="313" rx="5" width="928" x="16" y="105"></rect>
+<text class="meta" x="304" y="127">前端进程</text>
+<g aria-label="API Server: protocol and connection" class="node" data-step="0" id="api">
+<rect height="108" rx="4" width="230" x="36" y="148"></rect>
+<text class="label" x="51" y="176">API Server</text><text x="51" y="204">WebSocket 输入/输出</text><text x="51" y="229">连接 + 重放</text>
+</g>
+<g aria-label="EngineClient: session handles, lifecycle, commands and events" class="node" data-step="1" id="engine">
+<rect height="108" rx="4" width="230" x="304" y="148"></rect>
+<text class="label" x="319" y="176">EngineClient</text><text x="319" y="204">会话句柄</text><text x="319" y="229">命令 + 事件</text>
+</g>
+<rect class="boundary" height="266" rx="4" width="350" x="574" y="132"></rect>
+<text class="label" x="590" y="156">Duplex Orchestrator</text>
+<text class="small" x="590" y="179">独立线程与事件循环</text>
+<g aria-label="DuplexSessionManager: admission, dispatch and leases" class="node" data-step="2" id="manager">
+<rect height="48" rx="3" width="318" x="590" y="190"></rect><text class="label" x="602" y="210">DuplexSessionManager</text><text class="small" x="602" y="232">准入 · 调度 · 租约</text>
+</g>
+<g aria-label="DuplexSessionRunner and DuplexEngineSession: ordered work and session state" class="node" data-step="2" id="runner">
+<rect height="67" rx="3" width="318" x="590" y="247"></rect><text class="label" x="602" y="269">DuplexSessionRunner</text><text x="602" y="294">DuplexEngineSession</text>
+</g>
+<g aria-label="Model plugin: capabilities, inputs, state and output interpretation" class="node" data-step="3" id="plugin">
+<rect height="57" rx="3" width="318" x="590" y="323"></rect><text class="label" x="602" y="345">Model plugin</text><text x="602" y="368">输入与输出规则</text>
+</g>
+<g aria-label="Bounded per-session output buffer for events read by the session handle" class="node" data-step="6" id="buffer">
+<rect height="82" rx="4" width="498" x="36" y="303"></rect><text class="label" x="51" y="330">逐会话输出缓冲区</text><text x="51" y="352">Manager → handle → API</text><text class="small" x="51" y="375">有界的文本与音频传递</text>
+</g>
+<g marker-end="url(#arrow)">
+<path class="edge" d="M85 82V148" id="input"></path>
+<path class="edge" d="M266 183H304" id="handle"></path>
+<path class="edge" d="M534 208H590" id="command"></path>
+<path class="edge" d="M748 398V449" id="dispatch"></path>
+<path class="edge" d="M800 449V398" id="stage-output"></path>
+<path class="edge" d="M590 224H558V345H534" id="emit"></path>
+<path class="edge" d="M420 303V256" id="events"></path>
+<path class="edge" d="M304 227H266" id="wire-output"></path>
+<path class="edge" d="M225 148V82" id="playback"></path>
+</g>
+<text class="small" x="37" y="284">输入与输出彼此独立处理。</text>
+<rect class="tag" height="20" width="265" x="453" y="425"></rect><text class="edge-label" x="465" y="439">Stage 请求 / 输出</text>
+<rect class="boundary" height="100" rx="5" width="928" x="16" y="450"></rect>
+<text class="meta" x="36" y="471">模型执行 · STAGE 引擎与 WORKER</text>
+<g aria-label="Stage execution: stage engines schedule model work in execution processes" class="node" data-step="4" id="stages">
+<rect height="47" rx="3" width="266" x="36" y="485"></rect><text x="50" y="514">Stage 0</text>
+<rect height="47" rx="3" width="266" x="353" y="485"></rect><text x="367" y="514">Stage 1</text>
+<rect height="47" rx="3" width="254" x="670" y="485"></rect><text x="684" y="514">Stage N</text>
+</g>
+<path class="edge" d="M302 509H351" id="stage-01" marker-end="url(#arrow)"></path>
+<path class="edge" d="M619 509H668" id="stage-1n" marker-end="url(#arrow)"></path>
+</svg>
+</div>
+<p class="hint">窄屏下可横向滚动图表，或单独打开。</p>
+<div aria-label="Architecture walkthrough" id="player"></div>
+<div class="legend"><span></span>Gold marks the current step. Click a component or use the step controls.</div>
+<p class="note">输入与输出可以重叠；模型配置决定 stage 布局。</p>
+<p class="note"><a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/design/fullduplex.md" rel="noopener" target="_blank">框架设计 ↗</a></p>
+<noscript><p>启用 JavaScript 后可逐步查看上述架构。</p></noscript>
+</main>
+<script src="player.js"></script>
+<script>
+"use strict";
+const steps = [
+  {label: "输入", title: "1 · 保持连接打开", nodes: ["client", "api"], edges: ["input"],
+   text: "API Server 接收并验证流式音频、视频和控制消息，把面向模型的操作转换为会话命令，同时继续负责 WebSocket 连接。"},
+  {label: "连接", title: "2 · 将应用连接到会话", nodes: ["api", "engine"], edges: ["handle"],
+   text: "EngineClient 暴露会话句柄，协调打开、关闭和恢复操作，提交命令并传递事件。"},
+  {label: "协调", title: "3 · 排序工作并推进会话状态", nodes: ["engine", "manager", "runner"], edges: ["command"],
+   text: "DuplexSessionManager 负责会话准入和资源管理；每个 DuplexSessionRunner 按顺序处理命令与 stage 输出；DuplexEngineSession 跟踪对话、活动回复和播放进度。"},
+  {label: "适配", title: "4 · 应用模型执行规则", nodes: ["runner", "plugin"], edges: [],
+   text: "模型插件声明能力、准备模型输入与生成设置、提供模型专用状态并解释输出。对 MiniCPM 而言，LISTEN 会让会话继续聆听。"},
+  {label: "执行", title: "5 · 在模型 stage 上调度计算", nodes: ["runner", "stages"], edges: ["dispatch", "stage-01", "stage-1n"],
+   text: "Stage 引擎与 worker 编码输入、执行生成并合成音频。Stage replica 可以运行在其他主机上。默认旧策略按请求路由；使用 replica_policy: least_sessions 时，runtime 会在会话打开时预留一个 replica group，并在整个会话生命周期内持续使用。"},
+  {label: "解释", title: "6 · 把 stage 输出转换为会话事件", nodes: ["stages", "runner", "plugin"], edges: ["stage-output"],
+   text: "Stage 输出返回会话协调层。Runtime 在推进回复状态、继续模型工作或发出文本和音频事件前，会先解释模型专用决策与输出。"},
+  {label: "传递", title: "7 · 通过会话自己的缓冲区传递输出", nodes: ["manager", "buffer", "engine", "api", "client"], edges: ["emit", "events", "wire-output", "playback"],
+   text: "会话事件进入逐会话有界缓冲区，由会话句柄读取，再由 API Server 转发给客户端。如果缓冲区溢出，runtime 会让受影响的回复失败并关闭该会话；客户端需要打开新会话继续。"}
+];
+const player = createDuplexPlayer({steps,
+  overview: {title: "输入与输出路径", text: "API Server 通过 EngineClient 把音频和视频交给 session runtime，由后者把工作分派到模型 stage。Runtime 再把 stage 输出转换为会话事件，经 API Server 发送回客户端。", nodes: [], edges: []},
+  render(step) { highlightDiagram(document.querySelector("svg"), step); }
+});
+bindDiagramSteps(document.querySelector("svg"), player);
+</script>
+</body>
+</html>

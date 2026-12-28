@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head><script>try{var r=document.documentElement,p=parent.document.documentElement;if(p!==r){var s=function(){r.dataset.theme=p.classList.contains('dark')?'dark':'light'};s();new MutationObserver(s).observe(p,{attributes:true,attributeFilter:['class']})}}catch(e){}</script>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>接口、交互模式与模型执行 | vLLM-Omni</title><link rel="icon" href="data:,">
+<link href="figure.css" rel="stylesheet"/>
+<style>.taxonomy svg text { font-size: 19px; } .taxonomy svg .label { font-size: 22px; } .taxonomy svg .small, .taxonomy svg .meta { font-size: 18px; }</style>
+</head>
+<body>
+<main class="taxonomy">
+<div class="kicker">vLLM-Omni · interfaces and interaction</div>
+<header class="head"><div><h1>接口、交互模式与模型执行</h1><p class="sub">同一个双工会话既可以运行原生双工推理，也可以运行轮次式推理。</p></div><a href="interfaces.html" rel="noopener" target="_blank">单独打开 ↗</a></header>
+<div aria-label="Interface and execution paths; scroll horizontally on narrow screens" class="scroll" role="region" tabindex="0">
+<svg aria-labelledby="diagram-title diagram-desc" role="group" viewbox="0 0 1000 568">
+<title id="diagram-title">接口、交互模式与模型执行</title>
+<desc id="diagram-desc">Chat Completions uses request-response interaction. Realtime Duplex provides a live duplex session with either native duplex execution or turn-based execution. Model examples appear beneath each path. Select a path to see how the layers differ.</desc>
+<defs><marker id="arrow" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3.5"><path d="M0 0L7 3.5L0 7Z" fill="context-stroke"></path></marker></defs>
+<text class="meta row-label" x="18" y="60">接口</text>
+<text class="meta row-label" x="18" y="169">交互</text>
+<text class="meta row-label" x="18" y="300">执行</text>
+<text class="meta row-label" x="18" y="461">示例</text>
+<g aria-label="Chat Completions interface" class="node" data-path="chat" id="chat-api" role="button" tabindex="0">
+<rect height="84" rx="4" width="224" x="142" y="20"></rect><text class="label" text-anchor="middle" x="254" y="53">Chat Completions</text><text text-anchor="middle" x="254" y="81">/v1/chat/completions</text>
+</g>
+<g aria-label="Realtime Duplex interface" class="node" data-path="duplex" id="duplex-api" role="button" tabindex="0">
+<rect height="84" rx="4" width="580" x="396" y="20"></rect><text class="label" text-anchor="middle" x="686" y="51">Realtime / Duplex</text><text text-anchor="middle" x="686" y="79">/v1/duplex  or  /v1/realtime?duplex=1</text>
+</g>
+<g aria-label="Request-response interaction" class="node" data-path="chat" id="request" role="button" tabindex="0">
+<rect height="58" rx="4" width="224" x="142" y="137"></rect><text class="label" text-anchor="middle" x="254" y="172">请求—响应</text>
+</g>
+<g aria-label="Duplex session interaction" class="node" data-path="duplex" id="session" role="button" tabindex="0">
+<rect height="58" rx="4" width="580" x="396" y="137"></rect><text class="label" text-anchor="middle" x="686" y="172">双工会话</text>
+</g>
+<g aria-label="Generate a response from an input snapshot" class="node" data-path="chat" id="request-execution" role="button" tabindex="0">
+<rect height="118" rx="4" width="224" x="142" y="257"></rect><text text-anchor="middle" x="254" y="290">一次输入快照</text><text text-anchor="middle" x="254" y="318">→ 一次回复</text><text class="small" text-anchor="middle" x="254" y="350">输出可以流式返回。</text>
+</g>
+<g aria-label="Native duplex execution" class="node" data-path="native" id="native" role="button" tabindex="0">
+<rect height="118" rx="4" width="270" x="396" y="257"></rect><text class="label" text-anchor="middle" x="531" y="287">原生双工执行</text><text text-anchor="middle" x="531" y="320">持续到达的输入会更新</text><text text-anchor="middle" x="531" y="345">正在进行的模型计算。</text>
+</g>
+<g aria-label="Turn-based execution within a duplex session" class="node" data-path="turn" id="turn" role="button" tabindex="0">
+<rect height="118" rx="4" width="270" x="706" y="257"></rect><text class="label" text-anchor="middle" x="841" y="287">轮次式执行</text><text text-anchor="middle" x="841" y="320">每次回复对应一个新请求</text><text text-anchor="middle" x="841" y="345">当前输入 + 历史</text>
+</g>
+<g aria-label="Request-response examples: Qwen3-Omni and MiniCPM-o 4.5" class="node" data-path="chat" id="chat-models" role="button" tabindex="0">
+<rect height="117" rx="4" width="224" x="142" y="415"></rect><text class="label" text-anchor="middle" x="254" y="464">Qwen3-Omni</text><text class="label" text-anchor="middle" x="254" y="493">MiniCPM-o 4.5</text>
+</g>
+<g aria-label="Native duplex examples: Haru-4B and Haru-122B-A10B, MiniCPM-o 4.5, Nemotron VoiceChat, and PersonaPlex (MRv2 support after v0.34.0)" class="node" data-path="native" id="native-models" role="button" tabindex="0">
+<rect height="117" rx="4" width="270" x="396" y="415"></rect><text class="label" text-anchor="middle" x="531" y="440">Haru</text><text class="label" text-anchor="middle" x="531" y="466">MiniCPM-o 4.5</text><text class="label" text-anchor="middle" x="531" y="492">Nemotron VoiceChat</text><text class="label" text-anchor="middle" x="531" y="518">PersonaPlex</text>
+</g>
+<g aria-label="Turn-based duplex examples: Qwen3-Omni with Server VAD, AURA, and JoyAI" class="node" data-path="turn" id="turn-models" role="button" tabindex="0">
+<rect height="117" rx="4" width="270" x="706" y="415"></rect><text class="label" text-anchor="middle" x="841" y="440">Qwen3-Omni</text><text class="small" text-anchor="middle" x="841" y="463">+ Server VAD</text><text class="label" text-anchor="middle" x="841" y="488">AURA</text><text class="label" text-anchor="middle" x="841" y="514">JoyAI</text>
+</g>
+<g marker-end="url(#arrow)">
+<path class="edge" d="M254 104V135" id="chat-a"></path><path class="edge" d="M254 195V255" id="chat-b"></path><path class="edge" d="M254 375V413" id="chat-c"></path>
+<path class="edge" d="M686 104V135" id="duplex-a"></path>
+<path class="edge" d="M686 195V226H531V255" id="native-a"></path><path class="edge" d="M686 195V226H841V255" id="turn-a"></path>
+<path class="edge" d="M531 375V413" id="native-b"></path><path class="edge" d="M841 375V413" id="turn-b"></path>
+</g>
+<text class="small" x="142" y="554">示例展示的是服务配置；同一模型可能支持多种接口。</text>
+</svg>
+</div>
+<p class="hint">窄屏下可横向滚动图表，或单独打开。</p>
+<div aria-label="Compare interface and execution paths" class="steps" role="group">
+<button aria-pressed="true" data-path="all" type="button">全部路径</button>
+<button aria-pressed="false" data-path="chat" type="button">请求—响应</button>
+<button aria-pressed="false" data-path="duplex" type="button">双工会话</button>
+<button aria-pressed="false" data-path="native" type="button">原生双工</button>
+<button aria-pressed="false" data-path="turn" type="button">轮次式执行</button>
+</div>
+<section aria-atomic="true" aria-live="polite" class="explain"><h2>一套双工会话框架，两种执行模式</h2><p>三条路径都能流式输出。原生双工模式下，回复过程中到达的新输入可以影响正在进行的模型计算。</p></section>
+<p class="note">Realtime / Duplex 遵循 OpenAI Realtime 事件约定，并加入 vLLM-Omni 扩展。视频、播放反馈和会话恢复能力取决于具体模型。</p>
+<p class="note">The separate turn-based Realtime handler at <code>/v1/realtime</code> requires an enabled Chat service (for example, in a <code>session_mode: turn</code> deployment). It is distinct from turn-based execution within a unified duplex session.</p>
+<p class="note"><a href="https://github.com/vllm-project/vllm-omni/blob/06a28821a7f72bdb436c3df656b10f67fded0846/docs/serving/realtime_duplex_api.md" rel="noopener" target="_blank">API 指南 ↗</a></p>
+<noscript><p>上方显示完整图表；启用 JavaScript 后可以高亮各条路径。</p></noscript>
+</main>
+<script src="player.js"></script>
+<script>
+"use strict";
+const shared = {nodes: ["duplex-api", "session"], edges: ["duplex-a"]};
+const routes = {
+  all: {nodes: [], edges: [], title: "一套双工会话框架，两种执行模式", text: "三条路径都能流式输出。原生双工模式下，回复过程中到达的新输入可以影响正在进行的模型计算。"},
+  chat: {nodes: ["chat-api", "request", "request-execution", "chat-models"], edges: ["chat-a", "chat-b", "chat-c"], title: "Chat Completions · 一个请求及其回复", text: "每个请求携带自己的输入。服务器生成回复时可以流式返回文本或音频；如需补充纠正，客户端发送新请求。"},
+  duplex: {...shared, title: "双工会话 · 共享交互，不同执行方式", text: "连接会为输入、输出和会话控制持续保持打开。两条执行分支共享同一会话接口；具体模型能力决定可用的输入、播放操作和恢复功能。"},
+  native: {nodes: ["native", "native-models", ...shared.nodes], edges: [...shared.edges, "native-a", "native-b"], title: "原生双工 · 新输入参与正在进行的推理", text: "Haru-4B、Haru-122B-A10B、MiniCPM-o 4.5、Nemotron VoiceChat 和 PersonaPlex（MRv2 支持在 v0.34.0 之后加入）等原生双工模型会在生成回复的同时处理新音频；新输入可以改变模型接下来生成的内容。"},
+  turn: {nodes: ["turn", "turn-models", ...shared.nodes], edges: [...shared.edges, "turn-a", "turn-b"], title: "轮次式执行 · 每次回复对应一个新请求", text: "Qwen3-Omni、AURA 和 JoyAI 在实时会话中收集输入，并基于已经提交的轮次生成回复。Server VAD 可以为 Qwen3-Omni 自动控制轮次。"}
+};
+function selectPath(key) {
+  const route = routes[key];
+  document.querySelectorAll("button[data-path]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.path === key)));
+  document.querySelector(".explain h2").textContent = route.title;
+  document.querySelector(".explain p").textContent = route.text;
+  highlightDiagram(document.querySelector("svg"), route);
+}
+document.querySelectorAll("[data-path]").forEach(node => {
+  node.addEventListener("click", () => selectPath(node.dataset.path));
+  if (node.tagName.toLowerCase() === "g") node.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectPath(node.dataset.path); }
+  });
+});
+</script>
+</body>
+</html>
