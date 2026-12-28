@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="生产环境中的 vLLM-GR：在 TikTok 服务 OneTrans">
+  <title>生产环境中的 vLLM-GR：在 TikTok 服务 OneTrans</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>生产环境中的 vLLM-GR：在 TikTok 服务 OneTrans</h1>
+        <p class="original-title">vLLM-GR in Production: Serving OneTrans at TikTok</p>
+        <div class="meta">
+          <span>作者：TikTok Global E-commerce 与 vLLM-GR 团队</span>
+          <span>发布日期：2026-12-16</span>
+          <a href="https://vllm.ai/blog/2026-12-16-vllm-gr-onetrans-production-serving">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 16 日</p>
+<p>在第一篇 vLLM‑GR 文章中，我们介绍了 generative recommendation engine。本文讨论 TikTok 在生产环境中使用 vLLM‑GR 服务 OneTrans 时的设计选择，包括低开销 request path、优先复用 prefix cache 的 routing，以及带 overload protection 的 batching；也说明服务持续处理流量时，如何更新 model weight 与 product catalog。</p>
+<h2>1. OneTrans Retrieval 工作负载</h2>
+<p>OneTrans Foundation Model 为 TikTok 电商提供 candidate retrieval。一个模型统一检索三类电商内容：商品、短视频和直播。输入用户 interaction history 与当前 request context 后，模型返回候选项，供下游 ranking 使用。本文以 product SID retrieval 为例。</p>
+<p>OneTrans 把每次 interaction 编码为 context token，随后附上代表商品的三 token semantic ID（SID）。Decoder-only Transformer 学习预测序列中的下一个 token。Application 还可以传入可选 CoT token，把 retrieval 引导到 relevance、discovery 等不同目标。</p>
+<p><img src="assets/2026-12-16-vllm-gr-onetrans-production-serving/onetrans.svg" alt="OneTrans 的 context、SID、CoT、GQA、sparse MoE 与三路 SID output head"></p>
+<p><em>图 1：OneTrans context 与 SID token、可选 CoT input、包含 GQA 与 sparse MoE 的 decoder layer，以及三个 SID output head。</em></p>
+<p>典型请求包含数千个 input token。OneTrans 只 prefill 一次历史，然后仅在三个 SID position 上执行宽 beam search，返回约 1,000 个有 score、且通过 catalog validity 检查的 candidate。</p>
+<h2>2. 生产 Serving 架构</h2>
+<p><img src="assets/2026-12-16-vllm-gr-onetrans-production-serving/online_serving.svg" alt="多 GPU replica、共享 cache、nearline fallback 与更新 sidecar"></p>
+<p><em>图 2：Online SID retrieval 的生产架构。</em></p>
+<p>Proxy 对 user ID 做 consistent hashing，选择 serving replica，让同一用户的重复请求有机会在同一 host 复用 cached result 与 prefix。当 preferred replica 的 in-flight request 相对其他 replica 过高时，proxy 可在 spillover budget 内选择另一 replica。若 Batcher 返回 overload response 或 RPC 失败，proxy 可回退到 nearline job 预计算的 candidate。</p>
+<p>每个 replica 运行一个 Batcher；每张 GPU 运行一个 vLLM‑GR worker。Cache hit 时 Batcher 直接返回结果；cache miss 则组成 batch，交给下一张空闲 worker。Replica 内同一用户的请求可能落到不同 GPU；生产部署通过 shared host memory，使这些 worker 可以复用 prefix KV block。</p>
+<h2>3. Online Serving 的关键设计</h2>
+<h3>3.1 低开销 Serving Path</h3>
+<p>LLM serving stack 常把 API frontend 与 EngineCore 分离，以提高 throughput：GPU 执行当前 batch 时，frontend 可准备下一个 batch。但每个 batch 都要承担一次跨进程往返。</p>
+<p>Search/recommendation 服务要求高 throughput 与严格 tail-latency。Retrieval request 可能携带数千 token ID，却只用几个 decode step 就完成 candidate generation，因此 input parsing 与 engine handoff 会占据显著 latency budget。</p>
+<h4>使用 Packed Input/Output 的 gRPC</h4>
+<p>vLLM‑GR 在 serving path 的三处降低开销：</p>
+<ul>
+<li><strong>Packed input。</strong> Frontend 通过 zero-copy NumPy view 读取 packed token ID，不为每个 token 创建 Python object，也不再做 list-to-tensor copy。</li>
+<li><strong>Packed output。</strong> 宽 beam search 若为每个 candidate 构造和 serialize 一个 Python object，成本很高。Batch size 4、每请求 1,000 candidate 时，需要 4,000 个 object。vLLM‑GR 以连续 binary array 返回 token ID 和 score，避免 per-candidate object construction 与 detokenization。</li>
+<li><strong>Protocol overhead。</strong> gRPC interface 用 Protobuf binary field 承载这些 array，避免 input JSON parsing 与 output JSON serialization。</li>
+</ul>
+<p>单张 H20 上，我们用随机初始化 Qwen3‑MoE、batch size 4、每请求 4K input token 与 1,000 candidate 测试。HTTP/JSON 的 mean client round-trip latency 为 152 ms，gRPC 降到 <strong>114 ms</strong>。测量范围从发送 encoded request 到接收完整 response；两条路径都使用独立 EngineCore process。</p>
+<h4>In-Process Execution</h4>
+<p>Frontend 在同一进程内直接调用 EngineCore，移除 request submission 与 result retrieval 的 interprocess round trip；估算 mean latency 可再减少约 2 ms。</p>
+<p><img src="assets/2026-12-16-vllm-gr-onetrans-production-serving/serving-path.svg" alt="HTTP/JSON 与优化 gRPC serving path 对比"></p>
+<p><em>图 3：HTTP/JSON 会构造 Python list、跨进程发送 batch、把 token copy 到 CPU tensor，并为每个 candidate serialize JSON object。优化 gRPC path 使用 NumPy view、in-process EngineCore call，以及 packed token ID/score array。两条路径最终都把 input 传到 GPU 执行 prefill 与 beam search。</em></p>
+<h3>3.2 高效 Batching 与 Overload Protection</h3>
+<h4>高效 Batching</h4>
+<p>Request protocol 把 batching metadata 与 encoded sample payload 分开。Batcher 只 deserialize metadata，组成 batch 时转移 payload buffer ownership，避免额外 copy。排除 queueing 后，其自身 processing time 的 P99 低于 1 ms。</p>
+<p>Replica 内所有 GPU worker 共用一个 queue。当 batch 达到 target size，或最老请求达到 flush threshold 时，batch 就绪；Batcher 把它交给下一张空闲 GPU。每个 worker 一次只处理一个 batch。</p>
+<h4>Overload Protection</h4>
+<ul>
+<li><strong>LIFO scheduling。</strong> Latency-sensitive online service 的 sustainable throughput 受 P99 target 与可接受 timeout 比例限制。高负载时，Batcher 优先取最新请求，因为它们剩余完成时间更多，有助于维持 successful throughput 并控制 tail latency。</li>
+<li><strong>Deadline-aware eviction。</strong> Batcher 从 upstream timeout budget 中预留 inference 时间，移除耗尽 queue-wait budget 的请求，并在 dispatch 前再次检查 deadline。</li>
+</ul>
+<p>持续 overload 下，LIFO 与主动 eviction 能维持 successful QPS，并控制成功请求的 mean/P99 latency。没有保护时，测试中的 P99 快速恶化，服务不可用；queue 变长后，engine 仍优先处理最老请求，queueing 主导 end-to-end latency。</p>
+<p><img src="assets/2026-12-16-vllm-gr-onetrans-production-serving/batcher-throughput.svg" alt="不同 send rate 下的 successful QPS"></p>
+<p><img src="assets/2026-12-16-vllm-gr-onetrans-production-serving/batcher-latency.svg" alt="不同 send rate 下的 mean 与 P99 latency"></p>
+<p>测试使用 1 个 proxy、4 个 Batcher，每 Batcher 1 张 GPU；生产 upstream service 强制执行严格 timeout。</p>
+<h3>3.3 跨 Serving Stack 的 Cache</h3>
+<h4>有界 Consistent Hashing</h4>
+<p>用户下一次请求通常只在同一 interaction history 后追加几个 token。把请求送回同一 replica，可复用 cached prefix，只计算新 suffix。因此首先对 user ID 做 consistent hashing，保持 locality。</p>
+<p>但固定映射也会形成热点：某 replica 收到更多流量或处理更慢，queue 可能持续增长，而其他 replica 仍有 capacity；tail-latency target 下，单个 hot replica 会限制整体 throughput。Proxy 因此进行第二次 routing decision：</p>
+<ol>
+<li><strong>选择 primary。</strong> 把 user ID hash 到 ring；正常负载送往 primary replica。</li>
+<li><strong>检测 hotspot。</strong> 跟踪每 replica in-flight request。Overload threshold 随全体平均值变化，并在低流量设 floor；primary 超过 threshold 越多，proxy 越倾向 spillover。</li>
+<li><strong>限制 spillover。</strong> 每次 spillover 消耗一个 token。10% budget、每秒 1,000 incoming request 时，每秒补充 100 token。获取 token 后，proxy 沿 ring 只扫描有限条目，把请求发送给第一台低于 load threshold 的 replica；没有 token 或 eligible replica 时仍由 primary 处理。</li>
+</ol>
+<p><img src="assets/2026-12-16-vllm-gr-onetrans-production-serving/hash.svg" alt="Bounded consistent hashing：primary 与 spillover token"></p>
+<p><em>图 6：Proxy 把用户映射到 hot primary replica，并用 spillover token 在 hash ring 上选择 eligible replica。</em></p>
+<h4>跨 GPU 共享 Prefix KV</h4>
+<p><strong>Result 与 prefix reuse。</strong> 用户 behavior sequence 与 request context 未变化时，Batcher 直接返回 cached candidate 和 score；变化后需要生成新 candidate，但仍能复用不变 prefix 的 KV。</p>
+<p><strong>Replica-level routing。</strong> 如果把用户固定在单 GPU，可保留 cache locality，但同一 latency budget 下，每张 GPU 可选来组成 batch 的请求更少。我们把用户固定到 replica，让多个 GPU 从共享 queue 取 batch，因此 returning user 可能落到另一 GPU。</p>
+<p>生产部署中每 replica 是一台多 PCIe GPU host，没有 NVLink。我们使用 shared host RAM，让 prefix KV 能跨 GPU worker 访问。</p>
+<p><strong>Local HBM 与 shared host RAM。</strong> 每张 GPU 在 HBM 中保留 hot prefix block；shared host cache 保存同 host worker 写入的完整 prefix page。所有 worker 映射同一 shared-memory segment。Background writer 先 reserve 空间，从 GPU memory copy KV，完成后 commit；另一 worker lookup prefix 后，用返回的 offset 在自身 mapping 中定位 page。</p>
+<p><img src="assets/2026-12-16-vllm-gr-onetrans-production-serving/hostram.svg" alt="多个 GPU worker 映射同一 host memory"></p>
+<p><em>图 7：Cache manager 提供读写 page offset，worker 在 host memory 与 HBM 间直接传输 KV。</em></p>
+<p><strong>Scheduling-time prefix lookup。</strong> 普通 LLM serving 可在后台 restore KV，传输完成后重新 schedule；real-time retrieval 几乎没有多一轮 scheduling 的空间。检查 local HBM 后，scheduler 只短暂阻塞一次 host-cache lookup，获取 matching chunk ID 与 offset；worker 随后在同一次 prefill 内逐层异步 restore KV。</p>
+<p><strong>Layer-wise asynchronous restore。</strong> 图 8 中 page A 已在 HBM，B/C 在 shared RAM。Worker 在专用 CUDA stream 上逐层 copy B/C；第一层 KV 就绪后，attention 即可在新 suffix 上运行，后续层仍在传输。支持的 prefill shape 使用 CUDA Graph replay，并保留同样的 per-layer wait。</p>
+<p>为保护 asynchronous read，page 即使被 evict，manager 也会在 lookup 后延迟一小段 grace period 才复用 memory。vLLM‑GR 验证传输是否在安全窗口内完成；极少数 timeout 时重新计算受影响 prefix。</p>
+<p><img src="assets/2026-12-16-vllm-gr-onetrans-production-serving/scheduler-host-kv-restore.svg" alt="Local HBM hit 与 shared RAM 逐层异步 restore"></p>
+<p><em>图 8：Page A 在 local HBM；B、C 从 shared RAM 逐层 restore，同时 attention 在新 suffix 上执行。</em></p>
+<p><strong>Host RAM hit 成本。</strong> 单张 H20、128-token KV page 上，与 local HBM hit 相比，从 shared host RAM restore 相同 cached token 数使 mean EngineCore batch latency 增加 0.27–3.85 ms。4K history、batch size 4、full prefix hit 时，cold baseline 103.83 ms；host RAM 37.75 ms；HBM 33.91 ms。测量包含 prefill、beam width 256/512/1,024 的 beam search decode，以及 top-k selection。</p>
+<p><img src="assets/2026-12-16-vllm-gr-onetrans-production-serving/prefix-cache-latency.png" alt="1K/4K history、batch 1–4 的 prefix cache latency"></p>
+<h4>Serving 稳定性</h4>
+<p>Result cache 与 prefix KV reuse 提高 throughput，但对 cache hit rate 的依赖也可能引入稳定性问题，尤其是 replica 意外重启后。</p>
+<p>两项 safeguard 在 cache warm-up 期间保持可用：Batcher overload protection 限制 queue depth/wait，使 GPU worker 在 overload 下继续服务，每个完成 batch 都帮助 cache 回暖；proxy 在 Batcher reject 或 RPC failure 时返回 nearline candidate，并 rate-limit fallback lookup，保护 nearline store。</p>
+<p>Stress test 中，我们在 peak load 同时重启全部 serving replica。包含 nearline fallback response 的整体 success rate 在 recovery 全程保持较高；replica 恢复、cache 回暖后，fallback share 在几分钟内从接近 100% 降到接近 0。</p>
+<h3>3.4 在线更新 Model 与 Catalog</h3>
+<p>Catalog 中商品不断进入和退出，用于约束 retrieval 的 trie 必须保持最新。Sidecar 独立验证并应用 catalog/model update，服务同时继续处理流量。</p>
+<ul>
+<li><strong>Model checkpoint。</strong> Worker 逐个 reload weight。每个 worker 先 drain in-flight request，再 reload 并恢复服务；其他 worker 继续承载流量。</li>
+<li><strong>Catalog trie。</strong> Worker 并行 refresh trie，同时继续服务。新 trie 加载到独立 buffer，随后 atomic switch；旧 buffer 延迟 reclaim，保护 in-flight GPU operation。</li>
+</ul>
+<p>Pluggable file system、rollout policy 与 per-worker update workflow 让 sidecar 适配不同 storage backend 与 deployment。</p>
+<p><img src="assets/2026-12-16-vllm-gr-onetrans-production-serving/weight_update_sidecar_flow.svg" alt="Rolling checkpoint 与 parallel online trie update"></p>
+<p><em>图 10：Rolling checkpoint update 与 parallel online trie update。</em></p>
+<p>Rolling update 期间 worker 可能暂时运行不同 model version，因此：Result Cache entry 同时按 checkpoint 和 trie version 标记，任一变化都会失效；worker reload weight 前清空 local HBM KV cache；shared host RAM KV entry 以 checkpoint version namespace，旧/新版本可安全共存。</p>
+<h2>4. 实际 Serving Efficiency</h2>
+<p><strong>GPU utilization。</strong> 在 H20 上 replay production request 的 benchmark 中，GPU utilization 平均 86.1%，SM activity 77.6%，Tensor Core activity 56.2%；服务仍满足 latency budget。生产利用率通常略低，因为 live traffic 随全天波动。</p>
+<p><strong>Cache reuse。</strong> 跨 region 与 recommendation surface，Batcher result cache 无需运行模型即可服务 30%–50% 请求。进入 engine 的请求中，prefix cache 复用 35%–60% input token。若 result-cache hit/miss 的 input length 相近，两级 cache 合计避免估计 <strong>55%–80% input token 的 prefill</strong>。</p>
+<h2>5. 下一步</h2>
+<p>本文部分设计，主要是 shared host RAM cache 与 Batcher，运行在生产 branch；团队正在把它们带入 vLLM‑GR <code>main</code>。在此期间，OneTrans deployment 可作为类似团队权衡 cache locality、batching 与 tail latency 的参考。欢迎在 vLLM‑GR Q1 2027 roadmap discussion 中反馈 serving workload 与优先级。</p>
+<hr>
+<p>英文原文：<a href="https://vllm.ai/blog/2026-12-16-vllm-gr-onetrans-production-serving">vLLM-GR in Production: Serving OneTrans at TikTok</a></p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
