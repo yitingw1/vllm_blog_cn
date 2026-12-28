@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在任意 NVIDIA GPU 组合上走向零不匹配强化学习">
+  <title>在任意 NVIDIA GPU 组合上走向零不匹配强化学习</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>在任意 NVIDIA GPU 组合上走向零不匹配强化学习</h1>
+        <p class="original-title">Toward Zero-Mismatch RL on Any Mix of NVIDIA GPUs</p>
+        <div class="meta">
+          <span>作者：vLLM Zero-Mismatch RL 团队</span>
+          <span>发布日期：2026-12-18</span>
+          <a href="https://vllm.ai/blog/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 18 日</p>
+<p>大规模强化学习（RL）严重受 GPU capacity 限制，尤其是占据大部分 wall-clock time 的 rollout generation。真实生产 cluster 很少拥有无限、同质、全是最新一代 GPU 的资源池。实际做法是把所有可用 GPU 汇总起来：用 Blackwell（GB200）训练 policy，同时让数量丰富的 Hopper（H200 / H20‑3e）承担 rollout。</p>
+<p>过去，团队不敢使用 heterogeneous RL，原因合理：数值精度与 train-inference mismatch。Disaggregated RL 中，weight lag 产生平滑漂移，普通 importance sampling 容易处理；而跨 GPU 或 operator backend 的 kernel mismatch 会产生尖峰式 divergence，破坏 policy-gradient update。不同 GPU 代际/SKU 的 Tensor Core rounding、reduction order 不同，SFU 也常被怀疑有差异，因此即使 weight 相同，也可能静默地产生不同 token probability。</p>
+<p>本文目标是移除这一数值障碍：把严格 <code>0 bit diff</code> forward alignment 扩展到混合 NVIDIA GPU fleet，让团队安全汇总异构硬件，同时用 lossless delta compression 解决跨 cluster weight transfer。</p>
+<p>使用完整 <strong>552B DeepSeek‑V4.1‑Flash</strong> checkpoint，我们测量 8 款量产 GPU、7 种 SM 架构的 Tensor Core parity，以及 8 种 SM 架构的 SFU parity；实现 GB200 ↔ H200 的两条跨代路线，验证同代 H20‑3e ↔ H200，并实现 hardware-agnostic cross-cluster delta weight sync。</p>
+<iframe src="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig1-rl-loop.html" title="图 1：解耦式异构零不匹配 RL 验证" style="width:100%;height:750px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy" scrolling="no"></iframe>
+
+<p><a href="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig1-rl-loop.html">单独打开图 1</a></p>
+<p><em>图 1：8× H200 DP8 ↔ 8× GB200 PCP8 上验证 forward bitwise parity：0/240 position diff、0/480 full-vocabulary tensor diff。硬件无关 <code>sparse_disk/2</code> 在另一项 552B、40 层、两步 RL checkpoint 中独立验证，changed-tensor payload 压缩 6.33 倍。</em></p>
+<h2>1. 硬件事实：哪些原生一致，哪些不一致？</h2>
+<p>要让两种 GPU bit-for-bit 对齐，不能靠猜，必须直接 probe silicon，测量每条 instruction 的真实输出。</p>
+<h3>1.1 相同 Matmul 为什么会不同：<code>(G,F)</code> 模型</h3>
+<p>Tensor Core accumulation 不是无限精度。硬件把每 <code>G</code> 个 exact product 分组，与 accumulator <code>C</code> 对齐 exponent，只保留 <code>F</code> 个 fractional bit，其余向零截断，再以 integer sum 并写回 <code>C</code>。</p>
+<p>我们测试 8 款 data-center GPU、7 种 SM 架构：A100 SM80、A10 SM86、L40S SM89、H100/H200 SM90、B200 SM100、B300 SM103、RTX PRO 6000 SM120，共约 1,515 万次 bitwise output comparison。所有 Tensor Core instruction 都符合统一 <code>(G,F)</code> 规则：相同 <code>(G,F)</code> 的 instruction bit-for-bit 一致；任一参数不同，输出就可能 divergence。</p>
+<iframe src="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig2-tensor-core.html" title="图 2：Tensor Core Bitwise 等价类与 G-F 模型" style="width:100%;height:670px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy" scrolling="no"></iframe>
+
+<p><a href="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig2-tensor-core.html">单独打开图 2</a></p>
+<ul>
+<li>**同代 Blackwell（B200/B300/SM120）：**共享相同 equivalence class；固定 K-tiling、reduction order 和 instruction kind 后，原生 FP8/MXFP8/MXFP4 可全速 bit-for-bit 一致。</li>
+<li>**跨代 Hopper ↔ Blackwell（H200 ↔ GB200）：**原生 FP8 位于不同 precision tier。Hopper 保留 13 fractional bit、输出截断到 14 bit；Blackwell 保留 25 bit，因此不能直接对齐。两代 FP16/BF16 都属于 <code>F=25</code> equivalence class，但端到端性能仍取决于 scale layout、conversion overhead 与 non-GEMM 时间。</li>
+</ul>
+<h3>1.2 SFU / MUFU 迷思：8 种 SM 架构完全一致</h3>
+<p>跨 GPU 漂移常被归咎于硬件 Special Function Unit（SFU，NVIDIA SASS 中称 MUFU），如 <code>exp/rsqrt/sin/cos/tanh</code>。我们在 pinned CUDA/driver toolchain 下，关闭 FMA 与 fast math，固定 FTZ/rounding mode，对 SM75 Turing 到 SM120 Blackwell 的 8 种公开 SM 架构，穷举全部 <code>2^32</code> FP32 和 <code>2^16</code> FP16/BF16 bit pattern，包括 NaN；测试 41 个 PTX <code>.approx</code> MUFU instruction、<code>rcp.f64</code> 与 CUDA <code>expf/logf</code>。</p>
+<iframe src="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig3-sfu-parity.html" title="图 3：8 种 SM 架构上的 SFU/MUFU 穷举 parity" style="width:100%;height:620px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy" scrolling="no"></iframe>
+
+<p><a href="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig3-sfu-parity.html">单独打开图 3</a></p>
+<p>结论：只要 instruction 在架构上受支持，全部输入都产生 bitwise-identical output。硬件 MUFU <code>.approx</code> 在 silicon 层一致；固定 toolkit、driver 与 floating-point flag 后，library <code>expf/logf</code> 与 <code>rcp.f64</code> 也一致。</p>
+<p>NVIDIA 跨代漂移的罪魁祸首不是 SFU，而是 non-deterministic reduction order（Stream-K、Split-K、atomic）、Tensor Core accumulator precision 和 backend dispatch。</p>
+<p>PTX 仍把 SFU approximation 与 Tensor Core rounding 定义为 unspecified。因此 NVIDIA 跨代 stack 可复用 native MUFU，但每次 CUDA/driver/SKU upgrade 都应用几秒的 exhaustive CI sweep 守护。跨不同 GPU vendor 时，SFU lookup table 不同，仍需要 0-SFU software polynomial。</p>
+<h2>2. 完整 552B DeepSeek‑V4.1‑Flash：GB200 ↔ H200 两条路线</h2>
+<p>完整 checkpoint 有 40 层、384 个 routed expert、vocabulary 129,280。我们在 8× H200 与 8× GB200 的 pure-default DP8/EP8 下测试两种跨代 alignment strategy。当前范围验证 forward parity 与 cross-arch serving cost；独立 Megatron backward 和 GB200↔H200 weight update 尚未执行。</p>
+<h3>Route A：对称 Unified Protocol，实现完整 552B <code>0 bit diff</code></h3>
+<p>H200 与 GB200 原生长 FP8 reduction 不一致，因此 Route A 把 matrix multiplication 拆成 <code>K=32</code> block。每个 block 按共享语义计算 FP32 dot product，再乘 block scale，并按固定顺序用标准 FP32 跨 block 累加。两张 GPU 的 per-block arithmetic contract 一致，输出 bit-for-bit 对齐；NVIDIA 跨代完全使用 floating-point Tensor Core，不需要 INT8。</p>
+<ul>
+<li>**Dense（MXFP8×MXFP8）：**H200 在芯片内把 E4M3 提升为 FP16，执行 two-pass <code>wgmma.f16</code>；GB200 使用 <code>mma.sync.e4m3</code>，得到一致的 K32 block result。</li>
+<li>**MoE（MXFP4×MXFP8）：**H200 在芯片内把 FP4 unpack 为 FP8，使用 <code>mma.sync.e4m3</code>；GB200 使用 5th-gen <code>tcgen05</code> hardware <code>block_scale</code>。</li>
+<li>**Non-GEMM：**固定 <code>CHUNK_KV=256</code> 的 deterministic Sparse MLA、按 rank 升序固定 EP combine、native MUFU。</li>
+</ul>
+<p>Parity 结果：SM90 与 SM100 的 101/101 operator SHA‑256 digest 一致；8× H200 DP8 与 8× GB200 PCP8 teacher-forced prefill 实现 0/240 position diff、0/480 full-vocab FP32 tensor diff，以及 0/12 CP8 reorder diff。</p>
+<iframe src="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig4-xarch-tpot.html" title="图 4：完整 552B 跨架构 TPOT 开销" style="width:100%;height:580px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy" scrolling="no"></iframe>
+
+<p><a href="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig4-xarch-tpot.html">单独打开图 4</a></p>
+<p>当前开销仍很高：跨架构 TPOT 比 pure-default <code>BI=0</code> 增加 50.7%–147.9%，尚未达到 ≤20% target。Pure decode pr=8/32/64 中，H200 分别 +55.4/+59.0/+84.7%，GB200 +74.8/+111.7/+147.9%；output TPS 下降 35.9%–71.6%。</p>
+<iframe src="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig5-sweepline-roofline.html" title="图 5：H200 与 GB200 非重叠 step attribution" style="width:100%;height:620px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy" scrolling="no"></iframe>
+
+<p><a href="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig5-sweepline-roofline.html">单独打开图 5</a></p>
+<p>两个反直觉发现：</p>
+<ul>
+<li><strong>H200：表面上的 communication slowdown 实际是 straggler skew。</strong> Step 从 32.24 增到 55.99 ms，差 23.75 ms；MoE +12.34、Dense +5.79、EP +3.84 ms 合计解释 92.5%。Barrier control 证明 fabric 没变慢；较慢 MoE kernel 把 rank arrival skew 拉大 5.01 ms，快 rank 在 EP collective 中等待最慢 rank。</li>
+<li><strong>GB200：只加速 GEMM 不可能达到 ≤20%。</strong> Step 从 14.079 增到 35.404 ms，差 21.325 ms。GEMM 只占 17.91 ms，non-GEMM 已有 17.49 ms：Attention/KV/Indexer 5.44、EP/DP Comm 4.44、mHC/Norm/Q/Aux 4.37、Other/Overlap/Idle 3.23 ms。即使 GEMM 免费也无法达到目标；40 层 two-pass FP16 dense microbenchmark 还因 scale/layout overhead 更慢。必须联合优化 unified GEMM layout 与 non-GEMM path。</li>
+</ul>
+<h3>Route B：非对称模拟，让 GB200 模仿 H200</h3>
+<p>另一条路线是让 H200 保持 full-speed production <code>humming 0.1.20</code>，只关闭 non-deterministic Stream-K（prefill 成本 +0.7%），由更快的 GB200 在软件中复现 Hopper 的低精度 K32 truncation。我们用真实 552B <code>layers.6</code> weight、synthetic Gaussian activation、单 EP shard（48/384 expert）把它推到极限。</p>
+<iframe src="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig6-route-b-humming.html" title="图 6：GB200 模拟 H200 Humming" style="width:100%;height:720px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy" scrolling="no"></iframe>
+
+<p><a href="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig6-route-b-humming.html">单独打开图 6</a></p>
+<p>五代 kernel 优化把 emulation 加速 2.90–3.48 倍，并保持 0/8,581,120 BF16 diff；但 <code>bs8</code> 仍慢 3.36 倍，large-batch prefill 慢 <strong>18.23 倍</strong>，相对 UMMA 慢 36.37 倍。Blackwell <code>tcgen05</code> 没有模仿 Hopper 粗粒度 truncation 的硬件模式，必须回退 CUDA Core；当前已达到 GB200 silicon truncation ceiling 的 71.6%，prefill 绝对下限约 12.8 ms。</p>
+<p>RL trainer forward 天然是 large-batch prefill，软件 tuning 无法突破硬件墙，因此 Route A 是跨代 alignment 唯一可行路线。</p>
+<h2>3. 同代 Hopper 跨 SKU：8× H20‑3e ↔ 8× H200</h2>
+<p>同一 GPU generation 的不同 SKU 更简单。我们在 141 GB HBM3e H20‑3e 与 141 GB H200 间验证完整 552B parity。标准 96 GB H20 的 native-batch validation 仍在进行；H20‑3e 不能替代标准 H20 sign-off。</p>
+<p>只要两种 SKU 使用同一 build、mode 与 operator backend，native batched TP8/EP8、DP8↔PCP8 输出 bit-for-bit 一致：101/101 operator digest 一致；三种 mode 各 3,072/3,072 selected position 一致；<code>CROSS_ARCH=1</code> 下 600/600 个 full-vocab capture file 与 H200 SHA‑256 一致。混用 mode/backend 时，3,072 个 position 全部 divergence。</p>
+<p>当前 cross-arch build 的 8K→1K、aggregate 64 中，H20‑3e output throughput 从 2,318.0 降到 687.5 tok/s（−70.3%），H200 从 3,849.2 降到 1,215.5 tok/s（−68.4%）。</p>
+<h2>4. 跨 Cluster Delta Weight Sync：<code>sparse_disk/2</code></h2>
+<p>异构或跨 cluster RL 不能共享 on-GPU CUDA IPC，每 step 传完整 552B checkpoint 会阻塞 training。一个 RL step 后，接近一半 model tensor 完全没变化，changed weight 通常只翻转最低 bit。</p>
+<p>受 Baseten bitwise-XOR + Zstd delta sync 启发，并基于 upstream vLLM <code>sparse_disk</code> backend，我们实现 hardware-agnostic byte-level <code>sparse_disk/2</code>，在另一项独立 8-GPU、552B、40 层、两步 RL loop 中验证。</p>
+<iframe src="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig7-delta-weight-load.html" title="图 7：sparse_disk/2 跨集群 Delta Weight Sync" style="width:100%;height:760px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy" scrolling="no"></iframe>
+
+<p><a href="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig7-delta-weight-load.html">单独打开图 7</a></p>
+<p>四阶段 pipeline：</p>
+<ol>
+<li><strong>Block-level Bitwise-XOR + adaptive <code>dense_fallback</code>。</strong> Frozen Engram table 通过 <code>frozen_prefixes</code> 预先排除。15,590 个 release tensor 中，7,328 个（47.0%）未变化并跳过。其余 8,262 个 tensor 新旧 weight XOR 后，高位 byte 大多为零；sparse update 存 32B block coordinate，dense update 回退 whole-tensor XOR，避免 index 膨胀。</li>
+<li><strong>Lossless SDZ1/Zstd streaming compression。</strong> 8,262 个 changed tensor 在 8 个 EP rank 上 raw payload 合计 48.81 GiB；导出为 40 层×8 rank 的 320 个 per-layer shard，加 1 个 rank‑0 resident shard，共 321 个 <code>.sdz</code>，无损压到 7.71 GiB，压缩 <strong>6.33 倍</strong>。</li>
+<li><strong>Two-stage background staging。</strong> Rollout worker 后台 decode delta shard，在 step boundary 原子切换：<code>stage_only → publish_diff</code>。</li>
+<li><strong>Fail-closed triple SHA‑256 gate。</strong> 全部 8/8 EP rank 验证 base、target、gpu_post_reload digest，SHA mismatch 为 0。</li>
+</ol>
+<h2>5. Protocol 选择与三条工程经验</h2>
+<iframe src="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig8-protocol-tree.html" title="图 8：异构零不匹配三层 protocol 选择" style="width:100%;height:570px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy" scrolling="no"></iframe>
+
+<p><a href="assets/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41/interactive/fig8-protocol-tree.html">单独打开图 8</a></p>
+<p>三层策略：同代 SKU 保持 native；NVIDIA 跨代使用 unified floating-point protocol + native MUFU；跨 vendor 使用 associative integer anchor + 0-SFU polynomial。</p>
+<p>最重要的三项实践：</p>
+<ol>
+<li><strong>先在单 GPU 消除隐藏 non-determinism。</strong> Dynamic Stream-K、M-dependent Split-K（例如 <code>deep_gemm.mega_mhc</code> 在 <code>M≥200</code> 切换）和 atomic scatter 会在单 GPU 内破坏 determinism。先固定所有 batch size 的 tiling/reduction order。</li>
+<li><strong>锁定 compiler flag 与 signed-zero boundary。</strong> 强制 <code>--fmad=false</code> / <code>-ffp-contract=off</code>，禁用 <code>--use_fast_math</code> 和 <code>--ftz=true</code>，使用 rank 升序 fixed-order collective，并规范化 <code>-0.0 → +0.0</code>。</li>
+<li><strong>把 unspecified hardware behavior 变成数秒 CI gate。</strong> 每次 driver、CUDA、SKU upgrade 自动运行 Tensor Core probe 与 exhaustive SFU sweep。</li>
+</ol>
+<h2>代码与可复现性</h2>
+<ul>
+<li><a href="https://github.com/vllm-project/zero-mismatch-rl/tree/vllm/deepseek-v4.1-flash-xarch">跨架构 vLLM、Hopper BI 与 sparse_disk/2</a>，基于 <code>vllm-project/vllm@203b1554d0</code> / vLLM 0.35.0rc1。</li>
+<li><a href="https://github.com/vllm-project/zero-mismatch-rl/tree/perf/deepseek-v4.1-flash-humming-k256">Route B K256 / Layer‑6 replay</a></li>
+<li><a href="https://github.com/vllm-project/zero-mismatch-rl/blob/main/cases/deepseek-v4.1-flash/xarch-gb200-h200.md">GB200/H200 case notes</a></li>
+<li><a href="https://github.com/aoshen02/vllm/pull/373"><code>sparse_disk/2</code> PR</a></li>
+</ul>
+<h2>致谢</h2>
+<p>感谢 Baseten 团队开创并公开 managed RL rollout 的 bitwise-XOR + Zstd delta weight sync 架构，直接启发第 4 节 <code>sparse_disk/2</code>。也感谢 Shuolei Wang 与 Aravind Kurapati 设计并 upstream vLLM <code>sparse_disk</code> weight-transfer engine。</p>
+<h2>附录 A：数值契约与 1-ULP Witness</h2>
+<p>必须区分 cross-arch <code>0 bit diff</code>、选定 arithmetic path 上的一致，以及数学上的 infinite-precision exact rounding（0 ULP）。Route A 保证两张 GPU 在选定 K32 floating-point path 上 bitwise 一致，并不保证 dot product 相对无限精度 oracle 精确。</p>
+<p>在使用真实 layer‑0 <code>wq_a</code> weight 与 synthetic BF16 activation 构造的 witness 中，只有第一个 K32 block 非零；该 block 的 32 个 activation byte encoding 全部无损通过 production quantizer。Operand quantization 后，exact scaled integer dot 为 −23.0625014…，nearest BF16 是 −23.125（<code>0xc1b9</code>）；H200 与 GB200 都返回 −23.0（<code>0xc1b8</code>），相差 1 ULP。说明两张 GPU 在所选硬件 arithmetic semantics 上一致，而不是与无限精度 oracle 一致。</p>
+<h2>附录 B：方法、Attribution 与完整表格</h2>
+<h3>B.1 方法与范围</h3>
+<ul>
+<li>**Pure-default baseline：**全部 <code>BI=0</code> 使用 100% vLLM 默认：<code>FULL_AND_PIECEWISE</code> Breakable CUDA Graph、<code>kv=auto</code>、无 CLI override。<code>BI=1</code> 与 cross-arch 只切 environment flag。DP8 decode 通过 scheduler log 验证 pr=8/32/64 per-rank saturation。</li>
+<li>**GB200↔H200 范围：**只验证 forward parity；H200 DP8 每 rank 51 个 default graph，对比 GB200 PCP8 teacher-forced prefill，548/516 次 full-graph replay，CP8 reorder diff 0/12。Megatron backward 与 cross-cluster weight sync 未执行。</li>
+<li>**Attribution：**H200 Sweep-Line 来自 DP8/EP8 的 rank 7、同 trace 窗口 11 个 BI0/12 个 BI1 decode step；GB200 对 8 rank 的 14/12 step 取平均。H200 没有 performance counter access，因此是 empirical trace breakdown，不是 silicon floor。</li>
+<li>**H20‑3e 范围：**每 SKU 内，同 engine autograd DAPO scoring 三种 mode 各 0/12,288 diff，总计 0/36,864、KL=0，只验证 scoring consistency。标准 96 GB H20 native batch 仍在验证。</li>
+</ul>
+<h3>B.2 Route A：完整 552B Pure-Default DP8/EP8 跨架构开销</h3>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th>8× H200：TPOT / latency 增幅 / output TPS 下降</th>
+<th>8× GB200</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Pure Decode pr=8（agg64）</td>
+<td>14.64→22.76 ms；+55.4%；−36.8%</td>
+<td>9.49→16.59；+74.8%；−43.3%</td>
+</tr>
+<tr>
+<td>Pure Decode pr=32（agg256）</td>
+<td>22.47→35.73；+59.0%；−35.9%</td>
+<td>11.86→25.10；+111.7%；−54.0%</td>
+</tr>
+<tr>
+<td>Pure Decode pr=64（agg512）</td>
+<td>28.54→52.71；+84.7%；−44.0%</td>
+<td>13.77→34.14；+147.9%；−58.9%</td>
+</tr>
+<tr>
+<td>1K/4K pr=8/32</td>
+<td>+52.0/+58.0%；TPS −36.3/−39.6%</td>
+<td>+76.5/+119.1%；TPS −46.4/−57.5%</td>
+</tr>
+<tr>
+<td>8K/1K pr=1/4/8</td>
+<td>+50.7/+76.2/+134.1%；TPS −45.7/−59.6/−68.0%</td>
+<td>+74.7/+105.5/+134.0%；TPS −52.6/−65.4/−71.6%</td>
+</tr>
+</tbody></table>
+<h3>B.3 Route B：Layer‑6 单 EP Shard Replay</h3>
+<table>
+<thead>
+<tr>
+<th>Shape</th>
+<th align="right">H200 BI0/BI1</th>
+<th align="right">GB200 native FP8-128 / UMMA</th>
+<th align="right">GB200 exact best</th>
+<th align="right">相对 native</th>
+<th align="right">Bit diff</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>bs8 M=34</td>
+<td align="right">148.6/173.5 µs</td>
+<td align="right">186.2/125.3</td>
+<td align="right">624.9</td>
+<td align="right">3.36×/4.99×</td>
+<td align="right">0/133,120</td>
+</tr>
+<tr>
+<td>bs32 M=150</td>
+<td align="right">239.9/281.4</td>
+<td align="right">280.4/173.4</td>
+<td align="right">2,021.2</td>
+<td align="right">7.21×/11.66×</td>
+<td align="right">0/634,880</td>
+</tr>
+<tr>
+<td>bs64 M=306</td>
+<td align="right">329.3/356.6</td>
+<td align="right">369.7/204.9</td>
+<td align="right">3,812.7</td>
+<td align="right">10.31×/18.61×</td>
+<td align="right">0/1,223,680</td>
+</tr>
+<tr>
+<td>prefill M=1608</td>
+<td align="right">826.6/832.6</td>
+<td align="right">981.0/491.7</td>
+<td align="right">17,881.0</td>
+<td align="right">18.23×/36.37×</td>
+<td align="right">0/6,589,440</td>
+</tr>
+</tbody></table>
+<h3>B.4 Hopper 跨 SKU Serving Cost</h3>
+<table>
+<thead>
+<tr>
+<th>Cluster</th>
+<th>Scope</th>
+<th align="right">BI0 default</th>
+<th align="right">BI1 native</th>
+<th align="right">BI1 + cross-arch</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>8× H20‑3e</td>
+<td>steady decode pr=64</td>
+<td align="right">51.28 ms</td>
+<td align="right">80.45 ms</td>
+<td align="right">87.61 ms</td>
+</tr>
+<tr>
+<td>8× H20‑3e</td>
+<td>E2E 8K→1K output TPS</td>
+<td align="right">2,318.0</td>
+<td align="right">750.3（−67.6%）</td>
+<td align="right">687.5（−70.3%）</td>
+</tr>
+<tr>
+<td>8× H200</td>
+<td>steady decode pr=64</td>
+<td align="right">30.55 ms</td>
+<td align="right">49.23 ms</td>
+<td align="right">54.44 ms</td>
+</tr>
+<tr>
+<td>8× H200</td>
+<td>E2E 8K→1K output TPS</td>
+<td align="right">3,849.2</td>
+<td align="right">1,391.6（−63.8%）</td>
+<td align="right">1,215.5（−68.4%）</td>
+</tr>
+</tbody></table>
+<hr>
+<p>英文原文：<a href="https://vllm.ai/blog/2026-12-18-zero-mismatch-gb200-h200-deepseek-v41">Toward Zero-Mismatch RL on Any Mix of NVIDIA GPUs</a></p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
