@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">How Mistral 5 mixes attention layers</title><desc id="desc">Flash uses 40 GDP layers and 12 sparse DSA layers. Nano uses 32 GDP layers and 8 sparse DSA layers. The bars group attention layers by type.</desc>
+<rect x="0" y="0" width="960" height="540" rx="0" fill="#fffdf8" stroke="none"/>
+<rect x="26" y="24" width="6" height="24" rx="0" fill="#d55816" stroke="none"/>
+<text x="45" y="45" font-size="22" font-weight="700" fill="#2b211e" text-anchor="start">How Mistral 5 mixes attention layers</text>
+<text x="932" y="43" font-size="14" font-weight="600" fill="#a5300f" text-anchor="end" font-family="Courier New, monospace">NANO 95B  /  FLASH 422B</text>
+<path d="M26 68L934 68" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="32" y="98" font-size="18" font-weight="700" fill="#2b211e">Attention layers grouped by type</text>
+<text x="928" y="98" font-size="14" fill="#615853" text-anchor="end">Only DSA layers grow the KV cache as the context grows</text>
+<text x="32" y="140" font-size="15" font-weight="700" fill="#2b211e">Flash · 52 attention layers</text>
+<rect x="264" y="121" width="479" height="30" rx="3" fill="#246659"/>
+<text x="504" y="141" text-anchor="middle" font-size="14" font-weight="700" fill="#fffdf8">40 GDP</text>
+<rect x="745" y="121" width="143" height="30" rx="3" fill="#d55816"/>
+<text x="816" y="141" text-anchor="middle" font-size="14" font-weight="700" fill="#fffdf8">12 DSA</text>
+<text x="32" y="198" font-size="15" font-weight="700" fill="#2b211e">Nano · 40 attention layers</text>
+<rect x="264" y="179" width="383" height="30" rx="3" fill="#246659"/>
+<text x="456" y="199" text-anchor="middle" font-size="14" font-weight="700" fill="#fffdf8">32 GDP</text>
+<rect x="649" y="179" width="95" height="30" rx="3" fill="#d55816"/>
+<text x="696" y="199" text-anchor="middle" font-size="14" font-weight="700" fill="#fffdf8">8 DSA</text>
+<path d="M26 246L934 246" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="32" y="276" font-size="18" font-weight="700" fill="#2b211e" text-anchor="start">Mistral 5 components</text>
+<rect x="32" y="294" width="896" height="36" rx="6" fill="#fae9dc" stroke="#d55816" stroke-width="1.4"/>
+<text x="48" y="318" font-size="15" font-weight="700" fill="#a5300f" text-anchor="start">Three-stream Wide Residual</text>
+<text x="912" y="318" font-size="13.5" font-weight="500" fill="#2b211e" text-anchor="end">Fused AllReduce + residual mixing + RMSNorm (+ MXFP8 on Nano)</text>
+<rect x="32" y="356" width="392" height="108" rx="8" fill="#e6f2ec" stroke="#246659" stroke-width="1.4"/>
+<text x="50" y="382" font-size="16" font-weight="700" fill="#246659" text-anchor="start">GDP or sparse DSA</text>
+<text x="50" y="408" font-size="14" font-weight="400" fill="#2b211e" text-anchor="start">• GDP uses strided cuDNN prefill</text>
+<text x="50" y="430" font-size="14" font-weight="400" fill="#2b211e" text-anchor="start">• DSA uses one KV head with dimension 256</text>
+<text x="50" y="451" font-size="14" font-weight="400" fill="#2b211e" text-anchor="start">• The FP8 indexer selects up to 2,048 positions</text>
+<path d="M428 410L460 410" stroke="#a5300f" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M466 410l-10 -5l-0 10Z" stroke="#a5300f" stroke-width="0" fill="#a5300f" stroke-linejoin="round" stroke-dasharray="none"/>
+<rect x="470" y="356" width="272" height="108" rx="8" fill="#fff3ea" stroke="#d55816" stroke-width="1.4"/>
+<text x="488" y="382" font-size="16" font-weight="700" fill="#a5300f" text-anchor="start">MXFP4 experts</text>
+<text x="488" y="408" font-size="14" font-weight="400" fill="#2b211e" text-anchor="start">• 512 routed experts (top-10, W4A8)</text>
+<text x="488" y="430" font-size="14" font-weight="400" fill="#2b211e" text-anchor="start">• 1 shared expert (clamped ReLU²)</text>
+<text x="488" y="451" font-size="14" font-weight="400" fill="#2b211e" text-anchor="start">• Compute overlaps with NVLink I/O</text>
+<path d="M746 410L768 410" stroke="#615853" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M774 410l-10 -5l-0 10Z" stroke="#615853" stroke-width="0" fill="#615853" stroke-linejoin="round" stroke-dasharray="none"/>
+<rect x="778" y="356" width="150" height="108" rx="8" fill="#f1ece6" stroke="#615853" stroke-width="1.3"/>
+<text x="792" y="382" font-size="15" font-weight="700" fill="#2b211e" text-anchor="start">NextN draft head</text>
+<text x="792" y="406" font-size="13.5" font-weight="400" fill="#615853" text-anchor="start">1 DSA+MoE layer</text>
+<text x="792" y="427" font-size="13.5" font-weight="400" fill="#615853" text-anchor="start">3 draft steps</text>
+<text x="792" y="448" font-size="13.5" font-weight="600" fill="#246659" text-anchor="start">BF16 draft KV</text>
+<path d="M228 356L228 338" stroke="#246659" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M228 332l-5 10l10 6.12323e-16Z" stroke="#246659" stroke-width="0" fill="#246659" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M606 356L606 338" stroke="#d55816" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M606 332l-5 10l10 6.12323e-16Z" stroke="#d55816" stroke-width="0" fill="#d55816" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M26 486L934 486" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<rect x="32" y="504" width="16" height="16" rx="3" fill="#246659" stroke="none"/>
+<text x="56" y="518" font-size="15" font-weight="600" fill="#2b211e" text-anchor="start">GDP linear attention (fixed state)</text>
+<rect x="345" y="504" width="16" height="16" rx="3" fill="#d55816" stroke="none"/>
+<text x="369" y="518" font-size="15" font-weight="600" fill="#2b211e" text-anchor="start">DSA sparse MQA (FP8 KV + indexer)</text>
+<rect x="675" y="504" width="16" height="16" rx="3" fill="#615853" stroke="none"/>
+<text x="699" y="518" font-size="15" font-weight="600" fill="#2b211e" text-anchor="start">NextN draft (BF16 KV)</text>
+</svg>

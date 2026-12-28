@@ -1,0 +1,183 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="SGLang 对 Mistral 5 Nano 与 Flash 的推理支持、NextN 推测解码、FP8 KV cache、百万 token 长上下文、HiCache 与 Blackwell 性能。"><title>SGLang 现已支持 Mistral 5</title><style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { min-height: 620px; }
+    }
+  </style></head><body><main class="page"><article><header><div class="eyebrow">SGLang Blog · 中文翻译</div><h1>SGLang 现已支持 Mistral 5</h1><p class="original-title">SGLang Now Supports Mistral 5</p><div class="meta"><span>作者：SGLang Team</span><span>发布日期：2026-12-18</span><a href="https://www.sglang.io/blog/mistral-5-support">查看英文原文</a></div></header><div class="article-body"><img src="assets/2026-12-18-mistral-5-support/native/nemochonks-DuVdmNWJ.png" alt="两只橘猫站在 SGLang 猫爬架旁，画面文字为“The NemoChonks Now on SGLang”。" loading="lazy"><p><a href="https://github.com/sgl-project/sglang">SGLang</a> 现已支持 <a href="https://mistral.ai/news/mistral-5/">Mistral 5</a> 的 <strong>Nano</strong>（总参数量 95B、每个 token 激活 7B）与 <strong>Flash</strong>（总参数量 422B、每个 token 激活 24B）。两款模型都接受文本与图像输入，并支持最长 100 万 token 的上下文。</p><p>启用 NextN 推测解码（speculative decoding）后，两款模型在单请求场景中都超过了 <strong>650 token/s</strong>。Flash 在跨两个节点的 8 张 NVIDIA GB300 GPU 上以 655.6 token/s 生成代码；Nano 在 4 张 GB300 GPU 上求解 GSM8K 数学题时达到 655.9 token/s。</p><p>在 <strong>64 个并发请求</strong>下，关闭 NextN 能获得更高的聚合吞吐。在单节点 4 张 GB300 GPU 上，Nano 达到 <strong>12,484 output token/s</strong>，Flash 达到 <strong>6,440 output token/s</strong>。每个请求包含 1K input token，并生成 256 output token。</p><p>可以直接阅读本文的<a href="#section-10">部署建议</a>，或前往 <a href="https://docs.sglang.io/cookbook/autoregressive/Mistral/Mistral-5">Mistral 5 Cookbook</a> 获取启动命令。</p><iframe src="assets/2026-12-18-mistral-5-support/interactive/index.html" title="Mistral 5 原站 Canvas 交互图与部署场景选择器" style="display:block;width:100%;height:3400px;border:1px solid #dce2ea;border-radius:12px;background:#fffdf8" loading="lazy"></iframe><p><a href="assets/2026-12-18-mistral-5-support/interactive/index.html">单独打开本地原生交互页面</a></p><p><em>交互审计：原文正文包含 5 个 Canvas 图、22 个图表按钮和 1 个部署场景下拉选择器。上方页面本地化了原站 React、CSS、Canvas 绘图数据与五张 SVG 备用图；可切换 Nano/Flash、KV 指标、NextN 对比、硬件与吞吐指标、HiCache 场景，并选择部署 workload。</em></p><h2 id="section-1">Mistral 5 如何处理长 prompt</h2><p>Mistral 5 的大部分 attention layer 会保存已经看过的 token 的定长摘要。这些 Gated Delta Product（GDP）层会在每个新 token 到来时更新 recurrent state。其余层使用 DeepSeek Sparse Attention（DSA），从 prompt 前部查找单独的 token。一个可学习的 indexer 会为每个 query 选择最多 2,048 个 position，执行 sparse multi-query attention（<code>head_dim=256</code>）。</p><p>只有 DSA 层需要随着 prompt 增长而扩大的 key-value（KV）cache。Nano 的 40 个 attention layer 中有 8 个 DSA 层；Flash 的 52 层中有 12 个。在我们的百万 token 测试中，Nano 在 2 张 GB300 上使用了 KV pool 的 18%，Flash 在 4 张 GB300 上使用了 20%。</p><img src="assets/2026-12-18-mistral-5-support/native/01-architecture-CYG0Ddch.svg" alt="Nano 有 32 个 recurrent GDP 层和 8 个 sparse attention 层；Flash 有 40 个 recurrent 层和 12 个 sparse attention 层。" loading="lazy"><p><em>图 1：切换 Nano 与 Flash，可以比较保存定长状态的 GDP 层，以及存储持续增长 token 历史的 DSA 层。Flash 的 52 个 attention layer 中只有 12 个会扩大 KV cache；Nano 则是 40 层中的 8 层。</em></p><p>两款模型都使用 30 层 Pixtral vision encoder。在每个 mixture-of-experts（MoE）层中，每个 token 会路由到 512 个 routed expert 中的 10 个，并同时经过 1 个 shared expert。routed expert 使用 MXFP4 权重。层与层之间则通过 3 条 residual stream 传递信息。</p><h2 id="section-2">优化 Blackwell 上的推理</h2><h3 id="section-3">降低内存流量</h3><p>在 tensor parallelism 中，各张 GPU 需要汇总被切分层的部分结果。在完成 reduction 后更新 3 条 residual stream，会多次读写相同 activation。我们把 NVLink AllReduce、三流 Wide Residual 更新与 normalization 融合成一个 kernel。对于 Nano，该 kernel 还会把 activation 量化为 MXFP8。再结合针对窄 projection 优化的矩阵乘法 kernel，这些改动在 4 张 B300、64 个并发请求下，每个 decode step 节省了 <strong>400.6 µs</strong>。</p><p>在 prefill 阶段，SGLang 会把 input prompt 分块处理。我们修改了 GDP 实现，使 cuDNN 可以直接读取 query、key 和 value tensor 的现有 layout。省去临时拷贝后，每个 16K-token chunk 节省 <strong>7.69 ms</strong>。</p><p>对于 Flash，我们还让 GPU 间通信与 attention、expert 计算重叠执行。在 16 个并发请求、每个请求 8K input token 时，time to first token（TTFT）降低了 <strong>61.7 ms</strong>。面对较大的 prefill batch，切换到针对 prefill 优化的 W4A8 kernel 后，MoE 计算加速 14%–42%。</p><h3 id="section-4">使用 FP8 扩大 KV cache 容量</h3><p>关闭 NextN 后，把主 KV cache 存为 FP8，可以让 Flash 在 4 张 B300 GPU 上为不同请求保存 <strong>1,164 万个 cached token</strong>；BF16 只能保存 664 万个。SGLang 为每个 128-value block 使用一个 2 的幂次 scale，同时把 NextN draft cache 保持为 BF16。</p><p>第一版 FP8 实现使每个 output token 增加了 0.10–0.16 ms。我们把开销定位到两个操作：sparse attention 串行合并 partial result，以及 fallback kernel 每次只反量化一行 cache。</p><p>在 GB300 上，并行合并把 Flash 单请求 sparse attention kernel 的耗时从 18.22 µs 降至 5.22 µs；一次反量化 8 行，则把 131K 行 gather 的耗时从 132.3 µs 降至 31.4 µs。在 4 张 GB300、128K context 的端到端测试中，Flash 使用 FP8 时每个 output token 耗时 <strong>3.16 ms</strong>，使用 BF16 时为 <strong>3.17 ms</strong>。</p><img src="assets/2026-12-18-mistral-5-support/native/02-fp8-kv-DV2y2z7X.svg" alt="FP8 在各测试配置中把 KV 容量提升至 BF16 的 1.75–1.97 倍；Flash 在 128K 上的 decode latency 与 BF16 相差不超过每 token 0.01 ms。" loading="lazy"><p><em>图 2：KV cache 容量在 4 张 B300 上测量；另外两个交互视图展示 GB300 上的单 kernel 耗时和端到端 decode latency。主 DSA 层使用 FP8，NextN draft layer 的 KV cache 保持 BF16。</em></p><h3 id="section-5">NextN 启动时先返回首 token</h3><p>两款 checkpoint 都包含一个<strong>单独的 NextN draft layer</strong>。SGLang 连续运行该层 3 次，为主模型提出待核验的 draft token。主模型接受的提议越多，一次 pass 能返回的 output token 就越多。</p><p>在 draft layer 完成 prompt 处理之前，主模型已经可以生成首 token。SGLang 会在 draft layer 运行期间把该 token 复制回 host。在 4 张 GB300 上，Flash 面对一个 1K-token 请求时，无论是否启用 NextN，TTFT 都是 <strong>44.9 ms</strong>。</p><h2 id="section-6">性能</h2><h3 id="section-7">推测解码何时能够带来收益</h3><p>我们在 4 张 GB300 GPU 上逐个运行 4 个 prompt，要求模型：实现带过期机制和测试的 Python cache、编写 C++ ring buffer、求解一道 GSM8K 数学题，以及设计分布式 rate limiter。</p><p><strong>Nano</strong> 在关闭推测解码时平均达到 <strong>558.2 token/s</strong>。NextN 把数学 prompt 的速度提升 18%，从 555.8 增至 655.9 token/s；但另外 3 个 prompt 都变慢，使 4 个 prompt 的平均速度降至 513.8 token/s。</p><p><strong>Flash</strong> 启用 NextN 后平均达到 <strong>429.7 token/s</strong>：Python 任务为 355.3 token/s，数学任务最高达到 554.5 token/s。在另一项单请求、8K input 的测试中，开启 NextN 把 Flash 的 decode rate 从 322.9 提升到 484.3 token/s。</p><img src="assets/2026-12-18-mistral-5-support/native/03-real-tasks-bXBBf4ir.svg" alt="在 4 张 GB300 上，NextN 加速了 Nano 的数学任务，却使两个编程 prompt 和系统设计 prompt 变慢；Flash 启用 NextN 后平均达到 429.7 token/s。" loading="lazy"><p><em>图 3：每根柱对应一个生成 512 output token、使用 low reasoning effort 的 prompt。Nano 视图比较 NextN 开启和关闭；Flash 的 4 个 prompt 均启用 NextN。</em></p><h3 id="section-8">服务并发请求</h3><p>在 4 张 GB300 上同时处理 16 个 8K prompt 时，Flash 开启 NextN 后每位用户的 decode 速度更快（195.9 对 149.6 token/s）；但关闭 NextN 时，包含 prompt 处理时间在内的聚合输出略高（1,656 对 1,599 token/s）。</p><p>在 64 个并发请求、1K input 的场景中，两款模型都在关闭 NextN 时取得最高聚合吞吐。Nano 使用 4 路 tensor parallelism（TP4）；Flash 分别使用 4 张或 8 张 GPU：</p><ul><li><strong>12,484 token/s：</strong> Nano，4× GB300，TP4。</li><li><strong>6,440 token/s：</strong> Flash，4× GB300，TP4。</li><li><strong>13,932 token/s：</strong> Nano，4× B300，TP4。</li><li><strong>8,241 token/s：</strong> Flash，8× B300，TP8。</li></ul><img src="assets/2026-12-18-mistral-5-support/native/04-blackwell-serving-BisFDtSc.svg" alt="Nano 与 Flash 在 GB300 和 B300 上的聚合吞吐、单用户 decode 速度与 TTFT。" loading="lazy"><p><em>图 4：GB300 测试使用 FP8 KV，B300 测试使用 BF16 KV。TP4 把一个模型切分到 4 张 GPU，TP8 使用 8 张。每个请求包含 1K input token，并生成 256 output token。</em></p><p>Nano 也可以装入单张 GB300。在一项<strong>dense layer 使用 BF16 的独立测试</strong>中，4 个单 GPU replica 在 64 个并发请求下达到 25,982 output token/s；同样 4 张 GPU 上，一个跨卡切分的模型达到 7,700 token/s。独立 replica 避免了每个 decode step 都进行 GPU 间通信。</p><h3 id="section-9">在下一轮复用长 prompt</h3><p>两款模型都在 2 分钟内处理了超过 100 万个 input token。Nano 在 2 张 GB300 上用 <strong>97.6 秒</strong>完成 1,026,679 token 的 prefill；Flash 在 4 张 GB300 上用 <strong>113.0 秒</strong>完成 1,026,676 token。两款模型在从 4K 到 1M token 的 11 项 Needle-in-a-Haystack 测试中，都成功找回隐藏文本。</p><p>编程智能体会在每个后续问题中重复发送同一个代码仓库。如果 GPU 已经淘汰相应 prefix，SGLang 可以通过 HiCache 从 host memory 恢复。启用 NextN 时，HiCache 会同时恢复 attention KV page、sparse index key、FP8 scale、draft cache 与 recurrent GDP state。</p><p>在 4 张 B300 上，使用 FP8 KV 和 NextN 的 Nano 从 HiCache L2 恢复 256K-token prefix 只需 <strong>1.24 秒</strong>，比重新处理 prompt（3.26 秒）快 <strong>2.63 倍</strong>。另一项 Nano 检查中，淘汰并恢复之后，全部 9,856 个 page 与 state checksum 都一致。</p><img src="assets/2026-12-18-mistral-5-support/native/05-longctx-hicache-BL-qRhSe.svg" alt="Flash 处理 100 万 token 的 prefill 用时 113 秒；从 host memory 恢复 cached 256K-token prefix 用时 1,236 ms，而 cold prefill 需要 3,256 ms。" loading="lazy"><p><em>图 5：第一个交互视图展示 Flash 随 prompt 增长的 prefill 时间；其余视图展示 HiCache restore，以及 prefill worker 与 decode worker 之间的 state transfer。</em></p><p>当一个 worker 处理 prompt、另一个 worker 生成响应（1P1D）时，SGLang 会通过 RDMA，使用 Mooncake 或 NIXL 传输状态。在一项跨节点 Flash 测试中，Mooncake 用 704 ms 传输 34K-token prefix。另一项启用 HiCache L2 的 1P1D 测试复用了 34K-token prefix 的 99.84%。</p><h2 id="section-10">部署指南</h2><p>首先阅读 <a href="https://docs.sglang.io/cookbook/autoregressive/Mistral/Mistral-5">Mistral 5 Cookbook</a>，在 <code>lmsysorg/sglang:mistral5</code> 容器中运行 <code>sglang serve</code>。在 Blackwell 上，SGLang 会自动选择 attention 与 MoE kernel、FP8 KV cache，以及可中断 prefill CUDA graph（breakable prefill CUDA graph）。</p><table><thead><tr><th>Workload</th><th>建议的起始配置</th></tr></thead><tbody><tr><td>Flash · 交互式对话与编程</td><td>4× GB300（TP4）或 8× B300（TP8），启用 NextN</td></tr><tr><td>Flash · 高并发</td><td>4× GB300（TP4）或 8× B300（TP8），关闭 NextN</td></tr><tr><td>Nano · 通用服务</td><td>4× GB300 或 4× B300（TP4），关闭 NextN</td></tr><tr><td>Nano · 独立 replica</td><td>4× GB300，每张 GPU 运行一个 replica（TP1）</td></tr><tr><td>Flash · 双节点 decode</td><td>跨两个节点使用 8× GB300（TP8），启用 NextN</td></tr><tr><td>长对话</td><td>使用 HiCache L2 复用共享 prefix</td></tr></tbody></table><p>使用 <code>--speculative-algorithm NEXTN</code> 启用内置 draft layer。对于结构化推理和工具调用，请添加 <code>--reasoning-parser auto --tool-call-parser auto</code>。两款模型的 <code>reasoning_effort</code> 都支持 <code>low</code>、<code>high</code> 和 <code>max</code>。</p><h2 id="section-11">Benchmark 说明</h2><ul><li><strong>Checkpoint。</strong> 我们使用 SGLang preview build 测试了公开预览版 <a href="https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview">Nano 95B</a> 与 <a href="https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview">Flash 422B</a>。基于<a href="https://github.com/sgl-project/sglang/pull/59465">参考实现</a>构建的 <a href="https://hub.docker.com/r/lmsysorg/sglang/tags?name=mistral5">Docker image</a> 同时支持 <code>linux/amd64</code> 与 <code>linux/arm64</code>。镜像 index digest 为 <code>sha256:2a8851e6d4ebc37acedaa249d0925a0aec593659f161e90671016309179ae690</code>。</li><li><strong>硬件。</strong> 测试使用一个或两个 4-GPU GB300 节点，以及一个 8-GPU B300 节点。双节点 Flash 代码测试使用 8 张通过 multi-node NVLink 连接的 GPU，输入 1K token、输出 256 token。B300 TP4 测试使用该节点中的 4 张 GPU。</li><li><strong>服务测试。</strong> 图 4 使用 <code>bench_serving</code>，且没有 prefix cache hit。聚合输出吞吐按总耗时统计生成 token；单用户 decode 速度不包含 prefill；TTFT 测量直到首个非空流式文本到达的等待时间。Nano 关闭推测解码、处理单个 1K input 时，TTFT 为 41.5 ms。服务端在 35.2 ms 时生成首 token，但该 token 可能解码为空字符串。</li><li><strong>长 prompt。</strong> 百万 token prefill 与召回测试使用较早的 preview build。另一项在 4 张 GB300 上使用 FP8 KV 的测试中，单个未缓存 128K prompt 的首 token，Nano 用时 799 ms，Flash 用时 1,486.8 ms。</li><li><strong>质量检查。</strong> 使用 low reasoning effort，在两个数据集各抽取 100 道题时，两款模型都答对 97 道 GSM8K；Nano 答对 80 道 MMLU-Pro，Flash 答对 85 道。我们还通过 OpenAI-compatible API 测试了图像输入、流式 tool call 和 reasoning output。</li></ul><p class="footer-note">本文为英文原文的简体中文翻译。模型名、kernel、命令参数、并行配置、测试条件与性能数字按原文保留。</p></div></article><aside class="toc"><strong>目录</strong><ol><li class=""><a href="#section-1">Mistral 5 如何处理长 prompt</a></li><li class=""><a href="#section-2">优化 Blackwell 上的推理</a></li><li class="sub"><a href="#section-3">降低内存流量</a></li><li class="sub"><a href="#section-4">使用 FP8 扩大 KV cache 容量</a></li><li class="sub"><a href="#section-5">NextN 启动时先返回首 token</a></li><li class=""><a href="#section-6">性能</a></li><li class="sub"><a href="#section-7">推测解码何时能够带来收益</a></li><li class="sub"><a href="#section-8">服务并发请求</a></li><li class="sub"><a href="#section-9">在下一轮复用长 prompt</a></li><li class=""><a href="#section-10">部署指南</a></li><li class=""><a href="#section-11">Benchmark 说明</a></li></ol></aside></main></body></html>

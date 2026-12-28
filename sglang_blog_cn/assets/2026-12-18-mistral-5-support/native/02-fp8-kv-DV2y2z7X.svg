@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">FP8 KV capacity and decode latency</title><desc id="desc">FP8 holds 1.75× to 1.97× as many tokens as BF16. Flash took 3.16 ms per output token with FP8 KV and 3.17 ms with BF16 KV at 128K.</desc>
+<rect x="0" y="0" width="960" height="520" rx="0" fill="#fffdf8" stroke="none"/>
+<rect x="26" y="24" width="6" height="24" rx="0" fill="#d55816" stroke="none"/>
+<text x="45" y="45" font-size="22" font-weight="700" fill="#2b211e" text-anchor="start">FP8 KV capacity and decode latency</text>
+<text x="932" y="43" font-size="14" font-weight="600" fill="#a5300f" text-anchor="end" font-family="Courier New, monospace">B300  /  GB300</text>
+<path d="M26 68L934 68" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="32" y="102" font-size="17" font-weight="700" fill="#2b211e" text-anchor="start">KV capacity on 4× B300 (million tokens)</text>
+<text x="32" y="124" font-size="13.5" font-weight="400" fill="#615853" text-anchor="start">Main DSA layers in FP8 · NextN draft in BF16</text>
+<text x="32" y="158" font-size="14.5" font-weight="600" fill="#2b211e" text-anchor="start">Flash TP4 (NextN off)</text>
+<rect x="32" y="170" width="105.687" height="20" rx="3" fill="#c8beb5" stroke="none"/>
+<text x="145.687" y="185" font-size="13.5" font-weight="600" fill="#615853" text-anchor="start">6.64M BF16</text>
+<rect x="32" y="196" width="185.114" height="22" rx="3" fill="#246659" stroke="none"/>
+<text x="225.114" y="212" font-size="14" font-weight="700" fill="#246659" text-anchor="start">11.64M FP8 (1.75×)</text>
+<text x="32" y="254" font-size="14.5" font-weight="600" fill="#2b211e" text-anchor="start">Flash TP4 (NextN on)</text>
+<rect x="32" y="266" width="105.687" height="20" rx="3" fill="#c8beb5" stroke="none"/>
+<text x="145.687" y="281" font-size="13.5" font-weight="600" fill="#615853" text-anchor="start">6.64M BF16</text>
+<rect x="32" y="292" width="206.283" height="22" rx="3" fill="#246659" stroke="none"/>
+<text x="246.283" y="308" font-size="14" font-weight="700" fill="#246659" text-anchor="start">12.97M FP8 (1.95×)</text>
+<text x="32" y="350" font-size="14.5" font-weight="600" fill="#2b211e" text-anchor="start">Nano TP4 (NextN on)</text>
+<rect x="32" y="362" width="159.975" height="20" rx="3" fill="#c8beb5" stroke="none"/>
+<text x="199.975" y="377" font-size="13.5" font-weight="600" fill="#615853" text-anchor="start">10.06M BF16</text>
+<rect x="32" y="388" width="315.896" height="22" rx="3" fill="#246659" stroke="none"/>
+<text x="355.896" y="404" font-size="14" font-weight="700" fill="#246659" text-anchor="start">19.86M FP8 (1.97×)</text>
+<path d="M482 86L482 444" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="508" y="102" font-size="15.5" font-weight="700" fill="#2b211e" text-anchor="start">Sparse-MQA kernel on GB300 (µs, lower is better)</text>
+<text x="508" y="124" font-size="13.5" font-weight="400" fill="#615853" text-anchor="start">topk=2048 scattered slots · Flash H_q=16 &amp; Nano H_q=8</text>
+<text x="508" y="172" font-size="14" font-weight="600" fill="#2b211e" text-anchor="start">Nano bs=1</text>
+<rect x="602" y="150" width="181.79" height="12" rx="2" fill="#f1b796" stroke="none"/>
+<text x="789.79" y="160" font-size="12" font-weight="500" fill="#615853" text-anchor="start">13.72</text>
+<rect x="602" y="165" width="85.4625" height="12" rx="2" fill="#8f857e" stroke="none"/>
+<text x="693.462" y="175" font-size="12" font-weight="600" fill="#615853" text-anchor="start">6.45</text>
+<rect x="602" y="180" width="67.84" height="12" rx="2" fill="#d55816" stroke="none"/>
+<text x="675.84" y="190" font-size="12.5" font-weight="700" fill="#a5300f" text-anchor="start">5.12 µs</text>
+<text x="508" y="230" font-size="14" font-weight="600" fill="#2b211e" text-anchor="start">Flash bs=1</text>
+<rect x="602" y="208" width="241.415" height="12" rx="2" fill="#f1b796" stroke="none"/>
+<text x="849.415" y="218" font-size="12" font-weight="500" fill="#615853" text-anchor="start">18.22</text>
+<rect x="602" y="223" width="85.4625" height="12" rx="2" fill="#8f857e" stroke="none"/>
+<text x="693.462" y="233" font-size="12" font-weight="600" fill="#615853" text-anchor="start">6.45</text>
+<rect x="602" y="238" width="69.165" height="12" rx="2" fill="#d55816" stroke="none"/>
+<text x="677.165" y="248" font-size="12.5" font-weight="700" fill="#a5300f" text-anchor="start">5.22 µs</text>
+<text x="508" y="288" font-size="14" font-weight="600" fill="#2b211e" text-anchor="start">Flash bs=4</text>
+<rect x="602" y="266" width="232.008" height="12" rx="2" fill="#f1b796" stroke="none"/>
+<text x="840.008" y="276" font-size="12" font-weight="500" fill="#615853" text-anchor="start">17.51</text>
+<rect x="602" y="281" width="86.7875" height="12" rx="2" fill="#8f857e" stroke="none"/>
+<text x="694.788" y="291" font-size="12" font-weight="600" fill="#615853" text-anchor="start">6.55</text>
+<rect x="602" y="296" width="100.435" height="12" rx="2" fill="#d55816" stroke="none"/>
+<text x="708.435" y="306" font-size="12.5" font-weight="700" fill="#a5300f" text-anchor="start">7.58 µs</text>
+<text x="508" y="346" font-size="14" font-weight="600" fill="#2b211e" text-anchor="start">Flash bs=8</text>
+<rect x="602" y="324" width="235.982" height="12" rx="2" fill="#f1b796" stroke="none"/>
+<text x="843.982" y="334" font-size="12" font-weight="500" fill="#615853" text-anchor="start">17.81</text>
+<rect x="602" y="339" width="88.1125" height="12" rx="2" fill="#8f857e" stroke="none"/>
+<text x="696.112" y="349" font-size="12" font-weight="600" fill="#615853" text-anchor="start">6.65</text>
+<rect x="602" y="354" width="123.49" height="12" rx="2" fill="#d55816" stroke="none"/>
+<text x="731.49" y="364" font-size="12.5" font-weight="700" fill="#a5300f" text-anchor="start">9.32 µs</text>
+<rect x="508" y="384" width="420" height="62" rx="6" fill="#eef4ed" stroke="#246659" stroke-width="1.2"/>
+<text x="522" y="408" font-size="13.5" font-weight="700" fill="#246659" text-anchor="start">Flash 422B at 128K · 3.16 ms FP8 vs 3.17 ms BF16</text>
+<text x="522" y="430" font-size="13" font-weight="400" fill="#2b211e" text-anchor="start">gather_dequant 131K rows · 132.3 → 31.4 µs (4.21×, 6.47 TB/s)</text>
+<path d="M26 466L934 466" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<rect x="32" y="484" width="16" height="16" rx="3" fill="#246659" stroke="none"/>
+<text x="56" y="498" font-size="15" font-weight="600" fill="#2b211e" text-anchor="start">Default FP8 KV capacity</text>
+<rect x="275" y="484" width="16" height="16" rx="3" fill="#f1b796" stroke="none"/>
+<text x="299" y="498" font-size="15" font-weight="600" fill="#2b211e" text-anchor="start">Unoptimized FP8 sparse-MQA</text>
+<rect x="540" y="484" width="16" height="16" rx="3" fill="#8f857e" stroke="none"/>
+<text x="564" y="498" font-size="15" font-weight="600" fill="#2b211e" text-anchor="start">TRT-LLM BF16</text>
+<rect x="710" y="484" width="16" height="16" rx="3" fill="#d55816" stroke="none"/>
+<text x="734" y="498" font-size="15" font-weight="600" fill="#2b211e" text-anchor="start">Optimized FP8 sparse-MQA</text>
+</svg>

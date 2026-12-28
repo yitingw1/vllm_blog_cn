@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<base href="../native/">
+<title>Mistral 5 原生交互图</title>
+<link rel="stylesheet" href="index-DEudIr8Q.css">
+<link rel="stylesheet" href="BlogPostLayout-DE4TCiWZ.css">
+<link rel="stylesheet" href="BlogMistral5-1lnF7eGc.css">
+<style>
+html,body,#root{margin:0;min-height:100%;background:#fffdf8;color:#2b211e}
+.blog-theme>header,.blog-theme>footer{display:none!important}
+.blog-theme main>.container{max-width:1180px!important;padding:10px 12px 28px!important}
+.blog-theme main .xl\:flex>aside,article>a,article>header,.mistral5>.mistral5-cover{display:none!important}
+article{max-width:none!important;margin:0!important}
+.mistral5>#highlights>*{display:none!important}
+.mistral5>#highlights>figure,.mistral5>#highlights>.m5-workloads{display:block!important;margin:16px 0!important}
+.mistral5>#highlights>figure figcaption p{display:block!important}
+.m5-workloads table{font-size:13px}
+.interactive-note{position:sticky;top:0;z-index:20;padding:9px 12px;border-bottom:1px solid #dfd5cc;background:#fffdf8eF;font:600 13px/1.4 system-ui,sans-serif;color:#615853}
+@media(max-width:600px){.blog-theme main>.container{padding:6px!important}.mistral5>#highlights>figure{margin:10px 0!important}}
+</style>
+</head>
+<body>
+<div class="interactive-note">Mistral 5 原站交互图 · 控件保留英文技术标签；可切换模型、指标、硬件与缓存场景，并悬停或使用方向键检查数据点。</div>
+<div id="root"></div>
+<script type="module">
+const original=location.pathname+location.search+location.hash;
+const rawReplace=History.prototype.replaceState;
+rawReplace.call(history,null,'','/blog/mistral-5-support');
+await import('./index-DOK_AGW3.js');
+setTimeout(()=>{
+  rawReplace.call(history,null,'',original);
+  if (window.frameElement) {
+    const resize = () => {
+      window.frameElement.style.height = Math.ceil(document.documentElement.scrollHeight + 4) + 'px';
+    };
+    new ResizeObserver(resize).observe(document.getElementById('root'));
+    resize();
+  }
+},800);
+</script>
+</body>
+</html>

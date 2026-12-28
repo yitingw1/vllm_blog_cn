@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">Serving on GB300 and B300</title><desc id="desc">At 64 concurrent requests on four GB300 GPUs, Nano reached 12,484 tok/s and Flash reached 6,440 tok/s. On B300, Nano reached 13,932 tok/s on four GPUs and Flash reached 8,241 tok/s on eight.</desc>
+<rect x="0" y="0" width="960" height="520" rx="0" fill="#fffdf8" stroke="none"/>
+<rect x="26" y="24" width="6" height="24" rx="0" fill="#d55816" stroke="none"/>
+<text x="45" y="45" font-size="22" font-weight="700" fill="#2b211e" text-anchor="start">Serving on GB300 and B300</text>
+<text x="932" y="43" font-size="14" font-weight="600" fill="#a5300f" text-anchor="end" font-family="Courier New, monospace">1K INPUT  /  256 OUTPUT TOKENS</text>
+<path d="M26 68L934 68" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="32" y="100" font-size="16" font-weight="700" fill="#2b211e" text-anchor="start">4× GB300 · Output by concurrency (tok/s)</text>
+<path d="M82 344L456 344" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="74" y="349" font-size="12" font-weight="400" fill="#615853" text-anchor="end">0</text>
+<path d="M82 290L456 290" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="74" y="295" font-size="12" font-weight="400" fill="#615853" text-anchor="end">3.5K</text>
+<path d="M82 236L456 236" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="74" y="241" font-size="12" font-weight="400" fill="#615853" text-anchor="end">7.0K</text>
+<path d="M82 182L456 182" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="74" y="187" font-size="12" font-weight="400" fill="#615853" text-anchor="end">10.5K</text>
+<path d="M82 128L456 128" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="74" y="133" font-size="12" font-weight="400" fill="#615853" text-anchor="end">14.0K</text>
+<path d="M82 128L82 344" stroke="#dfd5cc" stroke-width="1" fill="none" stroke-linejoin="round" stroke-dasharray="3 5"/>
+<text x="82" y="362" font-size="12.5" font-weight="600" fill="#615853" text-anchor="middle">c=1</text>
+<path d="M205.42 128L205.42 344" stroke="#dfd5cc" stroke-width="1" fill="none" stroke-linejoin="round" stroke-dasharray="3 5"/>
+<text x="205.42" y="362" font-size="12.5" font-weight="600" fill="#615853" text-anchor="middle">c=8</text>
+<path d="M328.84 128L328.84 344" stroke="#dfd5cc" stroke-width="1" fill="none" stroke-linejoin="round" stroke-dasharray="3 5"/>
+<text x="328.84" y="362" font-size="12.5" font-weight="600" fill="#615853" text-anchor="middle">c=16</text>
+<path d="M456 128L456 344" stroke="#dfd5cc" stroke-width="1" fill="none" stroke-linejoin="round" stroke-dasharray="3 5"/>
+<text x="456" y="362" font-size="12.5" font-weight="600" fill="#615853" text-anchor="middle">c=64</text>
+<path d="M82 336.94L205.42 294.008" stroke="#246659" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M205.42 294.008L328.84 259.792" stroke="#246659" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M328.84 259.792L456 151.384" stroke="#246659" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<g><title>Nano TP4 without NextN · c=1: 457.6 tok/s</title>
+<circle cx="82" cy="336.94" r="5" fill="#246659" stroke="#fffdf8" stroke-width="1.5"/>
+</g>
+<g><title>Nano TP4 without NextN · c=8: 3,240.2 tok/s</title>
+<circle cx="205.42" cy="294.008" r="5" fill="#246659" stroke="#fffdf8" stroke-width="1.5"/>
+</g>
+<g><title>Nano TP4 without NextN · c=16: 5,457.9 tok/s</title>
+<circle cx="328.84" cy="259.792" r="5" fill="#246659" stroke="#fffdf8" stroke-width="1.5"/>
+</g>
+<g><title>Nano TP4 without NextN · c=64: 12,484.4 tok/s</title>
+<circle cx="456" cy="151.384" r="5" fill="#246659" stroke="#fffdf8" stroke-width="1.5"/>
+</g>
+<rect x="408" y="127.384" width="50" height="16" rx="2" fill="#fffdf8" stroke="none"/>
+<text x="458" y="139.384" font-size="12" font-weight="700" fill="#246659" text-anchor="end">12,484</text>
+<path d="M82 337.984L205.42 311.878" stroke="#6aa395" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<path d="M205.42 311.878L328.84 295.456" stroke="#6aa395" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<path d="M328.84 295.456L456 202.87" stroke="#6aa395" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<g><title>Nano TP4 with NextN · c=1: 389.9 tok/s</title>
+<rect x="77" y="332.984" width="10" height="10" rx="1" fill="#6aa395" stroke="#fffdf8" stroke-width="1"/>
+</g>
+<g><title>Nano TP4 with NextN · c=8: 2,082.0 tok/s</title>
+<rect x="200.42" y="306.878" width="10" height="10" rx="1" fill="#6aa395" stroke="#fffdf8" stroke-width="1"/>
+</g>
+<g><title>Nano TP4 with NextN · c=16: 3,146.4 tok/s</title>
+<rect x="323.84" y="290.456" width="10" height="10" rx="1" fill="#6aa395" stroke="#fffdf8" stroke-width="1"/>
+</g>
+<g><title>Nano TP4 with NextN · c=64: 9,147.3 tok/s</title>
+<rect x="451" y="197.87" width="10" height="10" rx="1" fill="#6aa395" stroke="#fffdf8" stroke-width="1"/>
+</g>
+<rect x="408" y="180.87" width="50" height="16" rx="2" fill="#fffdf8" stroke="none"/>
+<text x="458" y="192.87" font-size="12" font-weight="700" fill="#6aa395" text-anchor="end">9,147</text>
+<path d="M82 339.251L205.42 316.724" stroke="#d55816" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M205.42 316.724L328.84 299.311" stroke="#d55816" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M328.84 299.311L456 244.635" stroke="#d55816" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<g><title>Flash TP4 without NextN · c=1: 307.8 tok/s</title>
+<circle cx="82" cy="339.251" r="5" fill="#d55816" stroke="#fffdf8" stroke-width="1.5"/>
+</g>
+<g><title>Flash TP4 without NextN · c=8: 1,767.9 tok/s</title>
+<circle cx="205.42" cy="316.724" r="5" fill="#d55816" stroke="#fffdf8" stroke-width="1.5"/>
+</g>
+<g><title>Flash TP4 without NextN · c=16: 2,896.5 tok/s</title>
+<circle cx="328.84" cy="299.311" r="5" fill="#d55816" stroke="#fffdf8" stroke-width="1.5"/>
+</g>
+<g><title>Flash TP4 without NextN · c=64: 6,440.3 tok/s</title>
+<circle cx="456" cy="244.635" r="5" fill="#d55816" stroke="#fffdf8" stroke-width="1.5"/>
+</g>
+<rect x="408" y="221.635" width="50" height="16" rx="2" fill="#fffdf8" stroke="none"/>
+<text x="458" y="233.635" font-size="12" font-weight="700" fill="#ae3e09" text-anchor="end">6,440</text>
+<path d="M82 337.847L205.42 318.313" stroke="#a5300f" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<path d="M205.42 318.313L328.84 307.643" stroke="#a5300f" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<path d="M328.84 307.643L456 253.266" stroke="#a5300f" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<g><title>Flash TP4 with NextN · c=1: 398.8 tok/s</title>
+<rect x="77" y="332.847" width="10" height="10" rx="1" fill="#a5300f" stroke="#fffdf8" stroke-width="1"/>
+</g>
+<g><title>Flash TP4 with NextN · c=8: 1,664.9 tok/s</title>
+<rect x="200.42" y="313.313" width="10" height="10" rx="1" fill="#a5300f" stroke="#fffdf8" stroke-width="1"/>
+</g>
+<g><title>Flash TP4 with NextN · c=16: 2,356.5 tok/s</title>
+<rect x="323.84" y="302.643" width="10" height="10" rx="1" fill="#a5300f" stroke="#fffdf8" stroke-width="1"/>
+</g>
+<g><title>Flash TP4 with NextN · c=64: 5,880.9 tok/s</title>
+<rect x="451" y="248.266" width="10" height="10" rx="1" fill="#a5300f" stroke="#fffdf8" stroke-width="1"/>
+</g>
+<rect x="408" y="261.266" width="50" height="16" rx="2" fill="#fffdf8" stroke="none"/>
+<text x="458" y="273.266" font-size="12" font-weight="700" fill="#a5300f" text-anchor="end">5,881</text>
+<rect x="32" y="384" width="428" height="64" rx="6" fill="#eef4ed" stroke="#246659" stroke-width="1.2"/>
+<text x="46" y="407" font-size="13.5" font-weight="700" fill="#246659" text-anchor="start">Nano, BF16 dense layers · 4× TP1 25,982 vs TP4 7,700 tok/s</text>
+<text x="46" y="429" font-size="13" font-weight="400" fill="#2b211e" text-anchor="start">128K cold TTFT · 799.0 ms (Nano) · 1,486.8 ms (Flash)</text>
+<path d="M482 86L482 452" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="508" y="100" font-size="16" font-weight="700" fill="#2b211e" text-anchor="start">B300 · Output at 64 concurrent requests (tok/s)</text>
+<text x="508" y="141" font-size="13.5" font-weight="600" fill="#2b211e" text-anchor="start">Nano TP4 off</text>
+<rect x="632" y="129" width="211.23" height="20" rx="3" fill="#246659" stroke="none"/>
+<text x="850.23" y="144" font-size="13" font-weight="700" fill="#246659" text-anchor="start">13,932</text>
+<text x="508" y="181" font-size="13.5" font-weight="600" fill="#2b211e" text-anchor="start">Nano TP4 on</text>
+<rect x="632" y="169" width="133.66" height="20" rx="3" fill="#d55816" stroke="none"/>
+<text x="772.66" y="184" font-size="13" font-weight="700" fill="#a5300f" text-anchor="start">8,816</text>
+<text x="508" y="221" font-size="13.5" font-weight="600" fill="#2b211e" text-anchor="start">Flash TP4 off</text>
+<rect x="632" y="209" width="95.3554" height="20" rx="3" fill="#246659" stroke="none"/>
+<text x="734.355" y="224" font-size="13" font-weight="700" fill="#246659" text-anchor="start">6,289</text>
+<text x="508" y="261" font-size="13.5" font-weight="600" fill="#2b211e" text-anchor="start">Flash TP4 on</text>
+<rect x="632" y="249" width="90.2476" height="20" rx="3" fill="#d55816" stroke="none"/>
+<text x="729.248" y="264" font-size="13" font-weight="700" fill="#a5300f" text-anchor="start">5,952</text>
+<text x="508" y="301" font-size="13.5" font-weight="600" fill="#2b211e" text-anchor="start">Flash TP8 off</text>
+<rect x="632" y="289" width="124.944" height="20" rx="3" fill="#246659" stroke="none"/>
+<text x="763.944" y="304" font-size="13" font-weight="700" fill="#246659" text-anchor="start">8,241</text>
+<text x="508" y="341" font-size="13.5" font-weight="600" fill="#2b211e" text-anchor="start">Flash TP8 on</text>
+<rect x="632" y="329" width="115.575" height="20" rx="3" fill="#d55816" stroke="none"/>
+<text x="754.575" y="344" font-size="13" font-weight="700" fill="#a5300f" text-anchor="start">7,623</text>
+<rect x="508" y="384" width="420" height="64" rx="6" fill="#fff3ea" stroke="#d55816" stroke-width="1.2"/>
+<text x="522" y="407" font-size="13.5" font-weight="700" fill="#a5300f" text-anchor="start">Flash TP8 with NextN · 532.7 tok/s for one request</text>
+<text x="522" y="429" font-size="13" font-weight="400" fill="#2b211e" text-anchor="start">128K cold TTFT · 821.2 ms (Nano TP4) · 1,368 ms (Flash TP8)</text>
+<path d="M26 466L934 466" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="32" y="498" font-size="14" font-weight="600" fill="#2b211e">Lines · Nano in green, Flash in orange. Dashed lines use NextN.</text>
+<rect x="508" y="484" width="16" height="16" rx="3" fill="#246659"/>
+<text x="532" y="498" font-size="14" font-weight="600" fill="#2b211e">Bars · NextN off</text>
+<rect x="722" y="484" width="16" height="16" rx="3" fill="#d55816"/>
+<text x="746" y="498" font-size="14" font-weight="600" fill="#2b211e">NextN on</text>
+</svg>

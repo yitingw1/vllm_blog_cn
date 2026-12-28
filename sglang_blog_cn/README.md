@@ -4,6 +4,7 @@ SGLang 官方博客的中文翻译与本地交互版本。
 
 ## 文章
 
+- [SGLang 现已支持 Mistral 5](2026-12-18-mistral-5-support-zh.html)（[英文原文](https://www.sglang.io/blog/mistral-5-support)）
 - [Voxt：拓展语音听写的质量—延迟前沿](2026-12-09-voxt-dictation-zh.html)（[英文原文](https://www.sglang.io/blog/voxt-dictation)）
 - [SGLang 与 Miles 为 Amazon Ergo 提供 Day-0 支持](2026-12-01-amazon-ergo-day0-support-zh.html)（[英文原文](https://www.sglang.io/blog/amazon-ergo-day0-support)）
 - [说话是一种动作：把 TTS 变成交互模型的工具](2026-11-24-tts-as-a-tool-zh.html)（[英文原文](https://www.sglang.io/blog/tts-as-a-tool)）

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">Million-token prefill and prefix reuse</title><desc id="desc">Flash prefilled 1,026,676 tokens in 113.04 seconds on four GB300 GPUs. HiCache L2 restored a 256K prefix in 1,236 ms, compared with 3,256 ms for cold prefill.</desc>
+<rect x="0" y="0" width="960" height="520" rx="0" fill="#fffdf8" stroke="none"/>
+<rect x="26" y="24" width="6" height="24" rx="0" fill="#d55816" stroke="none"/>
+<text x="45" y="45" font-size="22" font-weight="700" fill="#2b211e" text-anchor="start">Million-token prefill and prefix reuse</text>
+<text x="932" y="43" font-size="14" font-weight="600" fill="#a5300f" text-anchor="end" font-family="Courier New, monospace">100% RECALL  /  2.63× L2 SPEEDUP</text>
+<path d="M26 68L934 68" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="32" y="100" font-size="16" font-weight="700" fill="#2b211e" text-anchor="start">Flash prefill time on 4× GB300</text>
+<text x="32" y="122" font-size="13" font-weight="400" fill="#615853" text-anchor="start">100% Needle-in-a-Haystack recall at every length through 1M</text>
+<text x="32" y="164" font-size="14.5" font-weight="700" fill="#2b211e" text-anchor="start">32K</text>
+<rect x="86" y="151" width="1.867" height="22" rx="3" fill="#246659" stroke="none"/>
+<text x="100" y="167" font-size="13" font-weight="600" fill="#2b211e" text-anchor="start">1.00 s</text>
+<text x="32" y="208" font-size="14.5" font-weight="700" fill="#2b211e" text-anchor="start">128K</text>
+<rect x="86" y="195" width="8.792" height="22" rx="3" fill="#246659" stroke="none"/>
+<text x="102.792" y="211" font-size="13" font-weight="600" fill="#2b211e" text-anchor="start">4.71 s</text>
+<text x="32" y="252" font-size="14.5" font-weight="700" fill="#2b211e" text-anchor="start">256K</text>
+<rect x="86" y="239" width="23.7813" height="22" rx="3" fill="#246659" stroke="none"/>
+<text x="117.781" y="255" font-size="13" font-weight="600" fill="#2b211e" text-anchor="start">12.74 s</text>
+<text x="32" y="296" font-size="14.5" font-weight="700" fill="#2b211e" text-anchor="start">524K</text>
+<rect x="86" y="283" width="66.2853" height="22" rx="3" fill="#246659" stroke="none"/>
+<text x="160.285" y="299" font-size="13" font-weight="600" fill="#2b211e" text-anchor="start">35.51 s</text>
+<text x="32" y="340" font-size="14.5" font-weight="700" fill="#2b211e" text-anchor="start">1M</text>
+<rect x="86" y="327" width="211.008" height="22" rx="3" fill="#d55816" stroke="none"/>
+<text x="305.008" y="343" font-size="13" font-weight="600" fill="#a5300f" text-anchor="start">113.04 s</text>
+<rect x="32" y="384" width="428" height="64" rx="6" fill="#f1ece6" stroke="none"/>
+<text x="46" y="407" font-size="13.5" font-weight="700" fill="#2b211e" text-anchor="start">Flash · 4× GB300 · 1,026,676 tokens in 113.0 s · 20% KV</text>
+<text x="46" y="429" font-size="13" font-weight="400" fill="#615853" text-anchor="start">Nano · 2× GB300 · 1,026,679 tokens in 97.6 s · 18% KV</text>
+<path d="M482 86L482 452" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="508" y="100" font-size="16" font-weight="700" fill="#2b211e" text-anchor="start">Nano · HiCache L2 restore vs cold prefill (ms)</text>
+<text x="508" y="122" font-size="13" font-weight="400" fill="#615853" text-anchor="start">Default FP8 KV + NextN · 1.18M restored / 6.29M evicted tok</text>
+<text x="508" y="155" font-size="13.5" font-weight="600" fill="#2b211e" text-anchor="start">256K cold prefill</text>
+<rect x="508" y="164" width="266.803" height="18" rx="3" fill="#d55816" stroke="none"/>
+<text x="782.803" y="178" font-size="12.5" font-weight="700" fill="#a5300f" text-anchor="start">3,255.9 ms</text>
+<text x="508" y="205" font-size="13.5" font-weight="600" fill="#2b211e" text-anchor="start">256K HiCache L2 (steady)</text>
+<rect x="508" y="214" width="101.283" height="18" rx="3" fill="#246659" stroke="none"/>
+<text x="617.283" y="228" font-size="12.5" font-weight="700" fill="#246659" text-anchor="start">1,236.0 ms (2.63×)</text>
+<text x="508" y="255" font-size="13.5" font-weight="600" fill="#2b211e" text-anchor="start">256K HiCache L2 (final)</text>
+<rect x="508" y="264" width="101.873" height="18" rx="3" fill="#246659" stroke="none"/>
+<text x="617.873" y="278" font-size="12.5" font-weight="700" fill="#246659" text-anchor="start">1,243.2 ms</text>
+<text x="508" y="305" font-size="13.5" font-weight="600" fill="#2b211e" text-anchor="start">128K HiCache L2 (avg)</text>
+<rect x="508" y="314" width="95.6783" height="18" rx="3" fill="#246659" stroke="none"/>
+<text x="611.678" y="328" font-size="12.5" font-weight="700" fill="#246659" text-anchor="start">1,167.6 ms</text>
+<rect x="508" y="356" width="420" height="92" rx="6" fill="#eef4ed" stroke="#246659" stroke-width="1.3"/>
+<text x="522" y="379" font-size="14.5" font-weight="700" fill="#246659" text-anchor="start">Five-pool state transfer &amp; 1P1D RDMA</text>
+<text x="522" y="401" font-size="13" font-weight="400" fill="#2b211e" text-anchor="start">• All 9,856 checks matched after the five-pool restore</text>
+<text x="522" y="421" font-size="13" font-weight="400" fill="#2b211e" text-anchor="start">• Flash transferred a 34K prefix across nodes in 704 ms</text>
+<text x="522" y="440" font-size="13" font-weight="400" fill="#2b211e" text-anchor="start">• 1P1D with HiCache L2 reused 99.84% of a 34K prefix</text>
+<path d="M26 466L934 466" stroke="#dfd5cc" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-dasharray="none"/>
+<rect x="32" y="484" width="16" height="16" rx="3" fill="#d55816" stroke="none"/>
+<text x="56" y="498" font-size="15" font-weight="600" fill="#2b211e" text-anchor="start">1M prefill / cold 256K prefill</text>
+<rect x="335" y="484" width="16" height="16" rx="3" fill="#246659" stroke="none"/>
+<text x="359" y="498" font-size="15" font-weight="600" fill="#2b211e" text-anchor="start">Shorter prefills / HiCache L2 restores</text>
+</svg>
