@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ZAYA1.5-8B-Diffusion 登陆 vLLM：一次前向同时完成 Draft 与 Verify">
+  <title>ZAYA1.5-8B-Diffusion 登陆 vLLM：一次前向同时完成 Draft 与 Verify</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>ZAYA1.5-8B-Diffusion 登陆 vLLM：一次前向同时完成 Draft 与 Verify</h1>
+        <p class="original-title">ZAYA1.5-8B-Diffusion on vLLM: Drafting and Verifying in One Forward Pass</p>
+        <div class="meta">
+          <span>作者：Zyphra、Inferact</span>
+          <span>发布日期：2026-12-10</span>
+          <a href="https://vllm.ai/blog/2026-12-10-zaya1.5-8b-diffusion">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 10 日</p>
+<p><img src="assets/2026-12-10-zaya1.5-8b-diffusion/hero.png" alt="ZAYA1.5-8B-Diffusion 在 vLLM 上的 single-forward self-speculative decoding"></p>
+<p>Zyphra 今天发布了 <a href="https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion">ZAYA1.5-8B-Diffusion</a>，vLLM 在发布首日即支持该模型，覆盖 NVIDIA Blackwell（GB200、GB300，以及 x86_64 平台上的 B200、B300）、NVIDIA H200、NVIDIA DGX Spark 和 AMD Instinct（MI355X、MI350X）。</p>
+<p>ZAYA1.5-8B-Diffusion 是面向智能体工作的自推测扩散语言模型。它采用 MoE 架构，总参数量 8.8B，每个 token 激活 1.3B 参数：同一套权重先通过 masked diffusion 产生一组 draft token，再以自回归方式完成 verify。</p>
+<p>在 EnterpriseOps-Gym 上，模型需要完成 649 个跨邮件、日历、人力资源和 IT 服务管理的多步企业任务，并执行工具调用。使用相同 GB200 GPU、保持评分不变时，vLLM 的 single-forward decoding 完成 benchmark 的速度是自回归解码的 <strong>3.1 倍</strong>。</p>
+<p>vLLM 使用 <strong>single-forward self-speculative decoding（单次前向自推测解码）</strong> 服务该模型：每次 forward pass 都会验证当前 draft，同时产生接下来的 7 个 draft token，不需要单独的 draft model，也不需要额外的前向。在单张 GB300 上，单请求吞吐量是同一模型自回归解码的 <strong>2.2 倍</strong>，128 路请求下仍为 <strong>1.7 倍</strong>；所有 temperature 设置下均不损失输出质量。</p>
+<h2>要点速览</h2>
+<ul>
+<li><strong>一次前向同时完成 draft 与 verify。</strong> 每个请求在每个 decode step 中提供 8 个 causal verify row，以及由 16 个 bidirectional mask row 组成的 canvas。Verify row 检查当前 7 个 draft，canvas 同时产生下一组 draft。在一组选定的智能体与推理 prompt 上，single-forward decoding 平均每次 forward pass 接受 3.2 个 token。</li>
+<li><strong>自推测且无损。</strong> Draft 与 verify 使用同一套权重；一个小型 Markov drafting head 根据前一个 token 调整后一个 draft。使用模型自身 LM head 进行 block verification，可确保 greedy 或 sampling 输出都严格保持在模型分布内，精度与自回归解码一致。只需一个参数即可启用：<code>--speculative-config '{"method": "single_forward"}'</code>。</li>
+<li><strong>最高达到自回归吞吐量的 2.2 倍。</strong> 单张 GB300 上，单请求为 2.2 倍、128 请求为 1.7 倍；单张 GB200 上分别为 2.1 倍和 1.6 倍；单张 MI355X 上，8 路请求时最高为 1.8 倍。</li>
+<li><strong>发布首日即有 ZAYA 专用 kernel。</strong> 同一次 attention pass 为两类 row 读取 KV cache；专家使用 TensorRT-LLM MoE kernel 以 FP8 运行；top-1 router 由一个融合 kernel 完成；draft head 与 Markov sampling 使用 FP8；MI355X 与 MI350X 具有专用 HIP kernel。</li>
+<li><strong>NVIDIA 与 AMD Day-0 支持。</strong> 覆盖 Blackwell（GB200、GB300、B200、B300）、H200、DGX Spark 与 Instinct（MI355X、MI350X）。</li>
+</ul>
+<p>vLLM 提供包含 ZAYA 支持的 Docker image：NVIDIA 使用 <code>vllm/vllm-openai:zaya</code>，AMD 使用 <code>vllm/vllm-openai-rocm:zaya</code>。</p>
+<p>在 NVIDIA Blackwell（GB200、GB300、B200、B300）或 H200 上运行：</p>
+<pre><code class="language-bash">docker run --gpus all --ipc=host -p 8000:8000 \
+  -v ~/.cache/huggingface:/root/.cache/huggingface \
+  vllm/vllm-openai:zaya Zyphra/ZAYA1.5-8B-Diffusion \
+  --speculative-config &#39;{&quot;method&quot;: &quot;single_forward&quot;}&#39; \
+  --enable-auto-tool-choice --tool-call-parser zaya --reasoning-parser zaya
+</code></pre>
+<p>在 AMD MI355X 或 MI350X 上，single-forward decoding 一次最多服务 256 个请求，因此需要限制 vLLM 的请求数：</p>
+<pre><code class="language-bash">docker run --device=/dev/kfd --device=/dev/dri --group-add video --ipc=host -p 8000:8000 \
+  -v ~/.cache/huggingface:/root/.cache/huggingface \
+  -e VLLM_ROCM_USE_AITER=1 \
+  vllm/vllm-openai-rocm:zaya Zyphra/ZAYA1.5-8B-Diffusion \
+  --speculative-config &#39;{&quot;method&quot;: &quot;single_forward&quot;}&#39; --max-num-seqs 256 \
+  --enable-auto-tool-choice --tool-call-parser zaya --reasoning-parser zaya
+</code></pre>
+<p>NVIDIA DGX Spark 的 CPU 和 GPU 共享 128 GB memory，因此应限制 vLLM 的 memory 占比，并让并发请求少于 32：</p>
+<pre><code class="language-bash">docker run --gpus all --ipc=host -p 8000:8000 \
+  -v ~/.cache/huggingface:/root/.cache/huggingface \
+  vllm/vllm-openai:zaya Zyphra/ZAYA1.5-8B-Diffusion \
+  --speculative-config &#39;{&quot;method&quot;: &quot;single_forward&quot;}&#39; \
+  --gpu-memory-utilization 0.5 --max-num-seqs 24 \
+  --enable-auto-tool-choice --tool-call-parser zaya --reasoning-parser zaya
+</code></pre>
+<p>从 FP8 专家、attention backend 到 CUDA Graph size，其余配置均由模型自行选择。相关代码正通过 <a href="https://github.com/vllm-project/vllm/pull/73426">#73426</a> 合入上游；其他部署方式见 <a href="https://recipes.vllm.ai/Zyphra/ZAYA1.5-8B-Diffusion">ZAYA1.5-8B-Diffusion 配方</a>。</p>
+<h2>Single-Forward Self-Speculative Decoding</h2>
+<p>自回归解码每次 forward pass 只输出一个 token。对于每个 token 仅激活 1.3B 参数的模型，这次前向主要受权重与 KV cache 读取限制，而不是算力限制，因此 GPU 仍有大量计算能力未被利用。</p>
+<p>推测解码通过把生成拆成 draft 与 verify 两部分来利用这些算力。大多数系统使用独立的小模型生成 draft，例如 DFlash；也有系统使用 draft head，但同样需要独立的前向。</p>
+<p>ZAYA1.5-8B-Diffusion 使用自身权重产生 draft，并在一次 forward pass 中同时完成两项工作。由 mask token 组成的 canvas 以双向方式相互关注，在一个 diffusion step 中预测一组后续 token；普通 causal row 则像自回归解码一样逐 token verify。</p>
+<p>vLLM 的 single-forward 模式把两类 row 放入同一次前向：一次前向验证上一组 draft，同时提出下一组 draft。</p>
+<h3>两类 row，共用一张 attention mask</h3>
+<iframe src="assets/2026-12-10-zaya1.5-8b-diffusion/interactive/zaya-sf-mask.html" title="Single-forward step 中 verify row 与 mask row 的 attention mask" style="width:100%;height:780px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-12-10-zaya1.5-8b-diffusion/zaya-sf-mask-fallback.png" alt="zaya-sf-mask 交互图静态备用图"></p></details>
+
+<p><em>图 1：一个请求在 single-forward step 中使用的 attention mask。将鼠标悬停在 row 上或点击它，可以查看该 row 能关注哪些位置。<a href="assets/2026-12-10-zaya1.5-8b-diffusion/interactive/zaya-sf-mask.html">单独打开本地交互图</a>。</em></p>
+<p>每个 step 中，一个请求向 batch 增加 24 个 query row：</p>
+<ul>
+<li><strong>8 个 verify row，使用 causal mask。</strong> 第一个是已验证 anchor <em>x</em>，也就是位置 <em>p</em> 上最新提交的 token；后面跟随上一 step 产生的 7 个 draft <em>d1</em> 到 <em>d7</em>。与普通 verification step 一样，每个 row 上的 LM head 都会给出下一个位置的模型分布。</li>
+<li><strong>16 个 mask row，使用 bidirectional mask。</strong> 这是 pre-draft canvas，对应位置 <em>p</em> + 1 到 <em>p</em> + 16 的 mask token。每个 row 都能关注请求中已经验证的 token，以及其他全部 mask row，但看不到本 step 尚未验证的 draft。位置 <em>q</em> 上的 mask row 预测位置 <em>q</em> 的 token。</li>
+</ul>
+<p>Mask row 有意跳过 draft。因为 draft 仍可能被拒绝，所以 mask row 只锚定已经验证的内容；无论 verify 最终接受多少 draft，它们产生的预测都仍然有效。</p>
+<h3>一个 step 完成哪些工作</h3>
+<iframe src="assets/2026-12-10-zaya1.5-8b-diffusion/interactive/zaya-sf-step.html" title="一次 single-forward decoding step 的 verify、token 提交与下一批 draft" style="width:100%;height:900px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-12-10-zaya1.5-8b-diffusion/zaya-sf-step-fallback.png" alt="zaya-sf-step 交互图静态备用图"></p></details>
+
+<p><em>图 2：单个请求的一次 single-forward step。可以选择通过验证的 draft 数量，再逐步查看执行过程。<a href="assets/2026-12-10-zaya1.5-8b-diffusion/interactive/zaya-sf-step.html">单独打开本地交互图</a>。</em></p>
+<p><strong>Verify。</strong> vLLM 按顺序接受 draft，并从最后一个被接受 draft 后面的 verify row 中采样一个新 token：如果出现第一次拒绝，该 token 是 correction；如果全部 draft 都通过，则是 bonus token。假设接受了 <em>a</em> 个 draft，该 step 会提交 <em>a</em> + 1 个 token，新 token 位于 <em>p</em> + <em>a</em> + 1。</p>
+<p><strong>为每种结果准备一组 mask row。</strong> 计算 mask row 时，系统还不知道有多少 draft 会通过，因此用 16 个 row 覆盖所有可能结果。新 token 后面的 7 个 mask row，也就是位置 <em>p</em> + <em>a</em> + 2 到 <em>p</em> + <em>a</em> + 8，会成为下一批 draft，其余 row 被丢弃。Verify 与 draft 同时结束，下一 step 可以立即开始。</p>
+<p><strong>Markov drafting head。</strong> 单步 diffusion 会独立采样每个 draft 位置，因此两个相邻 draft 即使各自概率都很高，组合起来也未必合理；此外，canvas 计算时还不知道最终会提交哪些 token。一个受 DSpark 启发的小型 Markov drafting head 会在采样阶段修正这两个问题：它根据前一个 token，为每个 row 的 logits 加入 rank-256 bias，在无需再次运行模型前向的情况下恢复 token 之间的依赖关系。</p>
+<p>vLLM 从新 token 开始，沿这条 Markov chain 依次采样 7 个 draft，并使用融合 FP8 kernel。Temperature sampling 下，许多 drafter 只有 greedy decoding 时才能保持较高接受率；Markov head 在 sampling 时也能维持较高接受率。</p>
+<p><strong>所有 temperature 下均保持无损。</strong> Draft 通过 sampling 产生，对应分布也会被保留。vLLM 使用模型自身 LM head 进行 block verification，并根据分布接受或拒绝 draft，因此无论 greedy 还是 sampling，输出都严格服从模型分布，输出质量不受损失。团队在所有测量 GPU 上评估三种 decode 模式时，结果完全一致。</p>
+<p>采样前，draft logits 会除以 calibration scale；single-forward 的 scale 为 0.6。由于 sampling 与 verification 使用同一组缩放后 logits，该 scale 可以提高接受率，却不会改变模型最终输出的分布。</p>
+<p><strong>下一 step。</strong> 新 token 与它的 7 个 draft 会成为下一 step 的 verify row，同时再带上 16 个新 mask row。每次 forward pass 都同时检查旧 draft、提出新 draft，不存在“只生成 draft”的前向。</p>
+<h3>一次前向还是两次前向</h3>
+<p>vLLM 还支持 double-forward 模式：每次 verification pass 结束后，再运行一次锚定在最新 token 上的 mask-row pass，产生下一组 draft。由于这些 draft 从已经验证的 token 出发，每 step 可以产生 15 个 draft，接受数量也更多：在同一组智能体与推理 prompt 上，平均每 step 接受 5.4 个 token，而 single-forward 为 3.2 个。</p>
+<p>代价是每个 step 需要两次 forward pass，每次都要读取全部权重和每个请求的 KV cache。</p>
+<iframe src="assets/2026-12-10-zaya1.5-8b-diffusion/interactive/zaya-decode-modes.html" title="自回归、double-forward 与 single-forward 解码模式对比" style="width:100%;height:760px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-12-10-zaya1.5-8b-diffusion/zaya-decode-modes-fallback.png" alt="zaya-decode-modes 交互图静态备用图"></p></details>
+
+<p><em>图 3：同一个请求在三种模式下执行 12 次 forward pass，使用同一组 prompt 上测得的接受率。可以逐步播放对比。<a href="assets/2026-12-10-zaya1.5-8b-diffusion/interactive/zaya-decode-modes.html">单独打开本地交互图</a>。</em></p>
+<p>按每次 forward pass 计算：</p>
+<ul>
+<li>single-forward 平均接受 3.2 个 token；</li>
+<li>double-forward 平均接受 2.7 个 token；</li>
+<li>自回归解码为 1 个 token。</li>
+</ul>
+<p>在吞吐量方面，NVIDIA GPU 低并发下 single-forward 领先：并发 1 和 4 时分别是 double-forward 的 1.06 到 1.10 倍。在 MI355X 上，single-forward 在所有并发度都领先，为 1.04 到 1.24 倍。GB200 与 GB300 在 8 路请求以上时，每个 row 都会产生明显计算成本，两种模式的性能大致持平。</p>
+<h2>模型架构</h2>
+<p>ZAYA1.5-8B-Diffusion 保留 <a href="https://huggingface.co/Zyphra/ZAYA1-8B">ZAYA1-8B</a> 的架构和预训练 base checkpoint。vLLM 从 11 月起已经支持 ZAYA1-8B（<a href="https://github.com/vllm-project/vllm/pull/65302">#65302</a>）。新模型在此基础上继续训练，使其能够通过 masked diffusion 产生 draft，并在长时间智能体会话中保持能力。</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>详细信息</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>参数量</strong></td>
+<td>总参数 8.8B，每个 token 激活 1.3B</td>
+</tr>
+<tr>
+<td><strong>层数</strong></td>
+<td>40 层；每层为 compressed convolutional attention，后接 top-1 MoE；hidden size 为 2,048</td>
+</tr>
+<tr>
+<td><strong>Attention</strong></td>
+<td>CCA：8 个 query head、2 个 KV head，head dimension 128；每个 head 的一半维度使用 rotary embedding</td>
+</tr>
+<tr>
+<td><strong>MoE</strong></td>
+<td>16 个 intermediate width 为 2,048 的 SwiGLU 专家，top-1 路由；router 也可以跳过全部专家</td>
+</tr>
+<tr>
+<td><strong>词表</strong></td>
+<td>262,272；embedding 与 LM head 权重绑定</td>
+</tr>
+<tr>
+<td><strong>上下文</strong></td>
+<td>131,072 token</td>
+</tr>
+<tr>
+<td><strong>KV cache</strong></td>
+<td>BF16 下每 token 40 KiB，完整 131K token 上下文约需 5 GiB</td>
+</tr>
+<tr>
+<td><strong>Draft</strong></td>
+<td>Single-forward self-speculative：每 step 使用 16 个 mask row canvas 和 rank-256 Markov drafting head</td>
+</tr>
+</tbody></table>
+<p><strong>Compressed convolutional attention。</strong> <a href="https://arxiv.org/abs/2510.04476">CCA</a> 在比 residual stream 更小的空间内执行 attention：query 使用 1,024 维，key 和 value 各 256 维，而 hidden size 为 2,048。</p>
+<p>执行 attention 前，两组短 convolution 会把每个 token 的 query 和 key 与此前两个 token 的对应值混合；两个 KV head 中有一个会从前一个 token 取得 value。Attention 本身是普通 grouped-query attention，因此 vLLM 可以使用标准 paged KV cache 服务它，只需再为每个请求保存一份很小的状态，用来存储最后两个 token 的 projection。</p>
+<p><strong>带记忆并允许 skip 的 router。</strong> Router 把每个 token projection 到 256 维，加上从上一层 router 延续下来的 running state，再运行一个小型 MLP，并从 17 个选项中选择一个：16 个专家之一，或完全不执行专家。</p>
+<h2>vLLM 集成与优化</h2>
+<p><strong>一次 attention pass 处理两类 row。</strong> Verify row 与 mask row 对同一份 KV cache 需要使用不同 mask。vLLM 每层只读取一次 cache，就能处理每个请求的全部 24 个 row。</p>
+<p>在 Blackwell 上，请求数不超过 32 时，这个联合 pass 使用 FlashInfer 中的 TensorRT-LLM attention kernel；请求数更高时，使用支持逐请求 KV split 的 FlashAttention 4，避免单个长请求拖慢整个 step。H200 使用 FlashAttention 3，DGX Spark 使用 FlashAttention 2。MI355X 与 MI350X 则通过一个 HIP kernel 读取 paged cache，以及当前 step 自己的 key 与 value。</p>
+<p><strong>无需 rollback 的 convolution state。</strong> CCA convolution 会读取此前两个 token 的 projection，因此每个请求都携带一份类似 Mamba layer 的小状态。普通推测解码在 draft 被拒绝时通常需要回滚这类状态。vLLM 改为按 token position 使用 ring buffer 保存它：位于 <em>P</em> 的 step 始终读取 <em>P</em> − 2 与 <em>P</em> − 1 的 entry，不受上一 step 最终接受多少 draft 影响；此前为被拒绝 draft 写入的 entry 会在后续被覆盖。</p>
+<p><strong>FP8 专家与融合 router。</strong> 16 个专家在 checkpoint 中为 BF16，vLLM 会在加载时将其量化为 FP8。</p>
+<p>在 Blackwell GPU 上，不超过 4,096 行的 step 使用 FlashInfer 提供的 TensorRT-LLM MXFP8 MoE kernel，更宽的 step 使用 DeepGEMM。H200 与 DGX Spark 使用 DeepGEMM；H200 还为不超过 1,280 行的 step 配有 small-batch expert kernel。</p>
+<p>Blackwell 上，router normalization、三层 MLP 和 top-1 选择被融合到一个 CuTe DSL kernel 中。该 kernel 直接把路由结果写入 expert kernel 的 buffer；router 的 down projection 则被折叠进 attention GEMM。</p>
+<p><strong>模型自行选择默认配置。</strong> Single-forward step 每个请求包含 24 行，因此 vLLM 会为 batch token limit 以内的每一种 step size 捕获 CUDA Graph，宽 step 也能 replay graph。只要没有显式设置相关参数，diffusion checkpoint 会自动启用这些选择，以及 FP8 专家和合适的 attention backend。因此 serve 命令不需要额外调优参数；较早的 ZAYA1 checkpoint 则继续采用 vLLM 常规默认值。</p>
+<p><strong>AMD MI355X 与 MI350X。</strong> HIP kernel 使用 BF16 权重的 FP8 副本，以 FP8 运行专家；只有几行的小 step 使用 BF16 GEMV。Router tail 被放进一个 kernel，权重保存在 register 中；小 step 会把 residual norm 融合进 attention input projection。Markov sampling 与 NVIDIA 路径一样使用 FP8。</p>
+<h2>性能</h2>
+<p>团队分别在单张 GB200、GB300 和 MI355X 上测量三种 decode 模式。测试使用一组选定的智能体与推理 prompt，每个请求最多输出 4,096 个 token，temperature 为 1，并发度从 1 到 128。</p>
+<iframe src="assets/2026-12-10-zaya1.5-8b-diffusion/interactive/zaya-pareto.html" title="GB200、GB300 与 MI355X 上总输出吞吐量和单用户 decode 速度" style="width:100%;height:780px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy"></iframe>
+<details><summary>查看静态备用图</summary><p><img src="assets/2026-12-10-zaya1.5-8b-diffusion/zaya-pareto-fallback.png" alt="zaya-pareto 交互图静态备用图"></p></details>
+
+<p><em>图 4：单张 GPU 上总输出吞吐量与单用户 decode 速度的关系，每个点对应 1 到 128 的一个并发度。可以切换 GB200、GB300 与 MI355X，并悬停查看数值。<a href="assets/2026-12-10-zaya1.5-8b-diffusion/interactive/zaya-pareto.html">单独打开本地交互图</a>。</em></p>
+<p>Single-forward decoding 会把整条曲线向右上方移动：所有并发度下，每个用户得到 token 的速度更快，GPU 同时服务的总 token 也更多。</p>
+<p>低并发下收益最大，因为 decode step 主要受 memory read 限制：NVIDIA 在单请求时达到最大收益，MI355X 在 8 路请求时达到最大收益。</p>
+<ul>
+<li>GB300：自回归吞吐量的 2.2 倍；</li>
+<li>GB200：2.1 倍；</li>
+<li>MI355X：1.8 倍。</li>
+</ul>
+<p>并发度增加后，每个 step 的计算量上升，而 single-forward 每个请求向 step 增加 24 行，自回归只增加 1 行。即使在 128 路请求下，GB200 与 GB300 上的 single-forward 吞吐量仍为自回归的 1.6 到 1.7 倍，MI355X 上为 1.25 倍。</p>
+<h2>使用方法</h2>
+<p><code>--speculative-config</code> 的 method 决定 decode 模式：</p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>执行内容</th>
+<th><code>--speculative-config</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Single-forward</td>
+<td>Mask row 随每次 verification pass 一起运行，每 step 产生 7 个 draft</td>
+<td><code>'{"method": "single_forward"}'</code></td>
+</tr>
+<tr>
+<td>Double-forward</td>
+<td>每次 verification pass 后运行独立 mask-row pass，每 step 产生 15 个 draft</td>
+<td><code>'{"method": "double_forward"}'</code></td>
+</tr>
+<tr>
+<td>自回归</td>
+<td>普通 decode</td>
+<td>不传该参数</td>
+</tr>
+</tbody></table>
+<p><code>zaya</code> tool-call parser 与 reasoning parser 分别处理工具调用，并把 reasoning 与最终回答分开。Zyphra 建议使用 temperature 0.6、top-p 0.95。</p>
+<p>模型默认采用 hybrid thinking，由模型自行决定推理深度。将 <code>enable_thinking</code> 设为 <code>True</code> 可强制推理，设为 <code>False</code> 则直接回答：</p>
+<pre><code class="language-python">from openai import OpenAI
+
+client = OpenAI(base_url=&quot;http://localhost:8000/v1&quot;, api_key=&quot;EMPTY&quot;)
+resp = client.chat.completions.create(
+    model=&quot;Zyphra/ZAYA1.5-8B-Diffusion&quot;,
+    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;Write a Python function that checks whether a number is prime.&quot;}],
+    temperature=0.6,
+    top_p=0.95,
+    extra_body={&quot;chat_template_kwargs&quot;: {&quot;enable_thinking&quot;: True}},
+)
+print(resp.choices[0].message.content)
+</code></pre>
+<h2>致谢</h2>
+<p>感谢 Zyphra 团队发布 ZAYA1.5-8B-Diffusion，并与我们共同构建其 vLLM 支持；感谢 NVIDIA 在 Blackwell decode 路径上的工作；感谢 DeepGEMM、FlashAttention、FlashInfer 和 TensorRT-LLM 团队提供这些实现所依赖的 kernel；感谢 AMD 提供支撑 MI355X 和 MI350X 的 ROCm 与 AITER 软件栈；也感谢整个 vLLM 社区。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -14,6 +14,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 
 ## 文章
 
+- [ZAYA1.5-8B-Diffusion 登陆 vLLM：一次前向同时完成 Draft 与 Verify](2026-12-10-zaya1.5-8b-diffusion-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-10-zaya1.5-8b-diffusion)）
 - [vLLM 与 NVIDIA NIM 如何加速开放模型推理](2026-12-09-vllm-nvidia-nim-open-model-inference-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-09-vllm-nvidia-nim-open-model-inference)）
 - [vLLM-Omni 中的 MixFusion：面向扩散模型服务的混合分辨率批处理](2026-12-07-mixfusion-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-07-mixfusion)）
 - [Qwen4-35B-A3B 登陆 vLLM：Day-0 支持](2026-12-04-qwen4-35b-a3b-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-04-qwen4-35b-a3b)）
