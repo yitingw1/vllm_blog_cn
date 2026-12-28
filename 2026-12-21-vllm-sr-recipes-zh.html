@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="recipes.vllm-sr.ai 为智能体提供适配任意模型与硬件的即用型路由 recipe、harness 连接和独立决策模型服务。">
+  <title>推出 recipes.vllm-sr.ai：面向智能体、适配任意模型与硬件的即用型路由</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>推出 recipes.vllm-sr.ai：面向智能体、适配任意模型与硬件的即用型路由</h1>
+        <p class="original-title">Introducing recipes.vllm-sr.ai: Ready-to-Run Routing for Your Agents, on Any Model and Any Hardware</p>
+        <div class="meta">
+          <span>作者：Xunzhuo Liu 与 vLLM Semantic Router 团队</span>
+          <span>发布日期：2026-12-21</span>
+          <a href="https://vllm.ai/blog/2026-12-21-vllm-sr-recipes">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>今天，我们正式推出 <strong><a href="https://recipes.vllm-sr.ai">recipes.vllm-sr.ai</a></strong>：为智能体提供开箱即用、适配任意模型与硬件的路由方案。选择智能体工作的场景，例如软件工程、研究或私人助理，一条命令即可启动 <a href="https://github.com/vllm-project/semantic-router">vLLM Semantic Router</a>，并加载为该场景设计的路由 recipe。你可以接入任意厂商的模型，连接 Claude Code、Codex 或其他五种智能体运行框架（agent harness），让智能体发出的每一轮请求都抵达合适的模型。</p><blockquote><p><strong>让智能体的每一轮请求，都交给合适的模型。</strong></p></blockquote><pre><code class="language-bash">curl -fsSL https://vllm-sr.ai/install.sh | bash -s -- --channel dev
+vllm-sr serve --recipe software-engineering</code></pre><p><a href="https://recipes.vllm.ai">recipes.vllm.ai</a> 说明如何在你的硬件上使用 vLLM 服务模型；recipes.vllm-sr.ai 则为路由提供同样的体验：决定智能体会话中的每一轮请求应发送给哪个模型、应使用多高的推理强度，以及如何连接智能体。</p><img src="assets/2026-12-21-vllm-sr-recipes/hero.png" alt="recipes.vllm-sr.ai 首页：Router 模式把智能体请求路由到不同模型层级；Engine 模式把决策模型作为独立服务提供给应用或网关。" loading="lazy"><p><em>图 1：Router 模式负责路由智能体的每一轮请求；Engine 模式则独立服务一个决策模型。</em></p><h2 id="section-1">新增内容</h2><ul><li><strong>为每种场景提供 recipe。</strong> 九种路由 recipe 覆盖软件工程、私人助理等场景；每种 recipe 都会在 Free、Fast、General、Strong、Max 五个模型层级之间路由智能体会话。</li><li><strong>一条命令启动 Router。</strong> <code>vllm-sr serve --recipe</code> 会同时启动 Router、决策模型和 Dashboard，而且无需凭据即可开始配置。</li><li><strong>任意模型、任意硬件。</strong> 可以从 Open Weights、Closed Models 或 Hybrid AI 三种推荐风格开始，再替换为任何需要的模型。选择从 CPU 到 AMD Instinct、NVIDIA GPU 的硬件后，页面会列出所有适配的决策模型。</li><li><strong>七种智能体 harness，共用一套契约。</strong> Claude Code、Codex、OpenCode、OpenClaw、Antigravity、DeepSeek Harness 与 Pi 均已达到 Supported 状态，每种都可通过一条命令连接。</li><li><strong>Engine 模式。</strong> 可以独立服务 18 个开放权重决策模型中的任意一个，为任何应用或网关提供 guardrail、内容审核、意图识别或答案评分能力。</li></ul><h2 id="section-2">每种场景都有对应的 recipe</h2><p>一次智能体会话并不等同于一个 prompt。智能体会制定计划、经历多轮工具调用、回答简短问题，也会在收到“这个答案不对”后重新尝试；与此同时，harness 还会发起生成会话标题、上下文压缩（compaction）等内部调用。一份路由 recipe 会面向同一场景，对上述全部请求统一路由。</p><p>以<strong>软件工程</strong>为例：规划与代码审查交给强模型，实现任务交给通用模型，简短问题则交给快速或免费层级。回答失败后，会话会上调一个层级，并优先提高推理强度；批准当前结果会保持所在层级；工具调用循环会沿用原始指令所选的模型。生成标题和上下文压缩等维护调用始终交给低成本模型，也不会改变会话当前的路由层级。</p><p>每份 recipe 都使用五个模型层级：Free、Fast、General、Strong 和 Max。推荐风格会为这些层级填入默认模型，你可以保留或替换任意选择：</p><ul><li><strong>Open Weights（默认）：</strong> 在自有 GPU 上通过 vLLM 服务开放权重模型，范围从小型 Gemma 到 Kimi K3。</li><li><strong>Closed Models：</strong> 通过 Anthropic、OpenAI 和 Google 各自的 API 使用闭源模型。</li><li><strong>Hybrid AI：</strong> 日常工作使用本地模型，复杂任务则使用云端 Claude 与 GPT。</li></ul><p>对于个人 AI 与本地部署团队，<strong>Private Assistant</strong> 会把日常及私密任务保留在本地层级，只有困难任务或失败后的重试才会上调到强模型层级。标记为私密的指令，以及紧随其后的关联指令，都不会离开较低层级。</p><img src="assets/2026-12-21-vllm-sr-recipes/recipes.png" alt="首页展示的精选 recipe、分属五类的九种路由 recipe，以及兼容的七种智能体 harness。" loading="lazy"><p><em>图 2：五个类别中的九种路由 recipe，可用于团队已经采用的智能体 harness。</em></p><h2 id="section-3">每个 recipe 页面都可以直接运行</h2><p>每份 recipe 都有独立页面，页面会展示它在实际请求中的工作方式。<strong>How it routes</strong> 会沿着示例 prompt，展示智能体请求经过哪些决策、最终进入哪个层级和初始模型。把鼠标悬停在某个决策上，即可查看对应规则、当前 step 及模型。</p><img src="assets/2026-12-21-vllm-sr-recipes/routing-diagram.png" alt="软件工程路由图，其中高难度规划决策被高亮，并显示规则、Strong 高推理强度 step 与模型。" loading="lazy"><p><em>图 3：软件工程 recipe 的路由方式。悬停在某个决策上，可查看规则、step 与模型。</em></p><p><strong>Choose your setup</strong> 用于选择推荐风格、硬件、决策模型和 harness。决策模型列表会包含所有适配当前硬件的模型：CPU 默认使用 vela3.1-fast，GPU 默认使用 d3-flash。随后，<strong>Run it</strong> 会根据选择生成 Docker 或 Kubernetes 命令，并提供该 recipe 的 <code>config.yaml</code> 一键入口。</p><img src="assets/2026-12-21-vllm-sr-recipes/setup.png" alt="Recipe 页面的 Choose your setup：选择 Open Weights、Closed Models 或 Hybrid AI，选择从 CPU 到 AMD Instinct 与 NVIDIA GPU 的硬件，再选择适配的决策模型。" loading="lazy"><p><em>图 4：选择推荐风格与硬件，然后从所有适配的决策模型中做出选择。</em></p><img src="assets/2026-12-21-vllm-sr-recipes/run-it.png" alt="Recipe 页面的 Run it：安装 vllm-sr，并通过 vllm-sr serve --recipe 启动 recipe。" loading="lazy"><p><em>图 5：页面会按当前选择生成可直接执行的命令。</em></p><h2 id="section-4">从一条命令到完成路由的智能体</h2><p>通过 recipe id 启动：</p><pre><code class="language-bash">vllm-sr serve --recipe software-engineering</code></pre><p>也可以粘贴 recipe 页面生成的链接，<code>--recipe</code> 会连同页面中的全部选择一起启动。Router 会加载 recipe 与决策模型，Dashboard 则直接打开该 recipe 的配置页面：</p><ol><li><strong>Overview：</strong> 查看 recipe、决策模型，以及各模型层级与推荐风格所建议的供应商。</li><li><strong>Connections：</strong> 为每种模型来源配置一次连接，包括厂商 API、OpenAI 兼容网关，或自有机器上的 vLLM 与 Ollama。API key 始终保存在你自己的实例中。</li><li><strong>Models：</strong> 每个层级初始采用推荐风格给出的模型；可以保留或替换，系统会对每个模型执行真实测试调用。</li><li><strong>Try routing：</strong> 在不调用模型的情况下，查看一个 prompt 会得到什么决策与 step。</li><li>当每项决策都已绑定能够正常回答的模型后，点击 <strong>Activate</strong>，再执行 <strong>connect your agent</strong>。</li></ol><img src="assets/2026-12-21-vllm-sr-recipes/dashboard.png" alt="Dashboard 中的软件工程 recipe 配置：决策模型、推荐供应商，以及从最低成本到最强的模型层级。" loading="lazy"><p><em>图 6：Dashboard 会直接打开 recipe 的配置页面。</em></p><p>随后，让智能体连接到 Router：</p><pre><code class="language-bash">vllm-sr connect claude-code --check</code></pre><p><code>--check</code> 会让 Claude Code 的请求真正经过 Router，执行端到端检查。同一份 recipe 也能部署到 Kubernetes；<code>connect</code> 还可以启动一次性会话，或撤销它所做的全部配置。每种用法请参阅<a href="https://vllm-sr.ai/docs/installation/agent-harness#start-from-a-recipe">文档</a>。</p><h2 id="section-5">七种 harness，共用一套契约</h2><p>一份 recipe 配置可以服务全部 harness。判断一个 harness 是否得到支持，需要通过由十二项检查组成的一套契约：它应能通过一条命令完成连接并执行自检；Router 应识别它的会话、subagent 与内部维护调用；它使用的 API 应能连接任意 backend；所有 recipe 都应能配合它正常工作。每项检查都附有证据，包括测试、对应文档章节和已验证版本。</p><p>七种 harness 均已达到 <strong>Supported</strong> 状态：Claude Code、Codex、OpenCode、OpenClaw、Antigravity、DeepSeek Harness 和 Pi。每种路由 recipe、每种推荐风格，与每种 harness 组合后都通过了 <code>connect</code> 的配置检查：189 项组合全部通过。</p><img src="assets/2026-12-21-vllm-sr-recipes/harnesses.png" alt="Harness 支持页面：Claude Code、Codex CLI、OpenCode、DeepSeek Harness、OpenClaw、Antigravity 与 Pi 均为 Supported，所有适用检查均已完成。" loading="lazy"><p><em>图 7：七种 harness 全部通过由十二项检查组成的统一契约。</em></p><h2 id="section-6">Engine 模式：为任意应用提供决策模型</h2><p>并非每个应用都需要完整 Router。Engine 模式可以独立服务一个决策模型：使用固定 revision 的开放权重，无需凭据即可启动。</p><pre><code class="language-bash">vllm-sr serve vllm-sr/vela3.1-fast -e --platform cpu</code></pre><p>随后，任意应用或网关都能通过 System One API 请求标签、是非判断、评分与文本 span。五种现成的判断任务集分别提供 curl、Python 和 TypeScript 请求示例：</p><ul><li><strong>智能体请求理解：</strong> 在一次调用中识别智能体指令要求完成的工作。</li><li><strong>Guardrail：</strong> 执行 jailbreak 检测、安全检查与个人数据 span 提取。</li><li><strong>图像与视频审核：</strong> 判断图片或视频片段是否适合展示，以及其中包含的内容。</li><li><strong>请求意图：</strong> 判断请求属于哪类工作，以及需要多高的推理强度。</li><li><strong>答案评分：</strong> 按四级量表评估答案满足请求的程度。</li></ul><p>Hub 收录 vLLM Semantic Router 的 18 个开放权重决策模型，包括 Decision 3.x 与 Vela 3.x 系列。这些模型按 provider 分类，同时也支持其他 provider 的模型加入。可以按系列、规模、输入模态和硬件筛选，或直接搜索。</p><img src="assets/2026-12-21-vllm-sr-recipes/engine-hub.png" alt="Engine 模式 Hub：可按 provider 浏览决策模型，也可从五种判断任务集开始。" loading="lazy"><p><em>图 8：按 provider 浏览决策模型，或从一种判断任务集开始。</em></p><p>每个模型页面都会显示该模型在 CPU、AMD Instinct 与 NVIDIA 硬件上的运行状态：<strong>Verified</strong>、<strong>Not yet verified</strong>，或 <strong>Not supported</strong> 并附原因。选择硬件后，页面会生成对应命令。</p><img src="assets/2026-12-21-vllm-sr-recipes/hardware.png" alt="决策模型页面的硬件选择器：每种 CPU 与 GPU 都标注 Verified、Not yet verified 或 Not supported，并说明原因。" loading="lazy"><p><em>图 9：每个决策模型都会说明可以在哪些硬件上运行。</em></p><h2 id="section-7">开放且可扩展</h2><p>recipes.vllm-sr.ai 上的全部内容都是 vllm-project/semantic-router 仓库 <a href="https://github.com/vllm-project/semantic-router/tree/main/recipes"><code>recipes/</code></a> 目录中的数据：路由 recipe、推荐风格、按 provider 分类的决策模型、判断任务集与 harness，每类数据都有对应 schema。网站、CLI 与 Dashboard 读取同一组文件，CI 会检查其中每一项。添加自己的内容只需提交 pull request：</p><ul><li><strong>路由 recipe：</strong> 复制最相近的一份，编写决策规则，把每项决策绑定到某个层级，并为每项决策增加 probe，让 CI 检查 recipe 是否按设计路由。</li><li><strong>决策模型：</strong> 把 runtime 能够服务的模型登记到对应 provider 下，它就会加入 Hub。</li><li><strong>Harness：</strong> 按照文档中的六个步骤，声明十二项检查及其证据。</li></ul><h2 id="section-8">开始使用</h2><pre><code class="language-bash"># 安装 vllm-sr（二选一）
+curl -fsSL https://vllm-sr.ai/install.sh | bash -s -- --channel dev
+pip install --upgrade --pre vllm-sr
+
+# 启动 recipe，然后连接智能体
+vllm-sr serve --recipe software-engineering
+vllm-sr connect claude-code --check</code></pre><p>随后在 <a href="https://recipes.vllm-sr.ai">recipes.vllm-sr.ai</a> 选择场景，并阅读：</p><ul><li><a href="https://vllm-sr.ai/docs/installation/agent-harness">连接智能体 harness</a>：各 harness 及其设置。</li><li><a href="https://vllm-sr.ai/docs/installation/agent-harness-support">智能体 harness 支持</a>：十二项检查以及如何添加新的 harness。</li><li><a href="https://vllm-sr.ai/docs/system-one/overview">System One</a>：决策模型及其能够回答的问题。</li></ul><h2 id="section-9">加入我们</h2><p>Recipe 最适合通过开放协作不断扩展：可以为自己的领域贡献一份 recipe，为实验室的决策模型增加条目，也可以加入团队每天使用的 harness。欢迎<a href="https://vllm-sr.ai/blog/join-vllm-sr-workgroups">加入工作组</a>，或通过以下渠道联系我们：</p><ul><li>GitHub：<a href="https://github.com/vllm-project/semantic-router">vllm-project/semantic-router</a></li><li>文档：<a href="https://vllm-sr.ai/docs/intro">vllm-sr.ai/docs</a></li><li>社区：在 <a href="https://vllm-dev.slack.com/archives/C09CTGF8KCN">vLLM Slack</a> 的 <strong>#semantic-router</strong> 频道交流</li></ul><p>后续还会发布一篇更深入的文章，介绍面向智能体的原生路由（agent-native routing）以及这些 recipe 背后的设计。</p>
+        <p class="footer-note">本文为英文原文的简体中文翻译。产品名、命令、配置键、模型系列和支持状态名称按原文保留。</p>
+      </div>
+    </article>
+    <aside class="toc"><strong>目录</strong><ol><li><a href="#section-1">新增内容</a></li><li><a href="#section-2">每种场景都有对应的 recipe</a></li><li><a href="#section-3">每个 recipe 页面都可以直接运行</a></li><li><a href="#section-4">从一条命令到完成路由的智能体</a></li><li><a href="#section-5">七种 harness，共用一套契约</a></li><li><a href="#section-6">Engine 模式：为任意应用提供决策模型</a></li><li><a href="#section-7">开放且可扩展</a></li><li><a href="#section-8">开始使用</a></li><li><a href="#section-9">加入我们</a></li></ol></aside>
+  </main>
+</body>
+</html>
