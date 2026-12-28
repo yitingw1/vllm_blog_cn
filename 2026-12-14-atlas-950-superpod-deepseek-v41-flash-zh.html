@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="使用 vLLM Ascend 在 Atlas 950 SuperPoD 上服务 DeepSeek-V4.1-Flash">
+  <title>使用 vLLM Ascend 在 Atlas 950 SuperPoD 上服务 DeepSeek-V4.1-Flash</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>使用 vLLM Ascend 在 Atlas 950 SuperPoD 上服务 DeepSeek-V4.1-Flash</h1>
+        <p class="original-title">Serving DeepSeek-V4.1-Flash on Atlas 950 SuperPoD with vLLM Ascend</p>
+        <div class="meta">
+          <span>作者：vLLM Ascend 团队</span>
+          <span>发布日期：2026-12-14</span>
+          <a href="https://vllm.ai/blog/2026-12-14-atlas-950-superpod-deepseek-v41-flash">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 14 日</p>
+<p><img src="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/atlas-950-superpod-hardware.png" alt="Atlas 950 SuperPoD 计算柜与 UnifiedBus 拓扑"></p>
+<p>我们在一套包含 64 张 NPU 的 Atlas 950 SuperPoD 配置上，使用 vLLM Ascend 评测了 DeepSeek‑V4.1‑Flash decode。128K/1K 基准覆盖六种 batch size；同时测量 decode 从 DEP8 扩展到 DEP64 的表现，并分析这些结果背后的 framework、MegaMoE 和硬件设计。</p>
+<h2>Atlas 950 SuperPoD 上的 Decode 性能</h2>
+<p>图 1 展示 Atlas 950 SuperPoD 在 DEP64 下的实测 decode 工作点；每个点代表一种每 NPU batch size。</p>
+<iframe src="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/interactive.html?figure=1&lang=zh" title="图 1：64 张 NPU 上的 DeepSeek-V4.1-Flash decode" style="display:block;width:100%;height:610px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy" scrolling="no"></iframe>
+
+<p><a href="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/interactive.html?figure=1&lang=zh">单独打开图 1 的本地交互页面</a></p>
+<p><em>图 1：128K/1K 工作负载下的 vLLM‑Ascend 实测结果（W4A4 路径），并以官方 DeepInfer 数据点作为参照。图例可点击，数据点可悬停查看。</em></p>
+<table>
+<thead>
+<tr>
+<th align="right">每 NPU batch</th>
+<th align="right">vLLM‑Ascend W4A4 tok/s/user</th>
+<th align="right">vLLM‑Ascend W4A4 output tok/s/NPU</th>
+<th align="right">DeepInfer tok/s/user</th>
+<th align="right">DeepInfer output tok/s/NPU</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">8</td>
+<td align="right">319.88</td>
+<td align="right">2,559.02</td>
+<td align="right">332</td>
+<td align="right">2,660</td>
+</tr>
+<tr>
+<td align="right">16</td>
+<td align="right">276.31</td>
+<td align="right">4,420.92</td>
+<td align="right">295</td>
+<td align="right">4,730</td>
+</tr>
+<tr>
+<td align="right">32</td>
+<td align="right">206.40</td>
+<td align="right">6,604.65</td>
+<td align="right">213</td>
+<td align="right">6,810</td>
+</tr>
+<tr>
+<td align="right">64</td>
+<td align="right">132.96</td>
+<td align="right">8,509.57</td>
+<td align="right">131</td>
+<td align="right">8,390</td>
+</tr>
+<tr>
+<td align="right">128</td>
+<td align="right">77.84</td>
+<td align="right">9,964.15</td>
+<td align="right">71.3</td>
+<td align="right">9,130</td>
+</tr>
+<tr>
+<td align="right">256</td>
+<td align="right">43.21</td>
+<td align="right">11,062.70</td>
+<td align="right">38.8</td>
+<td align="right">9,940</td>
+</tr>
+</tbody></table>
+<p>DeepInfer 数值是从其<a href="https://github.com/deepseek-ai/DeepInfer/blob/main/doc/images/decode_pareto_ascend.png">官方 decode 图</a>读取的近似坐标。</p>
+<h3>测量设置</h3>
+<p>我们使用 <strong>vLLM‑Ascend</strong> 运行 DeepSeek‑V4.1‑Flash decode 基准，在 8 个节点的 64 张 NPU 上配置 <strong>DEP64</strong>。这里 DEP64 表示 <strong>DP64、EP64、TP1</strong>。Target model 有 384 个 routed expert，每个 rank 一个副本，因此每张 NPU 放置 7 个物理专家。</p>
+<p>128K/1K 工作负载使用 <strong>131,072 token</strong> 的逻辑输入长度与 Mock KV，每个请求生成 <strong>1,024 token</strong>。DSpark 每 step 提议三个 draft token，synthetic acceptance length 为 3.25。</p>
+<p>六种 batch size 均在 steady state 下测量：64 个 rank 全部保持目标 batch size，没有排队请求。Output throughput 以每张 NPU 每秒生成 token 数表示；等效单用户速度等于每 NPU throughput 除以每 NPU batch size。</p>
+<h2>使用更宽 Expert Parallelism 扩展 Decode</h2>
+<p>在 128K 输入、每张 NPU 32 个并发请求的 Wide EP 基准中，vLLM‑Ascend 在 DEP64 达到 <strong>6,604.65 output tok/s/NPU</strong>，而 DEP8 为 <strong>3,409.63</strong>，在所测配置中提升 <strong>93.7%</strong>。平均 decode step 从 <strong>30.13 ms 降到 15.80 ms</strong>。四种配置均使用强制均衡路由、每张 NPU 一个冗余 target expert，以及提议三个 draft token、synthetic acceptance length 3.25 的 DSpark。</p>
+<iframe src="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/interactive.html?figure=2&lang=zh" title="图 2：vLLM-Ascend Decode 随 EP 宽度扩展" style="display:block;width:100%;height:680px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy" scrolling="no"></iframe>
+
+<p><a href="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/interactive.html?figure=2&lang=zh">单独打开图 2 的本地交互页面</a></p>
+<p><em>图 2：从 EP8 到 EP64 的平均 decode step 分阶段时间；每个 bar 上方显示每 NPU output throughput。可在 ms 和占比之间切换，并点击图例突出阶段。</em></p>
+<table>
+<thead>
+<tr>
+<th>Decode 配置</th>
+<th align="right">并发请求总数</th>
+<th align="right">每 NPU target expert</th>
+<th>Engram 位置</th>
+<th align="right">Output tok/s/NPU</th>
+<th align="right">平均 step</th>
+<th align="right">Target MegaMoE</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DEP8</td>
+<td align="right">256</td>
+<td align="right">49</td>
+<td>CPU offload</td>
+<td align="right">3,409.63</td>
+<td align="right">30.13 ms</td>
+<td align="right">18.16 ms/step</td>
+</tr>
+<tr>
+<td>DEP16</td>
+<td align="right">512</td>
+<td align="right">25</td>
+<td>HBM</td>
+<td align="right">4,738.41</td>
+<td align="right">21.46 ms</td>
+<td align="right">10.45 ms/step</td>
+</tr>
+<tr>
+<td>DEP32</td>
+<td align="right">1,024</td>
+<td align="right">13</td>
+<td>HBM</td>
+<td align="right">5,988.60</td>
+<td align="right">17.32 ms</td>
+<td align="right">6.69 ms/step</td>
+</tr>
+<tr>
+<td>DEP64</td>
+<td align="right">2,048</td>
+<td align="right">7</td>
+<td>HBM</td>
+<td align="right">6,604.65</td>
+<td align="right">15.80 ms</td>
+<td align="right">5.06 ms/step</td>
+</tr>
+</tbody></table>
+<h3>更宽 EP 在哪里节省时间？</h3>
+<p>更宽的 EP group 把 target model 的 384 个 routed expert 分布到更多设备。每张 NPU 放一个冗余专家时，本地专家数从 EP8 的 <strong>49</strong> 降到 EP16 的 <strong>25</strong>、EP32 的 <strong>13</strong> 和 EP64 的 <strong>7</strong>；Target MegaMoE 每 step 时间从 <strong>18.16 ms</strong> 降到 <strong>5.06 ms</strong>。</p>
+<p>EP8 对 Engram 使用 CPU offload；EP16 至 EP64 中，Engram 均留在 HBM。在这些 HBM 配置内，EP64 的每 NPU throughput 比 EP16 高 <strong>39.4%</strong>，平均 step 缩短 <strong>5.66 ms</strong>。Target MegaMoE 减少 <strong>5.39 ms</strong>，约占净 step 降幅的 <strong>95%</strong>；target model 的其他部分保持在每 step 约 8 ms（EP16 为 8.17 ms，EP64 为 8.22 ms）。</p>
+<h3>DEP64 带来了什么？</h3>
+<p>从 DEP32 到 DEP64，在每 NPU batch size 不变时，总并发从 <strong>1,024 翻倍到 2,048</strong>。每 NPU output throughput 提高 <strong>10.29%</strong>，平均 step 从 <strong>17.32 ms 降到 15.80 ms</strong>。增量小于 EP16 到 EP32 的 26.4%，因为 EP64 时 target MegaMoE 已降到 5.06 ms，而 target model 其他部分仍需 8.22 ms，进一步优化 MoE 能缩短的总 step 空间已经较少。</p>
+<h2>面向 Decode 的 Framework 优化</h2>
+<h3>降低 Attention Metadata 开销</h3>
+<p>我们每个 batch 只计算一次请求边界和逻辑窗口位置，并在 KV cache group 间共享。对于兼容的 cache group，把一系列小 kernel launch 替换成两个 batched kernel：一个计算 slot mapping，一个计算 sliding-window index。对相同 graph shape 的 replay，还会复用预分配 buffer 的 view。</p>
+<p>Metadata 优化减少 host-side stall，在每 DP rank 8 个请求时把 decode step 延迟中位数降低 <strong>20%</strong>，并在高吞吐服务中每 step 节省 <strong>400 µs 以上</strong>。</p>
+<p>Indexer metadata preparation 也被 capture 到 decode graph 中的独立 stream。Batch input 准备好后，它与 main stream 上较早的 model layer 并行运行；后续 forward pass 中 indexer 需要结果时，graph 再同步两个 stream。</p>
+<p><img src="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/framework-attention-metadata.png" alt="跨 KV cache group 共享 attention metadata，并在独立 graph stream 上准备"></p>
+<p><em>图 3：兼容 KV cache group 共享 metadata，并使用两个 batched kernel；indexer metadata preparation 与较早 model layer 并行，indexer 消费结果前通过 graph dependency 同步。</em></p>
+<h3>绑定 CPU Thread，提高 Wide-EP Decode</h3>
+<p>Decode step 越短，host 准备和提交下一个 batch 的时间越少。Wide EP 下，某个 rank 提交稍晚，就可能让其他 rank 在下一次专家交换时等待。我们把每个 rank 的 EngineCore 与 worker 绑定到该 NPU 所在 NUMA node 的专用 CPU pool。让这些 thread 留在同一 pool，可限制 CPU migration，降低 kernel submission jitter；每个 rank 使用独立 pool，也能减少 rank 间 CPU contention。</p>
+<p>在 rank 内部，调度与 kernel launch 同 runtime housekeeping 分离。典型 small-batch 配置中，EngineCore 与 worker 共享 5 个 logical CPU，负责请求调度、batch preparation 与 kernel launch；worker 的 ACL、release、runtime recycle thread 则各自在 pool 外占用一个专用 logical CPU。</p>
+<p><img src="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/framework-wide-ep-cpu-affinity.png" alt="每 rank NUMA-local CPU pool 与独立 housekeeping CPU"></p>
+<p><em>图 4：每个 rank 拥有自己的 CPU pool。展开图展示 small-batch 布局：EngineCore 与 worker 共享 5 个 logical CPU，housekeeping 使用 3 个专用 logical CPU。</em></p>
+<h3>Attention Output Projection 的 Fine-Grained TP</h3>
+<p>Pure-DP decode 会在每个 rank 复制 attention output projection。vLLM Ascend 可以在一小组 DP rank 间切分 projection，同时让每个 rank 继续拥有自己的请求。对于两阶段 DSA projection，<code>wo_a</code> 沿 attention-output group 切分，<code>wo_b</code> 沿对应 input channel 切分，从而减少每张 NPU 需要存储和读取的 projection weight。参见 <a href="https://docs.vllm.ai/projects/ascend/en/latest/user_guide/feature_guide/Fine_grained_TP.html#working-principle">vLLM Ascend Fine-Grained TP 指南</a>。</p>
+<p>All-to-All 把每组 activation 发送给持有相应 weight shard 的 rank。每个 rank 用本地 <code>wo_a</code>、<code>wo_b</code> shard 处理 subgroup 中所有 rank 的 token；Reduce-Scatter 对 partial projection 求和，并把每个 token 的完整输出送回原 rank。DSA 路径使用为 decode graph 固定容量的 exchange buffer。</p>
+<p><img src="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/framework-oproj-fine-grained-tp.png" alt="DSA output projection 的 Fine-Grained TP"></p>
+<p><em>图 5：每个 rank 为两个 batch 计算分配给自己的 attention-output group，再接收属于自身 token 的完整 projection。</em></p>
+<h3>LM Head 的 Fine-Grained TP</h3>
+<p>LM head 把最终 hidden state 映射到 vocabulary logit。vLLM Ascend 可沿 <strong>vocabulary dimension</strong> 在 DP subgroup 内切分 LM-head weight，每个 rank 只存储和读取自己的 vocabulary shard。Runner 把 hidden-state row pad 到固定容量，通过 All-Gather 在 group 内共享；本地 GEMM 用一个 vocabulary shard 为所有收集到的 row 打分；All-to-All 再把 logit shard 送回请求 owner，由 owner 为自己的 row 重组完整 vocabulary logit 并进行 sampling。参见 <a href="https://github.com/vllm-project/vllm-ascend/blob/main/vllm_ascend/ops/vocab_parallel_embedding.py">vLLM Ascend LM-head 实现</a>。</p>
+<p>通过 <code>finegrained_tp_config.lmhead_tensor_parallel_size</code> 配置切分。LM-head TP 支持 eager 与 graph execution，包括独立 MoE serving 和 disaggregated decode，也可以与标准 TP 组合；这时最后一次 TP All-Gather 会为每个 owner 的 row 补全 vocabulary。</p>
+<p><img src="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/framework-lmhead-fine-grained-tp.png" alt="LM head 的 Fine-Grained TP"></p>
+<p><em>图 6：本例中标准 TP 为 1。每个 rank 用自己的 vocabulary shard 为两个 batch 打分，再接收属于自身请求的完整 vocabulary logit。</em></p>
+<h2>深入实现：使用 W4A4 优化 MegaMoE</h2>
+<p>Wide EP sweep 说明了优化 MegaMoE 的价值。即使在 EP64、每 NPU 32 个请求时，target-model MegaMoE 仍占 15.80 ms 平均 decode step 中的 5.06 ms。我们优化 routed path 的三处：MegaMHC 到 dispatch 的交接、两次专家 matrix multiplication 之间的 activation processing，以及把专家输出返回 token owner。</p>
+<h3>从 MegaMHC 直接交给 Routed Expert</h3>
+<p>MegaMHC 把归一化 activation 量化成两路输出。对于 routed expert，它把 packed MXFP4 E2M1 activation 与 scale 直接写入 MegaMoE communication buffer。Dispatch 从 source rank 拉取该表示，gate/up grouped matrix multiplication（GMM1）在 Cube core（AIC）上使用 packed W4 weight 及其 scale，执行 FP4 × FP4。</p>
+<p>Shared expert 在 source rank 本地运行，使用 MXFP8 activation 与独立 scale。这样既保留 A8W8 shared-expert 路径，也让 routed expert 使用 W4A4。</p>
+<h3>融合 GMM1 与 GMM2 之间的工作</h3>
+<p>Vector core（AIV）上的 routed epilogue 会执行 SwiGLU、乘 routing weight，并把结果重新量化为 MXFP4。Down projection（GMM2）直接消费 packed FP4 value 与 E8M0 scale，因此两次 routed matrix multiplication 都使用 FP4 × FP4。Combine 把 routed output 返回 token 的原 rank，再与本地 shared-expert output 相加。</p>
+<p><img src="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/megamoe-a4w4-fused-kernel.png" alt="融合的 MegaMoE routed 与 shared expert 数据路径"></p>
+<p><em>图 7：MegaMHC 为 routed branch 写出 MXFP4，为本地 shared branch 写出 MXFP8；routed epilogue 在 Combine 返回结果前，为 GMM2 打包输入。</em></p>
+<h3>使用 URMA 返回专家输出</h3>
+<p>**URMA（Unified Remote Memory Access）**通过 UnifiedBus 提供 remote memory operation。在 MegaMoE Combine 中，expert rank 从 global memory 读取每个已完成的 GMM2 output tile，并直接写入 token owner 的 receive buffer，绕过 sender 的 Unified Buffer staging copy。Tile 一旦准备好就提交，因此 remote write 可与后续 tile 计算重叠。Operator 负责 completion check 与 buffer reuse。参见 <a href="https://docs.openeuler.org/en/docs/24.03_LTS_SP3/server/releasenotes/key_features.html">openEuler URMA 文档</a>。</p>
+<h3>Data-as-Flag 完成检测</h3>
+<p>Receiving rank 先用保留的 <strong>BF16 sentinel</strong> 初始化每个 receive slot；URMA payload 到达后会覆盖该值。Vector core 在同一次 payload pass 中检查 readiness，并累加已就绪的 expert output。一个 token 的所有 selected expert 都返回后，才提交 routed result，再加上本地 shared-expert output。</p>
+<p>Fast path 通过 double-buffered receive slot 跟踪最多 16 个候选 token，因此某个仍有 route 未完成的 token 可以等待，其他 token 则继续完成。</p>
+<p><img src="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/megamoe-combine-urma-data-as-flag.png" alt="URMA 直接写回与 Data-as-Flag 完成检测"></p>
+<p><em>图 8：每个完成的 expert tile 直接写入目标 slot；token owner 使用 Data-as-Flag 检查到达状态，并在各 token 就绪时归约 expert output。</em></p>
+<h3>等输入规模下的 EP64 Kernel 测量</h3>
+<p>EP64 kernel 基准在相同每 rank batch size 下，以 W4A8 路径为 baseline。MegaMoE 加速比从 batch 128 的 <strong>1.065 倍</strong>增至 batch 1,024 的 <strong>1.276 倍</strong>。</p>
+<iframe src="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/interactive.html?figure=9&lang=zh" title="图 9：MegaMoE W4A4 相对 W4A8 的加速" style="display:block;width:100%;height:530px;border:1px solid #d8dee8;border-radius:12px;background:#fff" loading="lazy" scrolling="no"></iframe>
+
+<p><a href="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/interactive.html?figure=9&lang=zh">单独打开图 9 的本地交互页面</a></p>
+<p><em>图 9：相同每 rank batch size 下，MegaMoE W4A4 kernel 相对 W4A8 baseline（虚线）的加速比。</em></p>
+<h2>Atlas 950 SuperPoD 内部结构</h2>
+<p>Atlas 950 SuperPoD 使用 Ascend 950DT NPU、Kunpeng 950 host processor 和 Huawei UnifiedBus interconnect。每个 compute cabinet 包含 <strong>64 张 Ascend 950DT NPU 与 16 个 host CPU</strong>。参见 <a href="https://www.huawei.com/en/news/2026/3/mwc-superpod-ai">Huawei Atlas 950 SuperPoD 公告</a>和<a href="https://www.hiascend.com/en-sg/hardware/cluster">产品规格</a>。</p>
+<h3>Ascend 950DT 计算与 Memory</h3>
+<table>
+<thead>
+<tr>
+<th>已发布规格</th>
+<th align="right">64-NPU compute cabinet</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Ascend 950DT NPU</td>
+<td align="right">64</td>
+</tr>
+<tr>
+<td>HBM capacity</td>
+<td align="right">每 NPU 96 GB（每柜 64 × 96 GB）</td>
+</tr>
+<tr>
+<td>Peak HBM bandwidth</td>
+<td align="right">每 NPU 4.0 TB/s</td>
+</tr>
+<tr>
+<td>理论 peak FP16 / BF16 compute</td>
+<td align="right">每柜 31.1 PFLOPS</td>
+</tr>
+<tr>
+<td>理论 peak MXFP8 / HiF8 compute</td>
+<td align="right">每柜 58.8 PFLOPS</td>
+</tr>
+<tr>
+<td>理论 peak MXFP4 compute</td>
+<td align="right">每柜 114.1 PFLOPS</td>
+</tr>
+</tbody></table>
+<p>Huawei 以 cabinet 为单位发布 compute peak。FP16/BF16 数值除以 64 后约为每 NPU <strong>486 TFLOPS</strong>。</p>
+<p>第三代 Da Vinci AI Core 将用于 matrix multiplication 的 Cube core 与用于 activation、scaling、quantization 等操作的 Vector core 结合起来。直接数据交换和共享片上 memory 可减少两种 core 之间传递中间结果的数据搬运。Cube core 原生支持 MXFP8 与 MXFP4。在上面的 MegaMoE 路径中，Cube core 执行两次专家 matrix multiplication，Vector core 执行融合的 SwiGLU、routing weight 和 requantization epilogue；packed MXFP4 直接馈入第二次 matrix multiplication。</p>
+<h3>64-NPU Cabinet 内的 UnifiedBus</h3>
+<p>每张 Ascend 950DT NPU 通过 I/O die 暴露 15 条 112 GB/s link，用于高速 NPU-to-NPU interconnect，单 NPU 双向 UnifiedBus bandwidth 最高 <strong>1.68 TB/s</strong>。在 64-NPU compute cabinet 中，每个 blade 上的 8 张 NPU 使用直接 full-mesh link，可直接访问其余 7 张；8 个 blade 之间通过 <strong>Clos switching</strong> 互联。</p>
+<p><img src="assets/2026-12-14-atlas-950-superpod-deepseek-v41-flash/atlas-950-superpod-hardware.png" alt="Atlas 950 SuperPoD compute cabinet 与 UnifiedBus 拓扑"></p>
+<p><em>图 10：Atlas 950 SuperPoD cabinet 架构与 UnifiedBus 拓扑。</em></p>
+<p>更宽 EP 同时改变专家放置和通信。EP64 时，每个 rank 持有 7 个物理专家，routed activation 被 dispatch 到拥有 selected expert 的 rank；专家 matrix multiplication 完成后，Combine 把输出送回原 rank。Cabinet 内 fabric 同时提供直接与 switched path。EP64 结果反映的是 dispatch/combine 通信开销与每 rank 专家更少带来的计算节省之间的净平衡。</p>
+<h2>展望</h2>
+<p>感谢 DeepSeek 开源并分享 DeepSeek‑V4.1‑Flash 及其优化 kernel，为本工作奠定基础；也感谢其发布 DeepInfer 与性能结果，为我们提供了有价值的学习和比较基准。</p>
+<p>下一步，我们将继续从 system level 优化不同工作负载的性能，包括 kernel 与 scheduling。</p>
+<hr>
+<p>英文原文：<a href="https://vllm.ai/blog/2026-12-14-atlas-950-superpod-deepseek-v41-flash">Serving DeepSeek-V4.1-Flash on Atlas 950 SuperPoD with vLLM Ascend</a></p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
