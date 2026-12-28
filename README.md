@@ -14,6 +14,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 
 ## 文章
 
+- [DeepSeek-V4.1-Flash 在 NVIDIA GPU 与 Atlas 950 之间实现零不匹配](2026-12-15-zero-mismatch-gpu-atlas950-deepseek-v41-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-15-zero-mismatch-gpu-atlas950-deepseek-v41)）
 - [使用 vLLM Ascend 在 Atlas 950 SuperPoD 上服务 DeepSeek-V4.1-Flash](2026-12-14-atlas-950-superpod-deepseek-v41-flash-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-14-atlas-950-superpod-deepseek-v41-flash)）
 - [拆分、共享、压缩：vLLM Attention Backend 如何在 AMD Radeon 上读取 KV Cache](2026-12-14-radeon-attention-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-14-radeon-attention)）
 - [Cov-EPLB：面向 vLLM MoE 服务的协方差感知专家负载均衡](2026-12-12-cov-eplb-expert-load-balancing-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-12-cov-eplb-expert-load-balancing)）

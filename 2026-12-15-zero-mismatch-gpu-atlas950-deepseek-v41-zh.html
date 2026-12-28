@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="DeepSeek-V4.1-Flash 在 NVIDIA GPU 与 Atlas 950 之间实现零不匹配">
+  <title>DeepSeek-V4.1-Flash 在 NVIDIA GPU 与 Atlas 950 之间实现零不匹配</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>DeepSeek-V4.1-Flash 在 NVIDIA GPU 与 Atlas 950 之间实现零不匹配</h1>
+        <p class="original-title">Zero Mismatch Across NVIDIA GPUs and Atlas 950 on DeepSeek-V4.1-Flash</p>
+        <div class="meta">
+          <span>作者：Rong Liu（Huawei）、XiaoXin Wang（Huawei）、YongQiang Ma（Huawei）、Ao Shen（vLLM 团队）</span>
+          <span>发布日期：2026-12-15</span>
+          <a href="https://vllm.ai/blog/2026-12-15-zero-mismatch-gpu-atlas950-deepseek-v41">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 15 日</p>
+<p><img src="assets/2026-12-15-zero-mismatch-gpu-atlas950-deepseek-v41/hero.png" alt="DeepSeek-V4.1-Flash 跨 NVIDIA GPU 与 Atlas 950 的零不匹配强化学习"></p>
+<p>在《<a href="https://vllm.ai/blog/2026-11-06-zero-mismatch-async-rl">零不匹配与简单异步强化学习</a>》中，REINFORCE Zero 作者指出，强化学习（RL）中 rollout 与 learner 的差距可以分成两种现象：weight lag，以及 kernel mismatch。前者在普通 importance sampling 下平滑且行为良好；后者即使权重完全相同，也会产生尖峰式数值漂移。消除 kernel mismatch，让 rollout 与 learner 的训练 forward 在 bitwise 层面完全一致，可在单一供应商的 NVIDIA GPU 与 AMD MI355X stack 上实现简单、稳定的 RL。</p>
+<p>如果同一个 RL loop 中，rollout 和 training 分别运行在不同供应商的 silicon 上，会发生什么？</p>
+<p>本文把 bitwise-identical train-inference alignment 扩展到 DeepSeek‑V4.1‑Flash‑1017 的跨供应商硬件：autoregressive rollout 运行在 4× NVIDIA GPU 上的 vLLM 0.31.0；完整 40 层 GRPO LoRA training 则运行在 8× Atlas 950 NPU 上的独立 pure-PyTorch trainer（<code>torch 2.10.0+cpu</code> + <code>torch_npu 2.10.0.post7</code>）。</p>
+<blockquote>
+<p><strong>零不匹配保证的范围。</strong> 我们直接比较 NVIDIA GPU vLLM rollout engine 与 Atlas 950 独立 pure-PyTorch GRPO trainer 的 40 层 forward pass，在 sampled token 上建立 raw model log-probability 的严格 FP32 bitwise identity。每个 RL step、<code>optimizer.step()</code> 之前，全部 sampled token 都满足 <code>train_new_lp == rollout_lp</code> 的精确 IEEE‑754 FP32 bit pattern：<code>train_vs_rollout_bit_diffs = 0</code>，更新前 raw-policy ratio 精确为 <code>1.0</code>，<code>clip_frac = 0.0</code>。Backward gradient 覆盖全部 40 个 Transformer layer（0–39，共 160 个 LoRA pair），通过单 NPU、反向层序的 native-BF16 Jacobian recomputation 完成：head → Layer 39 → … → Layer 0。</p>
+</blockquote>
+<h2>要点速览</h2>
+<ul>
+<li><strong>跨 NVIDIA GPU 与 Atlas 950 的 packed FP4/FP8 canonical operator。</strong> DeepSeek‑V4.1‑Flash‑1017 的 FP4‑E2M1 routed expert、FP8‑E4M3FN dense weight、UE8M0 scale 和 POSIX mmap Engram table 始终保持 packed。Gate 1 的 20/20 个 canonical operator SHA‑256 digest、Gate 2 的 40/40 层 hidden-state 16-hex SHA‑256 prefix，以及 full-vocabulary FP32 logit/log-probability 完整 SHA‑256 digest 均在 4× NVIDIA GPU 与 8× Atlas 950 NPU 间一致；两边 prefill 与 decode mismatch 都为 0。</li>
+<li><strong>跨 live weight update 的完整 40 层 pure-PyTorch GRPO alignment。</strong> 两个同步 GSM8K GRPO step 共验证 3,466 个 response token；Atlas 950 trainer 的 40 层 forward 在 3,466/3,466 个 token 上与 GPU vLLM rollout 完全一致。所有指标均为 0：<code>logp_max_abs_diff</code>、<code>rollout_probs_diff_max</code>、<code>train_pre_update_ratio_max_abs_err</code>、Schulman <code>ppo_kl</code>。Step 0 更新并同步全部 40 层 LoRA 后，Step 1 的 1,926 个 token 仍全部一致；40/40 层两步都有非零 gradient。</li>
+<li><strong>单次 forward 与 memory-efficient 完整 40 层 backward。</strong> Canonical 40 层 forward 直接在 pure-PyTorch trainer 内单次执行；host CPU activation checkpointing 与逐层反向 recomputation，使全部 40 层 LoRA training 能装入单个 8× Atlas 950 节点。</li>
+<li><strong>代码与证据。</strong> Packed FP4/FP8 canonical operator、out-of-tree vLLM GPU rollout plugin、Atlas 950 pure-PyTorch 完整 40 层 GRPO trainer、CPU unit test 和审计过的 parity manifest，均位于 <a href="https://github.com/vllm-project/zero-mismatch-rl/pull/15"><code>vllm-project/zero-mismatch-rl#15</code></a>（<code>ce82da94</code>）。</li>
+</ul>
+<h2>1. 为什么异构 Silicon 会破坏零不匹配 RL？</h2>
+<p>把 NVIDIA GPU 用于 autoregressive rollout、Atlas 950 NPU 用于 RL training 的异构 post-training 部署，即使采用同步 RL、weight lag 为零，也会引入跨 ISA 数值漂移。</p>
+<p>即便在单一供应商内部，要达到 <code>logp diff = 0</code>，也必须消除 batch-size variance、prefill/decode kernel 分支和非确定性的 parallel reduction。跨越 CUDA / PTX / NVIDIA Tensor Core（BF16/FP8/INT8）与 CANN / BiSheng / Da Vinci Cube &amp; Vector Core 后，还会新增五类分歧：</p>
+<ol>
+<li><strong>Matrix-multiply 累加顺序与内部 rounding。</strong> NVIDIA Tensor Core 与 Da Vinci Cube unit 对 K-reduction 的 tiling 不同，中间 floating-point accumulator 顺序也不同。</li>
+<li><strong>供应商 transcendental 与 reciprocal 实现。</strong> CUDA 与 CANN 的 <code>exp</code>、<code>log</code>、<code>rsqrt</code>、<code>sqrt</code>、<code>div</code>、<code>sigmoid</code> 并不 bit-identical；细小差异会在深层量化 MoE 与 20-step Sinkhorn 中放大。</li>
+<li><strong>隐式 FMA contraction。</strong> 不同 toolchain 可能生成 fused multiply-add，或分别 rounding 的 multiply 与 add，bit pattern 因而不同。</li>
+<li><strong>Prefill/decode 与 ragged-batching 分支。</strong> Attention、sparse indexing、MoE dispatch kernel 往往会随 sequence length 或 batch size 改变 reduction order。</li>
+<li><strong>硬件专用的量化 weight repacking。</strong> Serving stack 会把 FP8/FP4 weight 重排为供应商专用 layout，并使用 backend-dependent online activation quantization。</li>
+</ol>
+<p>DeepSeek‑V4.1‑Flash‑1017 在异构层类型中同时触发上述五项：40 个 backbone layer（<code>hidden_size = 5,120</code>）；每层 384 个 FP4‑E2M1 routed expert（top‑6、sqrtsoftplus gating、<code>swiglu_limit = 10.0</code>）；使用 UE8M0 scale 的 FP8‑E4M3FN dense attention 与 shared expert；Hyper-Connections（<code>hc_mult = 4</code>、20 次 Sinkhorn iteration）；三种 KV compression regime（Layer 0–1 的 window-only <code>compress_ratio = 0</code>，Layer 2–19 为 2，Layer 20–39 为 1）；两级 sparse attention indexing（<code>index_topk = 512</code>、<code>candidate_source_layer_id = 20</code>、8 个 <code>index_source_layer_id</code>）；以及 Layer 1、14 的 off-HBM Engram N-gram embedding table。</p>
+<h2>2. 共享数值契约与异构 RL Loop</h2>
+<p>为了消除 NVIDIA GPU rollout 与 Atlas 950 pure-PyTorch 40 层 GRPO training forward 之间的跨供应商 mismatch，两边都执行完全相同的 canonical operator contract，同时把 8× Atlas 950 NPU 上完整 40 层 backward 的 memory 控制在合理范围内。</p>
+<p><img src="assets/2026-12-15-zero-mismatch-gpu-atlas950-deepseek-v41/architecture.svg" alt="跨供应商 DeepSeek-V4.1-Flash RL loop"></p>
+<p><em>图 1：NVIDIA GPU 运行 vLLM 0.31.0 rollout（<code>rollout_lp</code>），Atlas 950 运行独立 pure-PyTorch 完整 40 层 GRPO LoRA trainer（<code>train_new_lp</code>）。每次 <code>optimizer.step()</code> 前，直接断言两者 FP32 bitwise identity；随后在单 NPU 上按 L39 → L0 的顺序执行完整 40 层 backward。</em></p>
+<p>这套契约由四部分组成。</p>
+<h3>三切片 Ozaki-I GEMM：Exact INT8 × INT8 → INT32</h3>
+<p>不同供应商的 floating-point matrix engine 会产生分歧；而在不超过 INT32 accumulator 范围时，精确的 INT8 × INT8 → INT32 matrix multiplication 具有结合性，可在 NVIDIA <code>torch._int_mm</code> 与 Atlas 950 <code>torch_npu.npu_quant_matmul(..., output_dtype=torch.int32)</code> 间保持 bit-identical。</p>
+<p>每个 operand 先对齐到行或列专属的最大 exponent，再拆成三个带符号 7-bit magnitude slice（<code>[-127, 127]</code>，合计表示 21 个对齐 magnitude bit）。选定的 triangular INT8 partial product 在 INT32 中累加，再由两边按固定 FP32 addition order 重建。</p>
+<p>这是一份可复现的跨架构数值契约，并不等同于理想 FP32 dot product 的精确复现。三切片表示的 dynamic range 有限；同一行 exponent 跨度过大时会截断低位，固定顺序 FP32 reconstruction 仍有 rounding。Per-row scaling 消除了一项主要 batch dependence，target operator 与端到端路径的 batch invariance 另行验证。</p>
+<h3>显式有序 Nonlinear Primitive 与固定 Reduction Tree</h3>
+<p><code>rcp</code>、<code>rsqrt</code>、<code>sqrt</code>、<code>exp2</code>、<code>exp</code>、<code>log</code>、<code>sigmoid</code>、<code>silu</code>、<code>softplus</code>、<code>rmsnorm_xarch</code>、<code>log_softmax_xarch</code> 以及 20-step Hyper-Connections Sinkhorn，都以显式排序的 IEEE‑754 arithmetic 和 bit operation 实现，避免依赖供应商 transcendental library。固定 pairwise reduction tree（<code>tree_sum</code>、<code>tree_max</code>）与 <code>+0.0</code> zero canonicalization 消除了跨架构和 batch shape 的 reduction-order variance。</p>
+<h3>单次 Canonical 40 层 Forward + 单 NPU 反向 Backward</h3>
+<p>Atlas 950 上的 <code>DSV41Full40LayerGRPOTrainer</code> 直接运行在 PyTorch + <code>torch_npu</code>：</p>
+<ul>
+<li><strong>Canonical 40 层 forward：</strong><code>torch.no_grad()</code>、<code>micro_batch = 8</code>。把 40 层、160 个 LoRA pair 的 live FP32 parameter 通过 CPU BF16 cast 同步进每个 <code>XArchLayer</code>，与导出的 safetensors bit-for-bit 一致；随后执行完全相同的 ragged-batched packed-FP4/FP8 canonical forward：embedding → Layer 0..39 → final RMSNorm → pre-packed Ozaki-I <code>lm_head</code> → <code>log_softmax_xarch</code>。每层 input activation（<code>h_in</code>、<code>pre_mix_in</code>）以及去重后的 source-layer sparse context（<code>compress_kv</code>、<code>topk_idxs_raw</code>）被 offload 到 host CPU RAM，每个 micro-batch 约 2 GB；saved activation 不在 NPU HBM 中持久占用。</li>
+<li>**显式反向单 NPU backward：**先计算 GRPO clipped surrogate gradient <code>dLoss/d(train_new_lp)</code>，再在 <code>npu:7</code> 上以 128-token chunk 执行 analytical softmax + lm_head backward。随后按 39 → 0 逐层处理：每层前调用 <code>torch.npu.set_device(layer.device)</code>，一次只为一条 trajectory recompute 该层可微的 native-BF16 Jacobian。它覆盖 window-only attention、两种 compressed sparse attention、Layer 1/14 的 differentiable Engram gating，以及 compact <code>_FrozenFP4Linear</code> / <code>_FrozenFP8Linear</code> weight reference。每次 <code>torch.autograd.grad</code> 都只在拥有该层的单 NPU 上执行，使 device activation memory 始终限制为一层、一条 trajectory。</li>
+<li>**Per-device FP32 AdamW：**汇总 40 层 global gradient norm 并按 0.5 clipping 后，每张 NPU 对自己持有的 5 层运行 <code>torch.optim.AdamW(..., foreach=False)</code>。它在数学上等价于全局 AdamW，不需要跨 NPU optimizer operation。随后导出全部 160 个 LoRA pair，生成 9.90 MB BF16 safetensors，供 GPU rollout cluster hot-reload。</li>
+</ul>
+<h3>统一 Parity 指标</h3>
+<p>在 stochastic sampling（temperature 0.7、top‑p 0.95）下比较 raw model log-probability，并报告：不相等 FP32 bit pattern 数 <code>bit_diffs</code>、<code>logp_max_abs_diff</code>、<code>rollout_probs_diff_max</code>、非负 Schulman <code>ppo_kl = mean(exp(Δ) - Δ - 1)</code>、更新前 ratio 最大误差 <code>max |exp(train_new_lp - rollout_lp) - 1.0|</code>、更新前 clip fraction，以及 40 层 gradient coverage。</p>
+<h2>3. Native Quantized Packed FP4/FP8 执行与集成</h2>
+<h3>实验设置</h3>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>配置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>模型与 checkpoint</td>
+<td>DeepSeek‑V4.1‑Flash‑1017，native quantized packed format：FP4 routed expert、FP8 dense、UE8M0 scale、mmap Engram；两集群 sampled base-weight fingerprint 均为 <code>8a5fbdd58c580455…</code></td>
+</tr>
+<tr>
+<td>Rollout cluster</td>
+<td>4× NVIDIA GPU（CUDA），vLLM 0.31.0，<code>keep_raw_for_training=False</code></td>
+</tr>
+<tr>
+<td>Training cluster</td>
+<td>8× Atlas 950 NPU（每张 96 GB HBM），独立 pure PyTorch（<code>torch 2.10.0+cpu</code> + <code>torch_npu 2.10.0.post7</code>），<code>keep_raw_for_training=True</code></td>
+</tr>
+<tr>
+<td>完整 40 层 LoRA</td>
+<td>Layer 0..39，每层 4 个 target（<code>wq_a</code>、<code>wkv</code>、<code>wo_b</code>、<code>gate</code>），rank 4、alpha 16、scale 4.0；160 个 LoRA pair，4,935,680 个可训练 FP32 parameter；<code>train_micro_batch=8</code>；单 NPU 反向 backward；per-device FP32 AdamW；导出 adapter 9,900,176 byte</td>
+</tr>
+<tr>
+<td>Dataset 与 batch</td>
+<td>GSM8K <code>train.jsonl</code>，<code>B=16</code>（4 prompt × 4 completion），<code>max_new_tokens=2,048</code> ceiling，<code>max_model_len=4,096</code>，temperature 0.7、top‑p 0.95，比较 raw model log-probability</td>
+</tr>
+<tr>
+<td>Transport</td>
+<td>跨独立集群网络的 atomic file-based SHA‑256 relay</td>
+</tr>
+</tbody></table>
+<h3>3.1 保持 FP4 与 FP8 Weight 的 Packed 形式</h3>
+<p>若把 40 层、每层 384 个 FP4 routed expert 全部解压为 BF16，memory 会远超 4-GPU rollout node 容量。因此 rollout 与 training forward 都直接在 packed <code>uint8</code> FP4/FP8 weight 和 <code>uint8</code> UE8M0 scale 上执行。</p>
+<p><strong>保持 significand 的 decoding。</strong> 对有限 FP4‑E2M1（1 个 mantissa bit）与 FP8‑E4M3FN（3 个 mantissa bit）值，乘以 2 的幂 UE8M0 scale <code>2^(e-127)</code> 只移动 exponent，保留 significand。只要 scaled value 落在 BF16 可精确表示范围内，并排除 overflow、underflow、异常 encoding，dequantization 不引入额外 rounding。这只适用于 stored quantized weight 的 decoding，并不会消除 model quantization error 或后续 Ozaki-I GEMM approximation error。</p>
+<p><strong>Off-HBM mmap Engram table。</strong> Layer 1、14 的 FP8+UE8M0 Engram table 通过 POSIX <code>mmap</code> 直接映射 checkpoint shard，不加载到 device HBM。Deterministic CPU <code>int64</code> N-gram hashing（<code>NgramHashState</code>）在 x86_64 与 aarch64 上 bit-identical；每个 batch 只 gather active token row，再传输给 accelerator。Layer 1、14 backward 时，token-only <code>engram.wkv</code> projection 在 <code>torch.no_grad()</code> 下执行，而 signed-square-root gating residual 仍可对 hidden state <code>h</code> 求导。</p>
+<p><strong>Training-only compact raw FP8 retention。</strong> GPU rollout（<code>keep_raw_for_training=False</code>）只保留 dense FP8 weight 预打包的 Ozaki-I INT8 slice。Atlas 950 training（<code>True</code>）还保留 compact <code>uint8</code> FP8 weight 和 UE8M0 scale，每张 NPU 5 层约 2.0 GB，以及 <code>ffn.gate.weight</code>；这样 <code>_FrozenFP8Linear</code> 可按需 recompute BF16 backward matmul，无需 materialize 完整 BF16 model copy。</p>
+<h3>3.2 非侵入式 Rollout Plugin 与保持 Parity 的优化</h3>
+<p>NVIDIA GPU cluster 上，vLLM 0.31.0 通过 <code>ModelRegistry.register_model(&quot;DeepseekV41ForCausalLM&quot;, ...)</code> 非侵入式加载 <code>XArchDeepseekV41ForCausalLM</code>，并把 log-probability 计算路由到 canonical <code>log_softmax_xarch</code>（patch <code>Sampler.compute_logprobs</code>），无需修改 core <code>vllm/</code> 源文件。Atlas 950 上的 <code>dsv41_950_pytorch_trainer_daemon.py</code> 则运行独立 pure PyTorch。</p>
+<p>以下四项优化在 parity gate 中保持跨供应商 mismatch 为 0，同时让 batched rollout 与完整 40 层 canonical-forward training 可行：</p>
+<ol>
+<li><strong>预打包 dense 与 lm_head Ozaki-I weight。</strong> Dense projection、shared expert、gate、compressor、indexer、<code>engram.wkv</code> 和 <code>129,280 × 5,120</code> 的 <code>lm_head</code> 在模型加载时一次性打包为 INT8 slice。</li>
+<li><strong>NVIDIA GPU 上 zero-FMA CUDA Triton Ozaki-I 与 fused FP4-to-Ozaki kernel。</strong> Inline PTX <code>add.rn.f32</code> / <code>mul.rn.f32</code> 禁用 FMA contraction，使 Triton 与 PyTorch/NPU rounding bit-for-bit 一致；<code>_fp4_to_ozaki3_bcat_t_kernel</code> 把 packed FP4+UE8M0 decoding 直接融合进连续 Ozaki-I slice，不 materialize 中间 BF16 weight matrix。</li>
+<li><strong>Rollout 与 training forward 的 ragged batching。</strong> Scheduler step 中 active request 被打包为一个 <code>[1, T, ...]</code> token stream，供 dense、Hyper-Connections、Engram、MoE、lm_head pass 使用；同时隔离每请求 KV、compressor、indexer 和 Engram hash state。NVIDIA GPU decode 的 <code>B=16</code>，Atlas 950 training prefill 的 <code>micro_batch=8</code>。</li>
+<li><strong>Vectorized sparse attention。</strong> <code>sparse_attn_xarch</code> 用 batched Ozaki-I <code>Q @ K^T</code> GEMM 替代逐 token Python loop，每次处理 4 个 query position，并跨 chunk 复用 pre-packed KV weight；valid window 与 compressed index 采用 deterministic、无 tie 的左对齐。固定 tree layout 下，对 <code>+0.0</code> canonicalized value 做 pairwise <code>tree_sum</code> 不受尾部 <code>+0.0</code> padding 影响，因此 chunked vectorized <code>tree_sum(probs * V)</code> 在所测配置中保持 prefill/decode parity。</li>
+</ol>
+<h2>4. 渐进式 Verification Gate 与完整 40 层 Pure-PyTorch GRPO 结果</h2>
+<p>我们用三个 gate 逐步验证跨供应商 bitwise identity；12 个本地运行 artifact 的 SHA‑256 均记录在 <code>manifest.json</code>。</p>
+<ul>
+<li><strong>Gate 1：20/20 个 Packed FP4/FP8 Operator。</strong> <code>dequant_fp8</code>、<code>act_quant_fp8</code>、<code>linear_fp8</code>、<code>dequant_fp4</code>、<code>linear_fp4</code>、<code>fp4_act_e8m0</code>、<code>fp4_act_e4m3</code>、<code>rmsnorm_1e20</code>、<code>softplus</code>、<code>sqrtsoftplus</code>、<code>silu</code>、<code>sigmoid</code>、<code>log_softmax</code>、<code>hc_mixes</code>、<code>hc_pre</code>、<code>hc_post</code>、<code>hc_comb</code>、<code>rope_fwd</code>、<code>rope_inv</code>、<code>sparse_attn</code> 的 SHA‑256 digest 在 NVIDIA GPU 与 Atlas 950 间全部一致；最终测试位置的 sparse-attention prefill/decode diff 为 0。</li>
+<li><strong>Gate 2：完整 40 层 parity。</strong> 40 层 hidden-state 的 16-hex SHA‑256 prefix 全部一致；full-vocabulary FP32 logit（<code>91e657d1…</code>）和 log-probability（<code>08465fa2…</code>）的完整 SHA‑256 digest 一致；两集群 prefill/decode mismatch 均为 0。</li>
+<li><strong>Native fidelity 限制。</strong> 在 8-token greedy GSM8K smoke test（<code> Natalia sold 48/2 =</code>）中，canonical forward 复现 native GPU vLLM 的 8/8 个 token ID，但底层 log-probability 不同，例如 token 6 为 −0.380581 对 −0.081684，<code>|Δ|=0.298897</code>。这只证明 greedy-token agreement，不证明 native log-probability fidelity。</li>
+<li><strong>Gate 3：端到端两步完整 40 层 GRPO。</strong> <code>B=16</code>、<code>max_new_tokens=2,048</code>、<code>max_model_len=4,096</code>；4× NVIDIA GPU 使用 vLLM 0.31.0 ragged decode，8× Atlas 950 使用 pure-PyTorch <code>micro_batch=8</code> prefill 与全部 40 层 LoRA。两个 synchronous GRPO step 使用 4 prompt × 4 completion；32 个 completion 全部以 <code>stop</code> 自然结束，长度 44–166 token，平均约 108.3。</li>
+</ul>
+<h3>表 1：Gate 3 Train-Inference Bitwise Parity</h3>
+<table>
+<thead>
+<tr>
+<th>RL step</th>
+<th align="right">Token</th>
+<th>长度 min / mean / max</th>
+<th align="right">Train forward vs rollout mismatch</th>
+<th align="right">更新前 ratio 误差</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Step 0（LoRA contribution = 0）</td>
+<td align="right">1,540</td>
+<td>44 / 96.2 / 166</td>
+<td align="right">0</td>
+<td align="right">0.0</td>
+</tr>
+<tr>
+<td>Step 1（同步 40 层 LoRA 后）</td>
+<td align="right">1,926</td>
+<td>60 / 120.4 / 166</td>
+<td align="right">0</td>
+<td align="right">0.0</td>
+</tr>
+<tr>
+<td>合计（32 个 response）</td>
+<td align="right">3,466</td>
+<td>44 / 108.3 / 166</td>
+<td align="right">0 / 3,466</td>
+<td align="right">0.0</td>
+</tr>
+</tbody></table>
+<p>两步中，<code>logp_max_abs_diff = 0.0</code>、<code>rollout_probs_diff_max = 0.0</code>、Schulman <code>ppo_kl = 0.0</code>、<code>train_pre_update_clip_frac = 0.0</code>。</p>
+<h3>表 2：全部 40 层 LoRA 的 Live Update 与 Weight Synchronization</h3>
+<table>
+<thead>
+<tr>
+<th>RL step</th>
+<th>Active weight fingerprint（前 → 后）</th>
+<th align="right">Active LoRA layer</th>
+<th align="right">Atlas 950 grad norm</th>
+<th align="right">Atlas 950 LoRA B L2</th>
+<th>Train-batch accuracy / reward*</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Step 0</td>
+<td><code>943da167… → 694b2b3d…</code></td>
+<td align="right">40 / 40</td>
+<td align="right">0.032057</td>
+<td align="right">0.159532</td>
+<td>75.00% / 0.8125</td>
+</tr>
+<tr>
+<td>Step 1</td>
+<td><code>694b2b3d… → f0dea2df…</code>†</td>
+<td align="right">40 / 40</td>
+<td align="right">0.038114</td>
+<td align="right">0.246715</td>
+<td>100.00% / 1.1000</td>
+</tr>
+</tbody></table>
+<p>* 两步采样了不同 GSM8K training prompt；accuracy 只确认 trajectory 有效，并不构成统计显著的学习收益。† Step 1 rollout 与 training 使用 Step 0 生成并通过 9.90 MB、160-pair LoRA adapter 同步到 GPU vLLM 的 40 层更新后策略 <code>694b2b3d…</code>；Step 1 后状态 <code>f0dea2df…</code> 在本次两步实验中没有后续 rollout。</p>
+<p>两步中全部 40 层都记录到非零 gradient norm 并更新 <code>lora_B</code>，包括 window-only <code>layer_00</code>、Engram <code>layer_01</code>/<code>layer_14</code>、candidate-source <code>layer_20</code> 和 <code>layer_39</code>。</p>
+<h2>5. 已知限制与后续工作</h2>
+<p>本 prototype 的目标是证明严格跨供应商 bitwise log-probability alignment，而非最大化端到端 training throughput。生产部署仍有四项限制：</p>
+<ol>
+<li><strong>Straight-through native-BF16 backward Jacobian。</strong> Forward 达到精确零 mismatch，但 backward recompute native-BF16 Jacobian，而不是对 Ozaki-I integer slicing 完整求导。长周期 RL gradient fidelity 与 fully differentiable canonical backward operator 的对比仍待研究。</li>
+<li><strong>Ozaki-I 与 FP4 dequantization 的 NPU kernel fusion。</strong> GPU rollout 使用 zero-FMA CUDA Triton Ozaki-I reconstruction 与 fused FP4-to-Ozaki slicing；Atlas 950 当前仍以 eager PyTorch 执行 FP4 dequantization 和 Ozaki slicing。移植到 NPU Triton 或 fused CANN kernel 是首要性能目标。</li>
+<li><strong>独立 pure-PyTorch LoRA trainer 与 full-parameter distributed RL framework。</strong> 本实验在 packed FP4/FP8 base weight 不变的情况下训练 40 层 rank‑4 LoRA，共 4,935,680 个参数。把 canonical operator library 集成到由 verl 编排的 MindSpeed / Megatron-LM 等 full-parameter distributed trainer，并每 step 导出 quantized weight，仍待完成。</li>
+<li><strong>同步两步 horizon 与跨集群 relay。</strong> GPU 与 Atlas 950 集群位于不同网络，trajectory 和 9.90 MB LoRA checkpoint 通过 atomic file-based SHA‑256 relay 传输。Colocated heterogeneous cluster 可评估直接 RDMA 或 collective bridge；更长 multi-step 运行和 REINFORCE Zero 式 async lag‑N RL pipeline 也有待验证。</li>
+</ol>
+<h2>附录</h2>
+<h3>A. 指标定义</h3>
+<ul>
+<li>**<code>bit_diffs</code>：**sampled token 的 raw model log-probability 中，Atlas 950 trainer forward 与 GPU vLLM rollout 的 IEEE‑754 <code>uint32</code> bit pattern 不相等的 value 数；不是每个 value 内部不同 bit 的总数。</li>
+<li>**<code>ppo_kl</code>：**使用非负 Schulman estimator <code>mean(exp(Δ) - Δ - 1)</code>，其中 <code>Δ = logp_train - logp_rollout</code>。</li>
+<li><strong><code>train_pre_update_ratio_max_abs_err</code> 与 <code>train_pre_update_clip_frac</code>：</strong><code>optimizer.step()</code> 前，全部 sampled token 上 <code>|exp(logp_train - logp_rollout) - 1.0|</code> 的最大值，以及超过 <code>clip_eps=0.2</code> 的 token 比例。Step 0、1 均精确为 0.0。</li>
+<li>**Raw model log-probability 与 sampling distribution：**ratio 与 parity metric 使用 temperature scaling、top‑p filtering 之前的 raw model log-probability，衡量 GRPO objective 所用 model score 的数值一致性，而非变换后的随机 sampling distribution 完全相同。</li>
+</ul>
+<h3>B. 全深度 40 层 Gradient Coverage</h3>
+<p>下表给出 DeepSeek‑V4.1‑Flash‑1017 每种不同架构层在 clipping 前的代表性 LoRA L2 gradient norm；两步都是 40/40 层非零。</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>架构角色</th>
+<th align="right">Step 0 grad norm</th>
+<th align="right">Step 1 grad norm</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>layer_00</code></td>
+<td>Window-only attention（<code>compress_ratio=0</code>）</td>
+<td align="right">0.001726</td>
+<td align="right">0.001782</td>
+</tr>
+<tr>
+<td><code>layer_01</code></td>
+<td>Window-only + Engram N-gram table</td>
+<td align="right">0.002355</td>
+<td align="right">0.002112</td>
+</tr>
+<tr>
+<td><code>layer_14</code></td>
+<td>2:1 compressed KV + index source + Engram</td>
+<td align="right">0.006749</td>
+<td align="right">0.008987</td>
+</tr>
+<tr>
+<td><code>layer_20</code></td>
+<td>1:1 compressed KV + candidate-block source</td>
+<td align="right">0.008092</td>
+<td align="right">0.009034</td>
+</tr>
+<tr>
+<td><code>layer_39</code></td>
+<td>Final Transformer block，位于 RMSNorm + head 之前</td>
+<td align="right">0.004920</td>
+<td align="right">0.006043</td>
+</tr>
+</tbody></table>
+<h2>参考资料</h2>
+<ul>
+<li><a href="https://vllm.ai/blog/2026-11-06-zero-mismatch-async-rl">Zero Mismatch, Simple Async RL: REINFORCE Zero, DeepSeek‑V4.1 and Kimi K3.1</a></li>
+<li><a href="https://github.com/vllm-project/zero-mismatch-rl">vllm-project/zero-mismatch-rl</a></li>
+<li><a href="https://github.com/vllm-project/vllm">vllm-project/vllm</a></li>
+</ul>
+<hr>
+<p>英文原文：<a href="https://vllm.ai/blog/2026-12-15-zero-mismatch-gpu-atlas950-deepseek-v41">Zero Mismatch Across NVIDIA GPUs and Atlas 950 on DeepSeek‑V4.1‑Flash</a></p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
