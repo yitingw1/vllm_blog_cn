@@ -14,6 +14,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 
 ## 文章
 
+- [在 AMD Instinct MI355X 上使用 vLLM 多节点 P/D 分离推理扩展 Kimi K3.1 Pro](2026-12-16-kimi-k31-pro-di-mi355x-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-16-kimi-k31-pro-di-mi355x)）
 - [当 Trace 把问题归咎于 All-Reduce：用物理上界核验 vLLM Profiler](2026-12-15-when-the-trace-blamed-all-reduce-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-15-when-the-trace-blamed-all-reduce)）
 - [DeepSeek-V4.1-Flash 在 NVIDIA GPU 与 Atlas 950 之间实现零不匹配](2026-12-15-zero-mismatch-gpu-atlas950-deepseek-v41-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-15-zero-mismatch-gpu-atlas950-deepseek-v41)）
 - [使用 vLLM Ascend 在 Atlas 950 SuperPoD 上服务 DeepSeek-V4.1-Flash](2026-12-14-atlas-950-superpod-deepseek-v41-flash-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-14-atlas-950-superpod-deepseek-v41-flash)）

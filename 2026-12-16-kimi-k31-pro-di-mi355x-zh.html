@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在 AMD Instinct MI355X 上使用 vLLM 多节点 P/D 分离推理扩展 Kimi K3.1 Pro">
+  <title>在 AMD Instinct MI355X 上使用 vLLM 多节点 P/D 分离推理扩展 Kimi K3.1 Pro</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>在 AMD Instinct MI355X 上使用 vLLM 多节点 P/D 分离推理扩展 Kimi K3.1 Pro</h1>
+        <p class="original-title">Scaling Kimi K3.1 Pro on AMD Instinct MI355X with Multi-Node Disaggregated Inference in vLLM</p>
+        <div class="meta">
+          <span>作者：AMD、Inferact 与 vLLM 团队</span>
+          <span>发布日期：2026-12-16</span>
+          <a href="https://vllm.ai/blog/2026-12-16-kimi-k31-pro-di-mi355x">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>2026 年 12 月 16 日</p>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/hero.png" alt="Kimi K3.1 Pro 在 AMD Instinct MI355X 上的多节点 P/D 分离推理"></p>
+<h2>要点速览</h2>
+<ul>
+<li><strong>多节点 AgentX TCO frontier。</strong> 按 <a href="https://inferencex.semianalysis.com/infx/inference/kimi-k31-pro?g_model=Kimi-K3.1-Pro&g_engine=vllm&i_seq=agentic-traces">SemiAnalysis InferenceX</a> 的参考价格 $1.50/GPU-hour，AMD Instinct™ MI355X 上的多节点 P/D 分离推理（Disaggregated Inference，DI）达到：2P3D c264 的 <strong>63.1M total token/$</strong>、55.2 tok/s/user；1P2D c64 的 <strong>38.0M</strong>、104.5 tok/s/user；1P1D c8 的 <strong>5.74M</strong>、335.3 tok/s/user。在 interactivity 重叠区间，相比 Single-Node MI355X，per-GPU throughput 与 token/$ 提升 <strong>21.9%–48.4%</strong>；相比 Day-0 Single-Node 峰值提升 <strong>40.4%</strong>。</li>
+<li><strong>已 upstream 的多节点 DI stack：</strong><ul>
+<li><strong>按工作区间调整 P/D pool。</strong> Prefill 保持 sequence-sharded TP8/DCP8，以支持 1M context；decode 在 replicated low-ITL mode（DCP1、draft <code>K=7</code>，同 rail MoRI-IO handoff）与 sequence-sharded throughput mode（DCP8、<code>K=4</code>）间切换。DSA local prefix skipping 使 p50 RDMA write volume 降低 <strong>41%</strong>。</li>
+<li><strong>用 host DRAM 换 GPU recompute。</strong> 独立 <strong>MoRI-UMBP</strong> 每节点聚合约 1.8 TB host DRAM，2P3D 共约 9 TB；在 c264 为 <strong>62.2%</strong> 的 queried prefill token 提供缓存，同时配合 Shortest-Prefill-First（SPF）admission 与 load-aware routing。</li>
+<li><strong>加速 prefill，同时保住 HBM。</strong> 移除 MegaMoE EP8 周围的 TP collective 并启用 Large-M 4-bit MXFP4，把初始 11% slowdown 反转为 128K benchmark median wall time <strong>降低 14.7%</strong>。HBM deduplication 在 0.95 GPU memory utilization 下，为每 GPU 保留 <strong>44.73 GiB prefill / 72.60 GiB decode</strong> 可用 KV memory。</li>
+<li><strong>按 batch 宽度专门化 decode。</strong> Persistent FlyDSL MonoKernel 与跨层 DSpark draft fusion 在 c8 达到 <strong>2.98 ms P90 full-response ITL</strong>；fused RecoverSSM verification 与 HIP-graph chunking 则让 c264 decode node 扩展到宽 active batch。</li>
+</ul>
+</li>
+<li><strong>Sampling 与真实权重 GSM8K 验证。</strong> AgentX throughput sweep 使用 InferenceX 校准的 synthetic acceptance curve：<code>K=7</code> 时 3.96，<code>K=4</code> 时 3.36；error-dropped request 为 0。真实 weight、真实 block rejection sampling 的 1,319-prompt GSM8K 测试，在五种 recipe 上 strict match 为 <strong>97.88%–98.33%</strong>。</li>
+</ul>
+<h2>引言</h2>
+<p>AgentX 这样的多轮智能体工作负载，本质上是 total cost of ownership（TCO）问题。编程智能体会在数十轮 tool use 中反复读取超过 100K token 的历史，同时又要求生成开始后能够高速流式输出。每 token 服务成本归结为一个比例：<strong>每 GPU-hour 产生的可用 token 数，除以 chip-hour 成本</strong>。</p>
+<p>Kimi K3.1 Pro 是 2.8T 参数、每 token 激活约 104B 参数的 hybrid model。每个 active session 都同时涉及 sparse-attention KV page、linear recurrent checkpoint 和 speculative drafter 的 sliding-window KV。Day-0 版本已经支持单节点 MI355X，但 prefill 与 decode 共用一个 8-GPU 节点时，两阶段被迫共享并行布局和 HBM pool：低并发时 compute 闲置，高强度多轮负载下 KV capacity 又会耗尽。</p>
+<p>迁移到 vLLM <strong>多节点 P/D 分离推理</strong>后，288 GB HBM3E 的 MI355X 可利用四个系统级 TCO lever：按区间配置 prefill/decode GPU 比例与并行方式；把被驱逐的 KV history offload 到每节点约 1.8 TB host DRAM，避免 GPU recompute；把无 TP collective 的 prefill EP8 与深 HBM KV pool 结合；让窄 batch 和宽 batch decode 分别使用专用 FlyDSL kernel。</p>
+<h2>AgentX TCO Frontier 与系统架构</h2>
+<p>本文用 <code>xP yD</code> 表示 x 个 prefill 节点、y 个 decode 节点，每节点 8 张 GPU；客户端并发记为 <code>cN</code>。<strong>P90 Interactivity</strong> 定义为 <code>1 / P90 ITL</code>，衡量首 token 之后的单用户生成速度。</p>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/fig-01-performance.svg" alt="MI355X 上 Day-0、Single-Node 与多节点 DI 的 AgentX TCO-interactivity frontier"></p>
+<p><em>图 1：MI355X 上 Day-0、Single-Node 与多节点 DI 的 AgentX TCO-interactivity frontier。</em></p>
+<table>
+<thead>
+<tr>
+<th>MI355X DI recipe</th>
+<th align="right">P90 interactivity</th>
+<th align="right">DI total tok/$</th>
+<th align="right">相比 Single-Node</th>
+<th align="right">Total tok/s/GPU</th>
+<th align="right">Output tok/s/GPU</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>2P3D c264</strong>（40 GPU，DCP8）</td>
+<td align="right">55.2 tok/s/user</td>
+<td align="right"><strong>63.08M</strong></td>
+<td align="right"><strong>+27.9%</strong></td>
+<td align="right">26,283</td>
+<td align="right">190.3</td>
+</tr>
+<tr>
+<td><strong>1P2D c64</strong>（24 GPU，DCP8）</td>
+<td align="right">104.5</td>
+<td align="right"><strong>38.01M</strong></td>
+<td align="right"><strong>+48.4%</strong></td>
+<td align="right">15,838</td>
+<td align="right">114.2</td>
+</tr>
+<tr>
+<td><strong>1P3D c48</strong>（32 GPU，DCP8）</td>
+<td align="right">156.2</td>
+<td align="right"><strong>22.33M</strong></td>
+<td align="right"><strong>+21.9%</strong></td>
+<td align="right">9,305</td>
+<td align="right">61.1</td>
+</tr>
+<tr>
+<td><strong>1P2D c16</strong>（24 GPU，DCP1）</td>
+<td align="right">258.3</td>
+<td align="right"><strong>10.95M</strong></td>
+<td align="right"><strong>+42.2%</strong></td>
+<td align="right">4,562</td>
+<td align="right">28.7</td>
+</tr>
+<tr>
+<td><strong>1P1D c8</strong>（16 GPU，DCP1）</td>
+<td align="right">335.3</td>
+<td align="right"><strong>5.74M</strong></td>
+<td align="right">—</td>
+<td align="right">2,390</td>
+<td align="right">18.9</td>
+</tr>
+</tbody></table>
+<p>设置使用 InferenceX 参考价格 $1.50/GPU-hour；total throughput 包含 cached input。Single-Node 差值按 interactivity 在相邻点之间线性插值；1P1D c8 超过 Single-Node 的最高 314.1 tok/s/user。</p>
+<p>在四个 interactivity 重叠点，P/D 分离让 per-GPU throughput 与 token/$ 提升 21.9%–48.4%。例如 Single-Node c16 在 103.5 tok/s/user 时为 25.75M tok/$；1P2D c64 在近似相同的 104.5 tok/s/user 时达到 38.01M，插值提升 48.4%。</p>
+<p>多节点 DI 还扩展了 curve 两端。Throughput 端，2P3D c264 达到 63.08M tok/$，比 Single-Node 峰值 54.78M 高 15.1%，同时 interactivity 高 78.4%（55.2 对 30.9 tok/s/user），比 Day-0 44.92M 峰值高 40.4%。Interactive 端，1P1D c8（<code>max_num_seqs=1</code>）把 streaming speed 从 314.1 提高到 335.3 tok/s/user，代价是 P90 TTFT 从 Single-Node c1 的 1.81 s 墰到 27.6 s；1P2D c16（<code>max_num_seqs=2</code>）则以 4.63 s P90 TTFT 达到 258.3 tok/s/user。</p>
+<details><summary>查看 MI355X 从 Single-Node 到 Multi-Node 的 InferenceX 演进</summary>
+
+<p>在跨节点解耦 P/D 之前，七次 Single-Node InferenceX 提交把 8-GPU c48 published total throughput 从 18,716 提高到 <strong>22,826 tok/s/GPU（+22%）</strong>。这段历史包含 kernel、runtime、drafter 和 golden-acceptance calibration 等多项变化，不是单变量 A/B；随后多节点 DI 进一步推开 per-GPU throughput curve 两端。</p>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/perf-history.webp" alt="MI355X AgentX 在 InferenceX 上从单节点到多节点 DI 的历史提交"></p>
+</details>
+
+<h3>Hybrid Model 架构与请求数据流</h3>
+<p>Kimi K3.1 Pro 是 2.8T 参数、约 104B active、1M context 的 hybrid MoE，共 93 层：1 个 dense layer 加 92 个 MoE layer。它交错使用 69 个 linear-recurrent **Kimi Delta Attention（KDA）**层和 24 个 **Gated DeepSeek Sparse Attention（DSA/MLA）**层；DSA 有 96 个 head 和 native MXFP4 top-2,048 indexer。模型包含 896 个 routed expert（top‑16）与 2 个 shared expert；5 层 <strong>DSpark</strong> speculative drafter 使用 2,048-token <strong>sliding-window attention（SWA）</strong>。</p>
+<p>MI355X serving 使用 FP8 KV、MXFP4 indexer key cache 和 FP32 recurrent state。每个 returning session 都要在 compute instance 与 host memory 间协调三种状态：DSA latent KV page、KDA recurrent checkpoint、DSpark SWA page。</p>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/fig-02-system-overview.svg" alt="多节点 DI 的 Router、P/D instance、MoRI-IO handoff 与 MoRI-UMBP host pool"></p>
+<p><em>图 2：P/D instance 与 host pool 之间的端到端请求和 hybrid-state 流。</em></p>
+<h2>1. 拆分 Prefill 与 Decode：按工作区间配置 GPU</h2>
+<p>第一项 TCO lever 是消除 phase mismatch waste。Prefill 需要宽 context 和 expert parallelism 来消化长 prompt；decode 则要么用严格 per-node batch cap 获取低 ITL，要么用宽 sequence sharding 承载高并发。</p>
+<p>五种 recipe 中，每个 prefill node 都运行 TP8、8-way DCP8 与 MegaMoE EP8，并通过 <strong>MoRI-IO RDMA WRITE</strong>发送新 KV。Decode 分成两类：</p>
+<table>
+<thead>
+<tr>
+<th>Decode 区间</th>
+<th>并发与拓扑</th>
+<th>D parallelism / draft K</th>
+<th align="right">每 D <code>max_num_seqs</code></th>
+<th>Host cache / routing</th>
+<th>Decode 路径</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Low-ITL</strong></td>
+<td>c8 1P1D、c16 1P2D</td>
+<td>TP8/DCP1，<code>K=7</code></td>
+<td align="right">1–2</td>
+<td>关闭；hash / D cache-aware</td>
+<td>Persistent FlyDSL MonoKernel</td>
+</tr>
+<tr>
+<td><strong>Throughput</strong></td>
+<td>c48 1P3D、c64 1P2D、c264 2P3D</td>
+<td>TP8/DCP8，<code>K=4</code></td>
+<td align="right">5–96</td>
+<td>独立 MoRI-UMBP；load-aware + 1 s affinity</td>
+<td>Fused FlyDSL + RecoverSSM + DCP multistream</td>
+</tr>
+</tbody></table>
+<p>这解释了 P:D ratio 为什么从 1P1D c8 → 1P2D c16 → 1P3D c48，再回调到 1P2D c64 与 2P3D c264。c8–c48 为保护 P90 generation speed，每个 decode node 最多 1、2、5 个 active sequence，因此扩并发要增加 decode instance。c64、c264 放宽 interactivity target 后，DCP8 把每 D sequence cap 提到 16 与 96；瓶颈转回 aggregate prefill compute 与 host-cache restore，1:2 和 2:3 P:D ratio 最能提高 token/$。</p>
+<p>只有 Kimi K3.1 Pro 的 24 个 DSA/MLA layer 会沿 DCP 切分。Compressed latent KV 随 context 线性增长到 1M，并由所有 head 共享，因此 DCP8 沿 sequence dimension 分页，理论 DSA KV capacity 提高 8 倍。KDA 固定大小 recurrent state 与 DSpark 有界 2,048-token window 则沿 TP8 head 自然切分。</p>
+<h3>从 Sequence-Sharded Prefill 桥接到 Replicated Decode</h3>
+<p>Low-ITL 区间让 decode 使用 TP8/DCP1，移除每个 generation step 的 cross-GPU context collective；prefill 仍用 TP8/DCP8 保持长 context capacity。在隔离的 1P1D c1 MoRI-IO READ A/B 中，prefill 固定 DCP8，decode 从 DCP8 改为 DCP1，ITL 从 3.20 ms 降到 <strong>2.93 ms</strong>；handoff broadcast 使 P90 TTFT 从 1.96 s 增至 2.41 s。</p>
+<p>MoRI-IO 用两步完成 DCP8 → DCP1 转换：首先让 prefill DCP interleave granularity 对齐 DSA block size，block k 放在 P rank <code>k mod 8</code>；每个 P rank i 沿同一 RoCE rail 把 shard 发送到配对 D rank i，只需一次 RDMA copy，不需要 8 倍复制或 cross-rail hop。随后 D 内部通过 xGMI broadcast 把全部 8 个 shard fan-out 到每个 D rank。DCP8 → DCP8 recipe 会跳过第二步；KDA 与 SWA 直接 rank-to-rank 传输。</p>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/fig-03-pd-handoff.svg" alt="DCP8 sequence-sharded prefill 到 DCP1 replicated decode 的两步转换"></p>
+<p><em>图 3：DSA KV 从 sequence-sharded prefill 到 replicated decode 的两步转换。</em></p>
+<h3>大规模场景减少冗余 RDMA Handoff</h3>
+<p>Throughput 区间采用 DCP8 → DCP8。Returning session 的 cached prefix 往往已在目标 decode node 上。通过 <strong>DSA local prefix skipping</strong>，D 上报 local hit boundary，P 在 MoRI-IO WRITE 中跳过匹配 DSA block，但仍完整发送更新后的 KDA checkpoint 与 SWA page。</p>
+<p>在多轮 1P2D 测试中，D-local hit rate 达到 71.2%，p50 RDMA write volume 降低 <strong>41%</strong>：8 rank 总和从 1,126 MiB 降到 668 MiB，总 byte 降低 35%。单次 handoff 在隔离测试中可隐藏于 prefill compute，p50 tail 只有 0.2 ms；但 median 每轮少发送约 458 MiB，可在多个 P/D node 同时进行 handoff 与 peer-to-peer host-cache RDMA restore 时减少 RoCE fabric 与 NIC contention。</p>
+<details><summary>查看高并发 handoff 与可选 deferred receive-block reservation</summary>
+
+<p>高 prefill burst 下，请求一到达就预留 decode KV block，会在它仍排队于 P 时锁住 D memory。DI 提供 opt-in 能力，把 D block reservation 延迟到 <code>prefill_admit</code> 或 <code>prefill_finish</code>；P 保留 source block，直到 D 确认传输。c192、<code>K=3</code> stress test 中，从 <code>prefill_admit</code> 延迟到 <code>prefill_finish</code>，empty-block decode request 平均数从 27 降到 0.1，decode KV ≥95% full 的时间从 53% 降到 7%。该功能在已发布 recipe 中默认关闭。</p>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/fig-04-highconc-handoff.svg" alt="DSA local prefix skipping 与 deferred receive-block allocation"></p>
+</details>
+
+<h2>2. Distributed Cache 与 Scheduling：用 Host DRAM 换 GPU Compute</h2>
+<p>第二项 TCO lever 用 cluster-wide host DRAM 替代昂贵的 GPU recompute。AgentX 每轮只给长对话追加一段短 tool output，因此 sweep 中 <strong>95.7%–96.8%</strong> 的 queried prefill token 与 cached prefix 匹配。但高并发下，active session 会在等待 tool call 时把 idle KV block 从 GPU HBM 中驱逐。</p>
+<p>MoRI-UMBP 随并发扩展仍能保持高 cache hit。五种 recipe 中 fresh prefill compute 始终低于 <strong>4.3%</strong>：GPU HBM hit 从 c8 的 96.5% 降到 c264 的 33.5% 时，共享 host-DRAM tier 提供了 <strong>62.2%</strong> 的全部 queried prefill token，让 GPU 只计算新 token，不重复计算 100K+ 历史。</p>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/fig-05-cache-scheduling.svg" alt="随并发变化的 prefill GPU HBM hit、MoRI-UMBP host hit 与 fresh compute"></p>
+<p><em>图 5：不同并发区间的 prefill-worker prompt-token 分解。</em></p>
+<p>Hybrid model 复用 offloaded prefix 时必须对齐三类状态：DI 为匹配 attention page 保存 KDA recurrent checkpoint；支持 fine-grained DSpark SWA prefix hit，早期 single-node c48 测试提升 18.5%；并在 shared prefix boundary 保存 subagent fork checkpoint。</p>
+<p>c48–c264 recipe 每节点以约 1.8 TB host DRAM 支持三套协调机制，2P3D 五节点合计约 9 TB：</p>
+<ul>
+<li><strong>Metadata-only master 与 cluster-wide P/D host pool。</strong> MoRI-UMBP master 只跟踪 object lease，不中转 KV payload；独立 P/D pool 通过 RDMA peer-to-peer 传输。P、D node 都把 host DRAM 加入共享 tier，包括新 decode 的 KV；进行 intra-node TP dedup，不为 remote fetch 重复做本地 recache。</li>
+<li><strong>Shortest-Prefill-First admission。</strong> 没有保护时，100K+ cold prefill 会独占 step token budget，让只缺短 suffix 的 warm turn 等待。SPF 按 uncached suffix length 排序，为短 turn 保留 step budget，并让完成 UMBP restore 的请求优先于正在运行的 prefill。Controlled A/B 中，post-restore wait 降低 <strong>66.6%</strong>（2.41 → 0.80 s），host-hit TTFT 降低 <strong>27.3%</strong>（6.08 → 4.42 s）。</li>
+<li><strong>Load-aware routing + 1 s prefix affinity。</strong> c48–c264 使用 active-load balancing 与 1 s session stickiness，无需 live KV event。1-hour 1P2D c64 A/B 相比 <code>consistent_hash</code>，两个 D node 的 running request 从 12.81/10.19 平衡到 11.48/11.41，P90 TTFT 降低 <strong>11.7%</strong>（8.06 → 7.12 s）。</li>
+</ul>
+<h2>3. 加速 Prefill，并回收 HBM 给 KV Capacity</h2>
+<p>第三项 lever 是让每张 288 GB MI355X 承载更多并发：prefill 必须快速处理 uncached suffix，又不能牺牲保存数百 active session 所需 HBM。</p>
+<h3>Sequence Parallelism + 无 TP Collective 的 MegaMoE</h3>
+<p>Kimi K3.1 Pro 的 896 个 routed expert（top‑16）在不同阶段适合不同并行方式。EP8 每 GPU 放 112 个完整专家；TP8 把 896 个专家各切 1/8，两者 routed-weight byte/GPU 相同。宽 prefill step 最多 18,432 token，几乎激活全部专家，EP8 可使用完整未切分 expert GEMM dimension，并摊薄 all-to-all dispatch/combine。Decode step 较窄，all-to-all overhead 超过 GEMM 收益，因此 decode 保持 TP8。</p>
+<p>Prefill EP8 与 intra-layer **Sequence Parallelism（SP）**配合，沿 8 rank 切 residual、norm 与 local projection；single-node AgentX 从 c16 的 +1.1% 增到 c48 的 +5.0%。SP 已让每 rank 本地持有 1/8 token row，因此可直接送入 EP8 dispatch，无需 pre-MoE all-gather。</p>
+<p>但仅开启 AITER MegaMoE EP8，128K 1P1D benchmark 最初反而慢 <strong>11%</strong>。修复包含两步：</p>
+<ul>
+<li>把 shared expert 与 latent branch 变成 token-local 数据路径，移除它们周围的 TP collective，使 median wall time 降低 9.9%。</li>
+<li>为 large-M prefill 使用 4-bit MXFP4 activation/weight path（<code>a4w4</code>），进一步把最终 wall time相对 baseline 降低 <strong>14.7%</strong>。</li>
+</ul>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/fig-06-prefill.svg" alt="TP8/SP 与 EP8 MegaMoE 的 prefill 数据路径和性能变化"></p>
+<p><em>图 6：Prefill 中 SP 与无 TP collective 的 MegaMoE EP8 数据路径。</em></p>
+<details><summary>查看 prefill scorer bucketing 与 ShardQ 细节</summary>
+
+<ul>
+<li><strong>AITER prefill scoring 的 page-table bucketing。</strong> 若按每个 paged-KV 精确 width 编译 kernel，AgentX variable context 会使 32-entry LRU cache thrash，每 rank 出现 60–100 ms <code>hipModuleUnload</code>/<code>hipModuleLoadData</code> stall。把 width 向上取整到 6 个 2 的幂 bucket（1K–32K page，覆盖 1M token）后可装入 cache；42 GiB KV budget 下，隔离 8× MI355X P-worker throughput 提高 <strong>25.7%</strong>（14,569 → 18,317 tok/s；step 138 → 38 ms），34 GiB 时提高 8.9%。常见 tile shape 优先使用专用 FlyDSL scorer，其余 AITER call 使用这 6 个 bucket。</li>
+<li><strong>Query-sharded sparse MLA（ShardQ）。</strong> 默认 MXFP4 indexer 按 rank 切 row，sparse MLA 仍需交换 selected page ID 或合并 partial log-sum-exp。ShardQ 临时 gather KV context，使每 rank 通过 query/output all-to-all 在本地运行全部 96 个 sparse-MLA head，但持久 KV 仍为 DCP8 sharded。长 uncached 32K–128K prefill burst 可摊薄临时 gather，收益 <strong>2.5%–4.1%</strong>；warm cache-heavy AgentX turn throughput 基本不变。</li>
+</ul>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/fig-07-prefill-sparse.svg" alt="AITER scorer bucket 与 ShardQ query-sharded sparse MLA"></p>
+</details>
+
+<h3>回收 20.1 GiB Local Replication 成本</h3>
+<p>复制 BF16 shared-expert weight 让 local-DP prefill 加速，但 equal-KV 测试中每 GPU 多占约 <strong>20.1 GiB HBM</strong>。若不回收，高并发下减少 20 GiB KV 会增加 HBM eviction，损害 token/$。</p>
+<p>我们在三处回收空间：去重 resident communication/weight buffer；限制 18,432-token transient prefill workspace；在 KV profiling 前整理 startup allocation。2P3D c264 以 0.95 GPU memory utilization 运行时，prefill worker 初始化后每 GPU 有 <strong>44.73 GiB KV</strong>（每节点 16.3M token），decode worker 有 <strong>72.60 GiB</strong>（35.6M token），完成 27,931 个 profile request，error-dropped request 为 0。</p>
+<details><summary>查看 resident、workspace 与 startup HBM 降幅</summary>
+
+<ol>
+<li><strong>Resident buffer deduplication。</strong> PyNccl/RCCL communicator 复用并设置 1 MiB <code>NCCL_BUFFSIZE</code>，每 GPU 减少 8.13–10.37 GiB non-Torch resident memory；zero-copy weight aliasing 让每 rank TP slice view 指向 92 个 MoE layer 的完整复制 weight，每 GPU 回收 2.44 GiB；把 MegaMoE buffer capacity 分成 regular/large prefill（<code>main=1024 / large=4096</code>）每 rank 再省 1.17 GiB，输出 bit-identical。</li>
+<li><strong>Transient prefill workspace。</strong> 18,432-token prefill 中，以 4,096 row chunk 处理 DSpark auxiliary-feature projection，把 peak scratch 从 1.48 降到 0.38 GiB（−74%）；sparse-MLA KV all-gather 采用 512 MiB budget，避免 1.60 GiB cross-request padding spike。</li>
+<li><strong>Startup allocator 与 pre-KV warm-up。</strong> Scoped allocator tuning 把 inactive fragmentation 从 4.10 降到 0.79 GiB；KV profiling 前预构建 custom indexer 与 KDA JIT kernel，并在 <code>--enforce-eager</code> 下强制 allocator headroom cap，避免 sizing 后 OOM。</li>
+</ol>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/fig-08-memory.svg" alt="三类 HBM 回收与多节点 KV pool"></p>
+</details>
+
+<h2>4. 在 Low-ITL 与 Throughput 区间扩展 Speculative Decode</h2>
+<p>每个 decode step 执行：DSpark draft <code>K</code> 个 token → target 并行 verify <code>K+1</code> 个 token → runtime commit accepted token 并更新 hybrid state。为了同时服务 interactive streaming 与高并发 fleet，两种区间使用各自 decode backend。</p>
+<h3>Low-ITL：Persistent Target Chain 与跨层 DSpark Fusion</h3>
+<p>c8–c16 每节点 1–2 个 sequence，<code>K=7</code>；短 operator 间 GPU kernel launch 与 drain overhead 主导 step latency。Persistent FlyDSL <strong>MonoKernel</strong> 把 target layer 合并为持久 launch，覆盖 KDA attention、DSA prologue + single-launch decode indexing，以及 chained output projection + MoE + in-kernel TP all-reduce。</p>
+<p>DSpark 的 5 个串行 draft layer 之间，<strong>cross-layer draft MonoKernel</strong> 把每层 tail（<code>o_proj</code>、TP all-reduce、MLP、TP all-reduce）直接融合到下一层 head（RMSNorm、QKV、RoPE）。已发布 1P1D c8 完整 stack 达到 <strong>2.98 ms P90 full-response ITL</strong>，即 <strong>335.3 tok/s/user</strong>。</p>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/fig-09-monokernel.svg" alt="Target 与跨层 DSpark MonoKernel fusion"></p>
+<p><em>图 9：窄 batch target fusion、跨层 DSpark tail+head fusion，以及历史 Single-Node 128K step A/B。</em></p>
+<p>KDA target layer 使用专用 launch 融合 KDA attention，并串起 output projection、MoE 和 symmetric-memory TP all-reduce；DSA layer 使用专用 prologue、single-launch FlyDSL indexer decode-logits kernel 与 sparse MLA。历史 Single-Node 128K、<code>K=7</code> A/B 中，收紧 indexer/prologue/MoE chain，使 1 请求 verification step 从 11.85 降到 11.49 ms，2 请求从 15.37 降到 14.65 ms。</p>
+<h3>Throughput：Rollback-Safe KDA Verification 与 HIP-Graph Chunking</h3>
+<p>c48–c264 使用 DCP8、<code>K=4</code>，三个 decode node 每节点承载数十 active session，达到 63.1M tok/$。除 DSA multistream 与 DCP8 collective overlap 外，还有两项 wide-batch 优化：</p>
+<ul>
+<li><strong>Rollback-safe RecoverSSM + fused FlyDSL verify/gated RMSNorm。</strong> 若原地把 KDA recurrent state 推进 <code>K+1</code> 个 draft token，reject suffix 会破坏 state；若保存 <code>K+1</code> 份完整 FP32 checkpoint，又会产生大量 HBM traffic。RecoverSSM 只保存一个 FP32 checkpoint，在 verify 5-token window 时写 compact delta record，仅 replay accepted prefix。把 RecoverSSM verify 与 gated RMSNorm 融合，消除 pre-norm HBM round trip，相比未融合 Triton 在 8–96 request 上单层 latency 降低 <strong>45.9%–59.7%</strong>；96 request 从 71.41 降到 28.81 µs。69 个 KDA layer 每层省 42.6 µs，合计每 verification step 约省 2.94 ms。</li>
+<li><strong>突破 per-call kernel cap 的 HIP-graph chunking。</strong> c264 每节点最多 96 sequence，即 <code>K=4</code> 时 480 target row、384 draft row；published D worker median running request 42，P90 51，max 63–64。过去 max row &gt;256 会在 startup 关闭 fused FlyDSL drafter projection/MLP，使宽 step 回退到 PyTorch/Triton。现在在 captured HIP graph 内，把 drafter projection/MLP 和 target <code>lm_head</code>+all-gather 拆成固定 ≤256-row chunk，把 Markov sampling 拆成 ≤48-request launch，使 c264 仍使用 fused kernel。384–640 row graph replay 中，Markov 加速 1.26–1.61 倍，<code>lm_head</code> 加速 1.03–1.14 倍；640 row 每 step 约省 0.25 ms。</li>
+</ul>
+<p><img src="assets/2026-12-16-kimi-k31-pro-di-mi355x/fig-10-decode.svg" alt="Fused RecoverSSM 与突破 kernel cap 的 HIP-graph chunking"></p>
+<p><em>图 10：FlyDSL RecoverSSM microbenchmark 与固定 HIP-graph chunking。</em></p>
+<h2>可复现性</h2>
+<p>MI355X 多节点 MoRI P/D recipe 覆盖五个 AgentX 点、Router policy 和 distributed MoRI-UMBP，已合入 upstream vLLM <code>main</code>：<a href="https://github.com/vllm-project/vllm/pull/71832">vLLM #71832</a> 与 <a href="https://github.com/vllm-project/vllm/blob/main/recipes/models/moonshotai/Kimi-K3.1-Pro.yaml"><code>Kimi-K3.1-Pro.yaml</code></a>。ROCm DI kernel 与 hybrid connector integration 见 <a href="https://github.com/vllm-project/vllm/pull/71055">vLLM #71055</a>。准确 benchmark image 为 <code>vllm/vllm-openai-rocm:kimi-k31-278c367</code>。</p>
+<p>Harness config、sweep log 和五点 GSM8K evaluation 发布在 <a href="https://github.com/SemiAnalysisAI/InferenceX/pull/5313">InferenceX PR #5313</a>，另有 Single-Node <a href="https://github.com/SemiAnalysisAI/InferenceX/pull/5360">#5360</a> 与 Day-0 <a href="https://github.com/SemiAnalysisAI/InferenceX/pull/4806">#4806</a> baseline。</p>
+<h2>范围与限制</h2>
+<ul>
+<li><strong>参考 TCO 与 token accounting。</strong> Dollar/token 使用 InferenceX 的 MI355X $1.50/GPU-hour 假设，以及包含 cached input token 的 <code>per_gpu.total_tput_tps</code>。它不同于 hardware street price、wall power 或额外 host-DRAM CAPEX。</li>
+<li><strong>Full-stack sweep 与 component ablation。</strong> 图 1、表 1 每点是单次 3,600-second full-stack InferenceX run；第 1–4 节机制数字来自所述设置的 controlled A/B 或 single-layer microbenchmark。Deferred block allocation <code>prefill_finish</code> 为 opt-in，published recipe 默认关闭。</li>
+<li><strong>Sampling 与 kernel step width。</strong> AgentX throughput sweep 使用 synthetic acceptance curve 来隔离 serving system performance；五点 GSM8K 运行真实 block rejection sampling。Low-ITL MonoKernel 面向 c8–c16 窄 batch；宽 throughput step 对未 chunk operator 回退 stock op。</li>
+</ul>
+<h2>总结与下一步</h2>
+<p>三条系统经验推动了 MI355X 多节点 token/$ 与 interactivity：</p>
+<ol>
+<li><strong>按 frontier 调整 phase parallelism 与 P:D ratio。</strong> DCP8+EP8 prefill 搭配 replicated DCP1/<code>K=7</code> decode，或 DCP8/<code>K=4</code> decode，分别在 c264 达到 63.1M token/$、c8 达到 335.3 tok/s/user；相比 Single-Node per-GPU throughput 提升 21.9%–48.4%。</li>
+<li><strong>把 collective removal 与 HBM recovery 联合设计。</strong> MegaMoE EP8 单独开启会让 128K 1P1D 慢 11%；加入 token-local shared/latent branch（−9.9%）和 Large-M 4-bit MXFP4 后，总 wall time 反而降低 14.7%；回收 HBM 后仍保留 44.7–72.6 GiB KV/GPU。</li>
+<li><strong>用 host memory 与 scheduling 取代 GPU recompute 和 queue bubble。</strong> 每节点约 1.8 TB MoRI-UMBP host DRAM 在 c264 提供 62.2% prefill token；SPF admission 和 load-aware routing 分别把 post-restore wait 降低 66.6%，P90 TTFT 降低 11.7%。</li>
+</ol>
+<p>后续方向包括：把实时 MoRI-UMBP residency 与 restore cost 输入 vLLM Router；提高 c16/c48 mid-concurrency per-GPU efficiency，并降低 c8 queueing TTFT；扩展到超过 2P3D 的 pool，继续 upstream ROCm DI kernel 与 hybrid connector 优化。</p>
+<h2>致谢</h2>
+<p>感谢 Moonshot AI 开源 Kimi K3.1 Pro，以及 vLLM 与 SemiAnalysis InferenceX 社区的持续合作。特别感谢 AMD 的 Andy Luo、Bill He、Seungrok Jung、Charles Wu、Hyukjoon Lee、Amanzhol Salykov、Christian Gilli、Jiahui Cao、Gilbert Lei、Di Tian、Yutong Wu、Niko Ma、Yanglong Wu、Duyi Wang、Richard Li、Fangzhou Ai，以及 Inferact 的 Taoyu Zhu、Yifan Qiao、Jiangyun Zhu、Joe Cotant。</p>
+<h2>参考资料</h2>
+<ol>
+<li><a href="https://vllm.ai/blog/2026-11-04-kimi-k31-pro">vLLM 首日支持 Kimi K3.1 Pro</a></li>
+<li><a href="https://github.com/vllm-project/vllm/pull/71832">vLLM #71832</a> 与 <a href="https://github.com/vllm-project/vllm/pull/71055">vLLM #71055</a></li>
+<li><a href="https://vllm.ai/blog/2026-12-01-inferact-redhat-speculative-decoding">Inferact 与 Red Hat AI 为 Kimi K3.1 Pro 和 Muse Spark Open 引入推测解码</a></li>
+<li><a href="https://vllm.ai/blog/2026-11-18-flydsl-monokernels">FlyDSL MonoKernel 高交互性 Decode</a></li>
+<li><a href="https://vllm.ai/blog/2026-11-23-skip-the-dram-tier">MoRI UMBP 智能体 KV Cache</a></li>
+<li><a href="https://github.com/ROCm/FlyDSL">FlyDSL</a>、<a href="https://github.com/ROCm/mori">MoRI</a>、<a href="https://github.com/ROCm/aiter">AITER</a></li>
+</ol>
+<h2>免责声明</h2>
+<p>端到端 AgentX 与 GSM8K 数字来自上述已合并 InferenceX PR，在 AMD Instinct MI355X（gfx950，288 GB HBM3E）cluster 上测量；每个 operating point 一次 3,600-second AgentX run。第 1–4 节 component/microbenchmark 使用各小节所述 model revision 与设置。结果来自特定配置，会随 workload、model、system、software、firmware 等改变。</p>
+<p>第三方内容由其所有者直接授权，并按“现状”提供；使用风险由使用者承担。AMD、AMD Arrow logo、AMD Instinct、AMD EPYC、AMD ROCm 及其组合是 Advanced Micro Devices, Inc. 的商标；Kimi、Moonshot AI、Inferact、SemiAnalysis、InferenceX 等属于各自所有者。</p>
+<hr>
+<p>英文原文：<a href="https://vllm.ai/blog/2026-12-16-kimi-k31-pro-di-mi355x">Scaling Kimi K3.1 Pro on AMD Instinct MI355X with Multi-Node Disaggregated Inference in vLLM</a></p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
