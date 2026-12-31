@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="vLLM-Omni 首日支持 MAGI-2：服务开源最大规模 MoE 扩散模型">
+  <title>vLLM-Omni 首日支持 MAGI-2：服务开源最大规模 MoE 扩散模型</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>vLLM-Omni 首日支持 MAGI-2：服务开源最大规模 MoE 扩散模型</h1>
+        <p class="original-title">MAGI-2 on vLLM-Omni: Day-0 Support for OpenSource Largest MoE Diffusion Model</p>
+        <div class="meta">
+          <span>作者：Inferact 与 vLLM-Omni 团队</span>
+          <span>发布日期：2026-12-29</span>
+          <a href="https://vllm.ai/blog/2026-12-29-magi2-day0">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><link rel="stylesheet" href="assets/2026-12-29-magi2-day0/comparison.css">
+
+<p>vLLM-Omni 现已支持 Sand.ai 的 MAGI-2。这是一个拥有 4820 亿参数的扩散 Transformer，可同时生成视频和立体声音频。我们在 8 张 B300 GPU 上使用同一条 10 秒咖啡馆提示词，测试了路由专家（routed experts）的四种不同配置。</p>
+<p>将 FlashInfer 路由专家的精度从 BF16 改为 NVFP4 后，GPU 峰值显存减少了 <strong>84.01 GiB</strong>。生成时间几乎没有变化，从 113.36 秒降至 111.58 秒。每种配置只计时了一次，因此不能认为 1.78 秒的加速可以稳定复现。</p>
+<div class="magi-demo" id="cafe">
+  <nav aria-label="与 FlashInfer BF16 专家格式对比" hidden>
+    <span>对比格式</span>
+    <button type="button" aria-controls="cafe-4">NVFP4</button>
+    <button type="button" aria-controls="cafe-8">MXFP8</button>
+    <button type="button" aria-controls="cafe-16">原生 BF16</button>
+  </nav>
+  <div class="magi-pair">
+    <figure>
+      <video controls playsinline preload="none" poster="assets/2026-12-29-magi2-day0/cafe-flashinfer-bf16.jpg" aria-label="采用 FlashInfer BF16 专家、带立体声音频的咖啡馆场景">
+        <source src="assets/2026-12-29-magi2-day0/cafe-flashinfer-bf16.mp4" type="video/mp4">
+        <source src="assets/2026-12-29-magi2-day0/cafe-flashinfer-bf16.webm" type="video/webm">
+      </video>
+      <figcaption><a href="assets/2026-12-29-magi2-day0/cafe-flashinfer-bf16.mp4">FlashInfer BF16 ↗</a> <strong>113.36 秒</strong></figcaption>
+      <small>峰值分配显存 173.42 GiB</small>
+    </figure>
+    <section id="cafe-4" aria-label="四位精度对比">
+      <figure>
+        <video controls playsinline preload="none" poster="assets/2026-12-29-magi2-day0/cafe-flashinfer-nvfp4.jpg" aria-label="采用 FlashInfer NVFP4 专家、带立体声音频的咖啡馆场景">
+          <source src="assets/2026-12-29-magi2-day0/cafe-flashinfer-nvfp4.mp4" type="video/mp4">
+          <source src="assets/2026-12-29-magi2-day0/cafe-flashinfer-nvfp4.webm" type="video/webm">
+        </video>
+        <figcaption><a href="assets/2026-12-29-magi2-day0/cafe-flashinfer-nvfp4.mp4">FlashInfer NVFP4 ↗</a> <strong>111.58 秒</strong></figcaption>
+        <small>峰值分配显存 89.41 GiB</small>
+      </figure>
+    </section>
+    <section id="cafe-8" aria-label="八位精度对比">
+      <figure>
+        <video controls playsinline preload="none" poster="assets/2026-12-29-magi2-day0/cafe-flashinfer-mxfp8.jpg" aria-label="采用 FlashInfer MXFP8 专家、带立体声音频的咖啡馆场景">
+          <source src="assets/2026-12-29-magi2-day0/cafe-flashinfer-mxfp8.mp4" type="video/mp4">
+          <source src="assets/2026-12-29-magi2-day0/cafe-flashinfer-mxfp8.webm" type="video/webm">
+        </video>
+        <figcaption><a href="assets/2026-12-29-magi2-day0/cafe-flashinfer-mxfp8.mp4">FlashInfer MXFP8 ↗</a> <strong>114.15 秒</strong></figcaption>
+        <small>峰值分配显存 114.73 GiB</small>
+      </figure>
+    </section>
+    <section id="cafe-16" aria-label="原生 BF16 对比">
+      <figure>
+        <video controls playsinline preload="none" poster="assets/2026-12-29-magi2-day0/cafe-native-bf16.jpg" aria-label="采用原生 BF16 专家、带立体声音频的咖啡馆场景">
+          <source src="assets/2026-12-29-magi2-day0/cafe-native-bf16.mp4" type="video/mp4">
+          <source src="assets/2026-12-29-magi2-day0/cafe-native-bf16.webm" type="video/webm">
+        </video>
+        <figcaption><a href="assets/2026-12-29-magi2-day0/cafe-native-bf16.mp4">原生 BF16 ↗</a> <strong>116.05 秒</strong></figcaption>
+        <small>峰值分配显存 166.98 GiB</small>
+      </figure>
+    </section>
+  </div>
+  <footer hidden>
+    <button type="button">同时静音播放</button>
+    <button type="button" data-start="1.4">杯子接触</button>
+    <button type="button" data-start="4.8">对白</button>
+    <span>取消任一播放器的静音，即可听到其音轨。</span>
+  </footer>
+</div>
+
+<p><em>Sand.ai 的咖啡馆提示词；分辨率 1280×720、25 fps、16 个采样步、随机种子 42。四次运行使用相同的已编码提示词、开发版权重和稠密注意力。</em></p>
+<details markdown="1">
+<summary>咖啡馆提示词与时间点</summary>
+
+<p><a href="https://sand.ai/resource/magi-2-prompt-guide/">MAGI-2 提示词指南</a>将镜头运动、动作和声音安排在同一条时间轴上。本次提示词指定了两个时间点：</p>
+<ul>
+<li><strong>2.4 秒。</strong> 镜头向前推进，咖啡师把杯子放到杯碟上；杯子接触杯碟时应同步出现轻敲声。</li>
+<li><strong>5.6–7.4 秒。</strong> 焦点转向咖啡师，她说道：“小心，还很烫。”背景中的雨声持续不断。</li>
+</ul>
+<p>这些时间来自提示词。点击 <strong>杯子接触</strong> 和 <strong>对白</strong> 按钮，会从相应事件发生前不久开始播放。</p>
+</details>
+
+<h2>视频与音频联合去噪</h2>
+<p>对于咖啡馆片段，720p 的 250 帧对应一个潜变量网格：时间维有 63 个切片，每个切片包含 45 × 80 个位置，总计 <strong>226,800 个视频 token</strong>。对应的音频只占 <strong>431 个 token</strong>。MAGI-2 将视频、音频、文本和所有参考输入打包成一个序列。</p>
+<p>这个 40 层 Transformer 会在 16 个去噪步中的每一步同时更新视频流和音频流。音频与视频采用不同的噪声调度，但注意力会跨越两种模态。因此，模型可以根据视频中杯子落在杯碟上的动作，生成与之对应的碰撞声。</p>
+<p align="center">
+<a href="assets/2026-12-29-magi2-day0/architecture.png"><img src="assets/2026-12-29-magi2-day0/architecture.png" width="100%" alt="提示词编码器和参考输入编码器为 40 层 Transformer 提供条件。16 次前向过程分别更新视频与音频潜变量，再由独立的视频和音频解码器生成画面帧与立体声采样。"></a>
+<br>
+<em>图 1 · MAGI-2 对视频和音频进行联合去噪，然后分别解码两个数据流。</em>
+</p>
+
+<p>被锁定的首帧会在整个采样过程中保持不变。请求还可以包含参考图片、视频和音频；提示词按顺序引用这些输入，每段参考视频会保留分配给它的音轨。</p>
+<details markdown="1">
+<summary>模型配置</summary>
+
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>MAGI-2</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>扩散 Transformer（DiT）</td>
+<td>4822.6 亿参数，其中路由专家参数 4638.6 亿</td>
+</tr>
+<tr>
+<td>视频 token 路径</td>
+<td>每次前向传播使用 267.2 亿参数，其中路由参数 145 亿</td>
+</tr>
+<tr>
+<td>层布局</td>
+<td>2 个稠密层、36 个 MoE 层、2 个稠密层</td>
+</tr>
+<tr>
+<td>隐藏层宽度</td>
+<td>6,144；四条残差流通过流形约束超连接（manifold-constrained hyper-connections，mHC）相连</td>
+</tr>
+<tr>
+<td>分组查询注意力（GQA）</td>
+<td>64 个查询头、8 个键/值头，每个头 128 维</td>
+</tr>
+<tr>
+<td>路由前馈路径</td>
+<td>16 个宽度为 512 的头；每个头各有 256 个专家，采用 top-8 路由</td>
+</tr>
+<tr>
+<td>条件输入</td>
+<td>Qwen3.5-27B 提示词特征、Wan2.2 视觉潜变量和 εar-VAE 音频潜变量</td>
+</tr>
+<tr>
+<td>采样器</td>
+<td>16 个 Euler 步；视频 shift 为 7，音频 shift 为 3；不使用无分类器引导（CFG）</td>
+</tr>
+<tr>
+<td>输出</td>
+<td>视频由 Turbo-VAED 解码，立体声音频由 εar-VAE 解码；目标时长最长 30 秒</td>
+</tr>
+</tbody></table>
+</details>
+
+<h2>专家放置与路由</h2>
+<p>MAGI-2 在中间 36 层使用多头潜变量专家混合（multi-head latent mixture of experts，MHL MoE）。16 个路由头中的每一个都会从自己独立的 256 个专家池中选择 8 个专家。因此，每个 token 会激活该层 4,096 个路由专家中的 <strong>128 个</strong>；下一个 token 可以选择完全不同的一组专家。</p>
+<p>我们按路由头对专家进行分片。使用八路 Ulysses 时，每个工作进程拥有两个路由头，以及属于这两个头的全部 512 个专家。这样的放置方式让每个工作进程都能在本地完成专家选择并合并专家输出。</p>
+<p align="center">
+<a href="assets/2026-12-29-magi2-day0/expert-placement.png"><img src="assets/2026-12-29-magi2-day0/expert-placement.png" width="100%" alt="16 个专家头在权重常驻的 B300 上分成 8 组、每组 2 个；在采用权重卸载的 B300 上分成 4 组、每组 4 个。四 GPU 配置中，每个工作进程在每个 MoE 层流式传输 6 GiB 路由权重。"></a>
+<br>
+<em>图 2 · 16 个路由头在 8 张或 4 张 GPU 上的分配方式。图中的显存数字只计算 BF16 路由权重。</em>
+</p>
+
+<h3>八张 GPU 上的全到全通信</h3>
+<ol>
+<li>每个工作进程先把自己持有的序列切片从 6,144 维隐藏状态投影为每个 token 16 个、每个宽度为 512 的向量。一次全到全（all-to-all）交换后，每个工作进程会得到其两个路由头对应的完整序列。</li>
+<li>对于每个 token 和路由头，工作进程为 256 个专家计算分数，执行得分最高的 8 个专家，并对它们的输出做加权求和。</li>
+<li>第二次全到全交换把结果送回原始 token 切片的所有者。每个工作进程拼接 16 个向量，再投影回 6,144 维，并加上共享专家和模态专用专家的输出。</li>
+</ol>
+<p>我们在专家选择之前发送激活值，在归约之后把结果传回。因此，即使每个头会激活 8 个专家，每个 token 在每个方向、每个头上仍然只需传输 <strong>一个包含 512 个元素的向量</strong>。</p>
+<details markdown="1">
+<summary>两次交换前后的张量形状</summary>
+
+<p>如果序列长度 <code>T</code> 可以被 8 整除，每个工作进程上的张量会从 <code>[T/8, 16, 512]</code> 变为 <code>[T, 2, 512]</code>，随后再变回原形。两种布局包含的元素数量相同。</p>
+<p>MoE 分支复用 Ulysses 进程组。它的 16 个路由头与注意力中的 64 个查询头彼此独立。</p>
+</details>
+
+<h3>FlashInfer 路由专家</h3>
+<p>FlashInfer 按专家对 token 行进行分组，让分配给同一专家的行能够复用该专家的权重，并跨专家批量执行矩阵乘法。</p>
+<p>在我们测试的 B200 BF16 路径中，第一次矩阵乘法同时计算门控投影和上投影，并应用带截断的 SwiGLU 激活。下投影为每个专家返回 512 个值。FlashInfer 使用 FP32 累加加权和，再为第二次全到全交换返回 BF16 向量。</p>
+<h2>B300 上的专家精度</h2>
+<p>每个专家有三组权重矩阵，连接宽度为 512 和 2,048 的层。在 BF16 下，每个专家需要 6 MiB。36 个 MoE 层的路由权重共占 <strong>864 GiB</strong>（36 × 4,096 × 6 MiB）；使用 8 个工作进程且所有层都常驻 GPU 时，每张 GPU 需要 <strong>108 GiB</strong>。</p>
+<p>在<a href="#cafe">咖啡馆渲染结果</a>中，我们先比较了原生 BF16 实现与 FlashInfer BF16 实现，然后分别用 MXFP8 和 NVFP4 表示 FlashInfer 路由专家。注意力、共享专家和其他分支仍保持原来的精度。</p>
+<table>
+<thead>
+<tr>
+<th>播放 MP4</th>
+<th align="right">时间（秒）</th>
+<th align="right">峰值显存（GiB）</th>
+<th align="right">RGB 误差</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="assets/2026-12-29-magi2-day0/cafe-native-bf16.mp4">原生 BF16</a></td>
+<td align="right">116.05</td>
+<td align="right">166.98</td>
+<td align="right">参考值</td>
+</tr>
+<tr>
+<td><a href="assets/2026-12-29-magi2-day0/cafe-flashinfer-bf16.mp4">FlashInfer BF16</a></td>
+<td align="right">113.36</td>
+<td align="right">173.42</td>
+<td align="right">1.44</td>
+</tr>
+<tr>
+<td><a href="assets/2026-12-29-magi2-day0/cafe-flashinfer-mxfp8.mp4">FlashInfer MXFP8</a></td>
+<td align="right">114.15</td>
+<td align="right">114.73</td>
+<td align="right">2.37</td>
+</tr>
+<tr>
+<td><a href="assets/2026-12-29-magi2-day0/cafe-flashinfer-nvfp4.mp4">FlashInfer NVFP4</a></td>
+<td align="right">111.58</td>
+<td align="right">89.41</td>
+<td align="right">7.23</td>
+</tr>
+</tbody></table>
+<p>8 个工作进程中的最高峰值显存从 FlashInfer BF16 的 173.42 GiB 降至 NVFP4 的 89.41 GiB，下降 <strong>48.4%</strong>。MXFP8 使用 114.73 GiB。三次 FlashInfer 运行的完成时间相差不到 3 秒。</p>
+<p>即使两个 BF16 实现生成的像素也不完全相同。我们以原生 BF16 画面为参考，在 0–255 的 RGB 通道范围内计算平均绝对误差。FlashInfer BF16 的误差为 1.44，NVFP4 为 7.23。我们没有评估音频质量或口型同步。</p>
+<details markdown="1">
+<summary>离线计时、显存和 RGB 误差</summary>
+
+<p>测试使用早期版本的 FlashInfer 集成。完成两个预热步后，我们为每种配置各计时一次包含 16 个采样步的离线请求。时间不包括模型加载、专家格式转换、文件写入和 MP4 编码。峰值显存取 8 张 GPU 中 PyTorch 记录到的最高分配量，不包括 PyTorch 之外分配的显存。</p>
+<p>MXFP8 和 NVFP4 分别使用带缩放因子的 8 位和 4 位权重及激活。RGB 误差在编码 MP4 之前的原始帧上计算。</p>
+</details>
+
+<h2>RTX 上的 Sol-Attn</h2>
+<p>量化专家不会减少注意力的计算量。对咖啡馆片段而言，在尚未计入音频、文本或参考输入之前，稠密注意力的每个头仍需计算 <strong>514 亿对视频 token</strong>（226,800²）。</p>
+<p><a href="https://nvlabs.github.io/Sana/Sol-Attn/">Sol-Attn</a>把序列划分为每块 64 个 token。对于每个查询块，每个注意力头都会估算哪些键块值得执行完整的 token 级注意力。</p>
+<p>内核会对当前块、相邻块以及分数高于自适应阈值的块执行完整计算。对于其余块，它使用键的均值和值的总和，并在注意力权重中考虑块长。MAGI-2 的实现会让所有包含音频、文本或参考 token 的块在两个方向上都保持稠密计算，其中也包括横跨视频和音频边界的块。这样，在后续去噪步中，视频 token 的变化仍然可以影响音轨。</p>
+<h3>单 GPU 注意力延迟</h3>
+<p>我们比较了一次 Sol-Attn 调用与一次稠密 FlashAttention-2 调用。合成输入包含 <strong>93,795 个 token</strong>，与 4 秒森林请求的序列长度一致。测试使用随机 BF16 张量，并把其中 89,887 行标记为视频。计时包含 Sol-Attn 的预处理。</p>
+<div class="magi-timings" role="group" aria-label="单张 GPU 上一次注意力调用的耗时，单位为毫秒">
+  <strong>RTX PRO 6000<small>加速 3.55 倍</small></strong>
+  <div>稠密<i style="width: 93.68%"></i><span>98.55 ms</span></div>
+  <div>Sol-Attn<i class="magi-sol" style="width: 26.41%"></i><span>27.78 ms</span></div>
+  <strong>RTX 5090<small>加速 3.31 倍</small></strong>
+  <div>稠密<i style="width: 100.00%"></i><span>105.20 ms</span></div>
+  <div>Sol-Attn<i class="magi-sol" style="width: 30.25%"></i><span>31.83 ms</span></div>
+</div>
+
+<p>在大约每 24 个 token 中有 23 个被标记为视频时，两种 GPU 上的加速比都会随序列长度增加而提高。</p>
+<table>
+<thead>
+<tr>
+<th align="right">有效 token 数</th>
+<th align="right">RTX PRO 6000</th>
+<th align="right">RTX 5090</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">12,654</td>
+<td align="right">1.94×</td>
+<td align="right">1.90×</td>
+</tr>
+<tr>
+<td align="right">46,963</td>
+<td align="right">3.30×</td>
+<td align="right">3.15×</td>
+</tr>
+<tr>
+<td align="right">93,795</td>
+<td align="right">3.55×</td>
+<td align="right">3.31×</td>
+</tr>
+</tbody></table>
+<p>在 93,795 个 token 上重复测试，RTX PRO 6000 的加速比仍为 3.55×，RTX 5090 为 3.33×。更长的测试使用 <strong>227,295 个 token</strong>，其中包括 226,800 个视频 token 和 495 个其他 token。序列长度以及可采用近似计算的 token 比例都发生了变化。</p>
+<div class="magi-timings" role="group" aria-label="使用 227,295 个合成 token 的一次注意力调用耗时，单位为毫秒">
+  <strong>RTX PRO 6000<small>加速 4.89 倍</small></strong>
+  <div>稠密<i style="width: 91.74%"></i><span>573.13 ms</span></div>
+  <div>Sol-Attn<i class="magi-sol" style="width: 18.76%"></i><span>117.22 ms</span></div>
+  <strong>RTX 5090<small>加速 4.61 倍</small></strong>
+  <div>稠密<i style="width: 100.00%"></i><span>624.71 ms</span></div>
+  <div>Sol-Attn<i class="magi-sol" style="width: 21.71%"></i><span>135.65 ms</span></div>
+</div>
+
+<p><em>在 RTX 5090 和 B300 上，我们只进行了 Sol-Attn 算子级测试。所有 B300 视频基准测试均使用稠密注意力。</em></p>
+<details markdown="1">
+<summary>注意力输入、计时方法与数值差异</summary>
+
+<p>每个输入包含 8 个查询头、1 个键/值头，头维度为 128。在同一张 GPU 上，两种后端接收完全相同的张量；不同 GPU 之间使用的张量不同。我们分别预热每种后端 3 次，交替测试顺序，并取 8 次 CUDA event 计时的中位数。计时包含填充、可学习的注意力 sink 和键/值扩展，不包含投影、专家层、通信和编解码器。</p>
+<p>在 227,295 个 token 下，相对于稠密注意力，RTX PRO 6000 上的相对 L2 差异为 0.762，RTX 5090 上为 0.730。这些值描述随机输入上的算子输出；下文的视频测试使用真实提示词。</p>
+<p>对于每个头，选择器会用一个块的查询均值与其他块的键均值计算分数。阈值设为估算均值加一个估算标准差。实际执行完整计算的块占比取决于输入。</p>
+</details>
+
+<h3>八张 GPU 上的视频生成</h3>
+<p>在 8 张 RTX PRO 6000 Blackwell Server Edition GPU 上，纯文本森林请求使用稠密注意力需要 <strong>128.97 秒</strong>，使用 Sol-Attn 需要 <strong>79.32 秒</strong>。路由专家始终采用 NVFP4；我们还分别对锁定首帧和混合参考输入进行了同样的对比。</p>
+<div class="magi-demo" id="attention-demo">
+  <nav aria-label="选择 MAGI-2 输入类型" hidden>
+    <button type="button" aria-controls="magi-0">文本</button>
+    <button type="button" aria-controls="magi-1">首帧</button>
+    <button type="button" aria-controls="magi-2">混合参考</button>
+  </nav>
+  <section id="magi-0" aria-label="文本输入对比">
+    <p>“风吹动蓝色森林里的树枝。树叶沙沙作响，一只鸟发出鸣叫。”</p>
+    <div class="magi-pair">
+      <figure>
+        <video controls playsinline preload="none" poster="assets/2026-12-29-magi2-day0/t2v-dense.jpg" aria-label="文本输入、稠密注意力、视频与立体声音频">
+          <source src="assets/2026-12-29-magi2-day0/t2v-dense.mp4" type="video/mp4">
+          <source src="assets/2026-12-29-magi2-day0/t2v-dense.webm" type="video/webm">
+        </video>
+        <figcaption><a href="assets/2026-12-29-magi2-day0/t2v-dense.mp4">稠密注意力 ↗</a> <strong>128.97 秒</strong></figcaption>
+      </figure>
+      <figure>
+        <video controls playsinline preload="none" poster="assets/2026-12-29-magi2-day0/t2v-sol.jpg" aria-label="文本输入、Sol-Attn、视频与立体声音频">
+          <source src="assets/2026-12-29-magi2-day0/t2v-sol.mp4" type="video/mp4">
+          <source src="assets/2026-12-29-magi2-day0/t2v-sol.webm" type="video/webm">
+        </video>
+        <figcaption><a href="assets/2026-12-29-magi2-day0/t2v-sol.mp4">Sol-Attn ↗</a> <strong>79.32 秒</strong></figcaption>
+      </figure>
+    </div>
+    <p><strong>加速 1.63 倍</strong> · 节省 49.65 秒 · 帧 SSIM 0.677</p>
+  </section>
+  <section id="magi-1" aria-label="首帧输入对比">
+    <p>“镜头缓慢移向林间空地。头顶的树叶沙沙作响。”</p>
+    <div class="magi-pair">
+      <figure>
+        <video controls playsinline preload="none" poster="assets/2026-12-29-magi2-day0/i2v-dense.jpg" aria-label="锁定首帧、稠密注意力、视频与立体声音频">
+          <source src="assets/2026-12-29-magi2-day0/i2v-dense.mp4" type="video/mp4">
+          <source src="assets/2026-12-29-magi2-day0/i2v-dense.webm" type="video/webm">
+        </video>
+        <figcaption><a href="assets/2026-12-29-magi2-day0/i2v-dense.mp4">稠密注意力 ↗</a> <strong>145.56 秒</strong></figcaption>
+      </figure>
+      <figure>
+        <video controls playsinline preload="none" poster="assets/2026-12-29-magi2-day0/i2v-sol.jpg" aria-label="锁定首帧、Sol-Attn、视频与立体声音频">
+          <source src="assets/2026-12-29-magi2-day0/i2v-sol.mp4" type="video/mp4">
+          <source src="assets/2026-12-29-magi2-day0/i2v-sol.webm" type="video/webm">
+        </video>
+        <figcaption><a href="assets/2026-12-29-magi2-day0/i2v-sol.mp4">Sol-Attn ↗</a> <strong>84.33 秒</strong></figcaption>
+      </figure>
+    </div>
+    <p><strong>加速 1.73 倍</strong> · 节省 61.23 秒 · 帧 SSIM 0.799</p>
+  </section>
+  <section id="magi-2" aria-label="混合参考输入对比">
+    <p>“使用 ref_1 的纹理、ref_2 的镜头运动和 ref_3 的节奏。”</p>
+    <div class="magi-pair">
+      <figure>
+        <video controls playsinline preload="none" poster="assets/2026-12-29-magi2-day0/r2v-dense.jpg" aria-label="混合参考输入、稠密注意力、视频与立体声音频">
+          <source src="assets/2026-12-29-magi2-day0/r2v-dense.mp4" type="video/mp4">
+          <source src="assets/2026-12-29-magi2-day0/r2v-dense.webm" type="video/webm">
+        </video>
+        <figcaption><a href="assets/2026-12-29-magi2-day0/r2v-dense.mp4">稠密注意力 ↗</a> <strong>229.60 秒</strong></figcaption>
+      </figure>
+      <figure>
+        <video controls playsinline preload="none" poster="assets/2026-12-29-magi2-day0/r2v-sol.jpg" aria-label="混合参考输入、Sol-Attn、视频与立体声音频">
+          <source src="assets/2026-12-29-magi2-day0/r2v-sol.mp4" type="video/mp4">
+          <source src="assets/2026-12-29-magi2-day0/r2v-sol.webm" type="video/webm">
+        </video>
+        <figcaption><a href="assets/2026-12-29-magi2-day0/r2v-sol.mp4">Sol-Attn ↗</a> <strong>180.46 秒</strong></figcaption>
+      </figure>
+    </div>
+    <p><strong>加速 1.27 倍</strong> · 节省 49.14 秒 · 帧 SSIM 0.899</p>
+  </section>
+  <footer hidden><button type="button">同时静音播放</button><span>取消任一播放器的静音，即可听到其音轨。</span></footer>
+</div>
+
+<p><em>请求生成 4 秒、720p、25 fps 的视频，使用 16 个采样步和随机种子 42。预热后，每种输入和后端各计时一次，截止到服务器保存 MP4 文件。图注链接指向原始文件。</em></p>
+<p>在纯文本对比中，两段视频里树枝围住天空的形状不同，Sol-Attn 片段的音量也更小。帧 SSIM 衡量 102 个已解码帧之间的视觉相似度；它无法体现音量差异，也不能判断声音是否与动作同步。</p>
+<p>三种输入的服务器耗时几何平均值从 <strong>162.74 秒降至 106.47 秒</strong>，相当于加速 1.53 倍、耗时减少 34.6%。纯文本请求加速 1.63 倍；这里的端到端时间包括输入编码、通信、专家计算、解码和文件输出。前文 3.55 倍的结果只涵盖相同序列长度下的一次合成注意力调用。</p>
+<div class="magi-timings" role="group" aria-label="八张 RTX PRO 6000 GPU 上的服务器耗时，单位为秒">
+  <strong>文本<small>加速 1.63 倍</small></strong>
+  <div>稠密<i style="width: 56.17%"></i><span>128.97 s</span></div>
+  <div>Sol-Attn<i class="magi-sol" style="width: 34.55%"></i><span>79.32 s</span></div>
+  <strong>首帧<small>加速 1.73 倍</small></strong>
+  <div>稠密<i style="width: 63.40%"></i><span>145.56 s</span></div>
+  <div>Sol-Attn<i class="magi-sol" style="width: 36.73%"></i><span>84.33 s</span></div>
+  <strong>混合参考<small>加速 1.27 倍</small></strong>
+  <div>稠密<i style="width: 100.00%"></i><span>229.60 s</span></div>
+  <div>Sol-Attn<i class="magi-sol" style="width: 78.60%"></i><span>180.46 s</span></div>
+</div>
+
+<p>在 H100、H200 和 B200 上，使用 Sol-Attn 反而使混合参考请求变慢。加入一张图片、一段视频和一条独立音轨后，序列长度从 93,795 增加到 123,145 个 token，而新增的参考块必须保持稠密计算。</p>
+<table>
+<thead>
+<tr>
+<th>8 张 GPU</th>
+<th align="right">文本</th>
+<th align="right">首帧</th>
+<th align="right">混合参考</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RTX PRO 6000</td>
+<td align="right">1.63×</td>
+<td align="right">1.73×</td>
+<td align="right">1.27×</td>
+</tr>
+<tr>
+<td>H100</td>
+<td align="right">1.21×</td>
+<td align="right">1.07×</td>
+<td align="right">0.91×</td>
+</tr>
+<tr>
+<td>H200</td>
+<td align="right">1.23×</td>
+<td align="right">1.08×</td>
+<td align="right">0.93×</td>
+</tr>
+<tr>
+<td>B200</td>
+<td align="right">1.26×</td>
+<td align="right">1.05×</td>
+<td align="right">0.68×</td>
+</tr>
+</tbody></table>
+<p><em>加速比为稠密注意力服务器耗时除以 Sol-Attn 服务器耗时；低于 1× 表示性能下降。每个值都基于开发版权重下、每种后端各一次请求。</em></p>
+<p>在 B200 上，纯文本提示词使用 Sol-Attn 节省了 6.60 秒（31.72 秒降至 25.12 秒），而混合参考请求增加了 25.28 秒（54.48 秒增至 79.76 秒）。因此，在 H100、H200 和 B200 上处理混合参考输入时，我们会继续使用稠密注意力。四种系统中，只有 RTX PRO 6000 在三种输入上都因 Sol-Attn 而加速。</p>
+<details markdown="1">
+<summary>服务配置与计时边界</summary>
+
+<p>同一对比组内，构建版本、检查点、输入、随机种子、专家格式和放置方式保持不变，但不同组可能运行在不同主机上。每台服务器使用 8 张 GPU、八路 Ulysses、8 个文本编码器工作进程和分块视频解码。RTX PRO 6000 使用 FlashInfer NVFP4 专家；H100 和 H200 使用 FP8；这三种配置均保留 8 个常驻层。B200 则让全部 40 层常驻，并使用 FlashInfer BF16 专家。</p>
+<p>完成一个预热步后，我们每次只提交一个请求。服务器计时不包括启动和客户端下载。每段视频包含 102 帧，帧率 25 fps，并带 44.1 kHz 立体声音频。我们使用 FFmpeg 对原始 MP4 的 YUV 通道计算平均结构相似性（SSIM）。播放器同时提供 WebM 副本。</p>
+</details>
+
+<h2>让权重传输与计算重叠</h2>
+<p>更快的注意力内核会缩短预取下一层权重的时间窗口。我们在 H100 上观察到了这一点：切换到 Sol-Attn 后出现了等待停顿，但整个请求仍然更快。下面的 B300 跟踪展示了权重传输如何嵌入各层计算之间。</p>
+<p>在 4 张 B300 上，每个工作进程拥有每个 MoE 层中的 4 个路由头。如果让全部 BF16 专家常驻，每张 GPU 需要 216 GiB 显存。本次跟踪让 40 个 Transformer 层中的 28 层常驻 GPU，其余 12 层使用分布式逐层卸载（distributed layerwise offload，DLO）。每张 GPU 在每个去噪步传输 71.61 GiB。</p>
+<p>我们交错排列常驻层和流式传输层。当第 8 层从一个缓冲区读取权重时，复制流会把第 11 层的权重填入另一个缓冲区。第 9 层和第 10 层常驻，因此可以用三层的计算时间来覆盖这次传输。</p>
+<p align="center">
+<a href="assets/2026-12-29-magi2-day0/dlo-overlap.png"><img src="assets/2026-12-29-magi2-day0/dlo-overlap.png" width="100%" alt="GPU 0 在计算第 8 至第 10 层期间预取第 11 层。10 秒视频中，权重提前 993 ms 到达；3 秒视频中提前 57 ms 到达。"></a>
+<br>
+<em>图 3 · 四 B300 节点的 GPU 0 预取第 11 层。两条跟踪使用不同的时间刻度。</em>
+</p>
+
+<p>在 GPU 0 上，两种输入的复制都耗时约 151 ms。10 秒视频中，复制在第 11 层开始前 <strong>993 ms</strong> 完成；3 秒视频中则提前 <strong>57 ms</strong>。两个请求使用不同的参考输入，因此不能把这个差距完全归因于视频时长。</p>
+<table>
+<thead>
+<tr>
+<th>每张 GPU</th>
+<th align="right">10 秒视频</th>
+<th align="right">3 秒视频</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>两个 DiT 步</td>
+<td align="right">30.393 秒</td>
+<td align="right">5.294 秒</td>
+</tr>
+<tr>
+<td>权重复制</td>
+<td align="right">3.100 秒</td>
+<td align="right">3.129 秒</td>
+</tr>
+<tr>
+<td>未与计算重叠的复制</td>
+<td align="right">29.25 ms</td>
+<td align="right">178.26 ms</td>
+</tr>
+<tr>
+<td><strong>与计算并行的复制时间</strong></td>
+<td align="right"><strong>99.06%</strong></td>
+<td align="right"><strong>94.30%</strong></td>
+</tr>
+<tr>
+<td>使用前的最小提前量</td>
+<td align="right">330.49 ms</td>
+<td align="right">15.60 ms</td>
+</tr>
+</tbody></table>
+<p><em>数据来自预热后的两个去噪步。10 秒请求使用锁定首帧和混合参考，3 秒请求使用两张图片。时长为每张 GPU 的均值；最小提前量取 4 张 GPU 中的最小值。</em></p>
+<p>每条跟踪中，我们能够与消费层对应起来的 92 次复制都在该层开始前完成。较短视频仍有 178.26 ms 的复制时间落在计算之外。一次复制可以和集合通信重叠并按时完成，但不一定与计算内核重叠。</p>
+<h3>H100 上的预取停顿</h3>
+<p>我们在 8 张 H100 上用两种视频时长运行森林提示词，采用 FP8 专家和 8 个常驻层。每张 GPU 在每一步流式传输 32 层，共 70.79 GiB。四次运行中的复制中位数都约为 44 ms。本实验在同一进程中切换注意力后端；正常服务切换后端时必须重启。</p>
+<table>
+<thead>
+<tr>
+<th>到达等待点时的最小余量</th>
+<th align="right">4 秒视频</th>
+<th align="right">10 秒视频</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>稠密注意力</td>
+<td align="right">提前 24.25 ms</td>
+<td align="right">提前 313.84 ms</td>
+</tr>
+<tr>
+<td>Sol-Attn</td>
+<td align="right"><strong>迟到 10.66 ms</strong></td>
+<td align="right">提前 118.94 ms</td>
+</tr>
+</tbody></table>
+<p>在 16 个采样步中，8 张 GPU 共发起 <strong>4,096 次预取</strong>（8 × 16 × 32）。对于 4 秒视频，稠密注意力为每次复制都留下了足够时间；使用 Sol-Attn 时，计算流到达等待点后仍有 256 次复制尚未完成，占 6.25%。每张 GPU 的累计等待时间平均为 180 ms，但服务器总耗时仍从 <strong>62.16 秒降至 39.81 秒</strong>。</p>
+<p>对于 10 秒视频，两种后端的所有复制都能按时完成。Sol-Attn 的最小提前量为 118.94 ms，服务器耗时从 <strong>263.30 秒降至 141.90 秒</strong>。</p>
+<p><em>该诊断使用另一组独立运行。预热一个采样步后，我们对每种设置各计时一次 16 步请求；分辨率 720p、25 fps、随机种子 42。CUDA event 测量从复制完成到计算流等待点之间的间隔，其中包括为下一步执行的最后一次预取。</em></p>
+<h3>B200 上的层常驻数量</h3>
+<p>让更多层常驻 GPU 可以减少去噪期间的传输量，但会增加请求开始阶段的工作。我们在同一组 8 张 B200 上测试了 8 个与 22 个常驻层，使用 FP8 专家、稠密注意力和 4 秒请求。</p>
+<p>常驻 22 层时，每张 GPU 每步传输的字节数减少 <strong>43.6%</strong>，但 40 层前向过程只缩短了 <strong>16.9 ms</strong>（0.9%），而初始复制每张 GPU 多耗时 <strong>608.7 ms</strong>。我们只分析了三个采样步，因此仅凭这次跟踪无法判断哪种配置完成整个请求更快。</p>
+<details markdown="1">
+<summary>B200 传输与计算耗时</summary>
+
+<p>完成一个预热步后，我们使用 Nsight Systems 分析三个去噪步，并对后两个取平均。复制大小和时间均为每张 GPU 的平均值；40 层区间取每一步最慢工作进程的耗时。两种配置生成的 MP4 哈希值相同。</p>
+<table>
+<thead>
+<tr>
+<th>每个请求或采样步</th>
+<th align="right">常驻 8 层</th>
+<th align="right">常驻 22 层</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>每个请求的初始复制</td>
+<td align="right">348.0 ms</td>
+<td align="right">956.7 ms</td>
+</tr>
+<tr>
+<td>每步权重流量</td>
+<td align="right">70.52 GiB</td>
+<td align="right">39.80 GiB</td>
+</tr>
+<tr>
+<td>每步未与计算重叠的复制</td>
+<td align="right">185.9 ms</td>
+<td align="right">110.6 ms</td>
+</tr>
+<tr>
+<td>每步 40 层计算</td>
+<td align="right">1,814.7 ms</td>
+<td align="right">1,797.8 ms</td>
+</tr>
+</tbody></table>
+</details>
+
+<h2>B300 离线生成延迟</h2>
+<p>我们使用 InferRSI，分别为两种 B300 布局比较基线构建与优化构建。三种相同的 10 秒工作负载都使用稠密注意力和 BF16 权重。计时范围从输入条件处理开始，到最后一个工作进程把视频和音频传回主机内存为止，不包括 MP4 编码、文件写入和 HTTP。</p>
+<p>每种输入取三次运行的中位数，再对三个中位数求平均。优化构建在 8 张 B300 上为 <strong>120.57 秒</strong>，在 4 张 B300 上为 <strong>246.03 秒</strong>。</p>
+<p align="center">
+<a href="assets/2026-12-29-magi2-day0/b300-latency.png"><img src="assets/2026-12-29-magi2-day0/b300-latency.png" width="100%" alt="对于三种 10 秒工作负载，8 张 B300 的平均延迟从 131.1 秒降至 120.6 秒，4 张 B300 从 306.9 秒降至 246.0 秒；两种布局都与各自的基线比较。"></a>
+<br>
+<em>图 4 · 生成 10 秒、720p、25 fps、带立体声音频的视频时的离线延迟中位数。每根柱表示三次运行。</em>
+</p>
+
+<p>在 <strong>8 张 GPU</strong> 上，三个中位数的平均值从 131.12 秒降至 120.57 秒，下降 <strong>8.0%</strong>。改动涵盖专家内核、注意力调度和解码。两个构建都让 Transformer 常驻 GPU，用一个工作进程运行文本编码器，并把解码分布到 8 个工作进程。</p>
+<p>在 <strong>4 张 GPU</strong> 上，自动选择内核和传输策略，再加上主机侧权重暂存，使同一指标从 306.87 秒降至 246.03 秒，下降 <strong>19.8%</strong>。该配置流式传输全部 40 层，并在一张 GPU 上解码；前文的预取跟踪则让 28 层常驻。</p>
+<p>由于解码器布局和权重放置方式会随 GPU 数量变化，这组测试无法单独衡量 GPU 数量翻倍带来的加速。</p>
+<details markdown="1">
+<summary>36 次离线运行的逐输入中位数与输出校验</summary>
+
+<table>
+<thead>
+<tr>
+<th>10 秒请求</th>
+<th align="right">8× B300，优化前 → 优化后</th>
+<th align="right">4× B300，优化前 → 优化后</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>纯文本</td>
+<td align="right">127.449 → 116.970 秒</td>
+<td align="right">301.345 → 241.086 秒</td>
+</tr>
+<tr>
+<td>图片、带声音的视频和独立音频</td>
+<td align="right">132.992 → 122.406 秒</td>
+<td align="right">305.442 → 248.565 秒</td>
+</tr>
+<tr>
+<td>锁定首帧与混合参考</td>
+<td align="right">132.924 → 122.341 秒</td>
+<td align="right">313.807 → 248.436 秒</td>
+</tr>
+<tr>
+<td><strong>三个中位数的平均值</strong></td>
+<td align="right"><strong>131.122 → 120.572 秒</strong></td>
+<td align="right"><strong>306.865 → 246.029 秒</strong></td>
+</tr>
+</tbody></table>
+<p>每个构建都在预发布权重上以随机种子 42 串行运行请求。每种输入先执行两个预热步，再运行三次未分析的 16 步请求。Rank 0 返回 250 个原始帧，以及每个声道 441,344 个音频采样。计时不包括模型加载和预热。</p>
+<p>8 GPU 对比覆盖文本特征、最终视频与音频潜变量、RGB 帧和立体声音频；45 对数组全部逐位相同。4 GPU 研究比较了 72 对数组，没有发现任何字节变化。这些检查只适用于稠密 BF16 对比。</p>
+</details>
+
+<h2>华为昇腾上的 MindIE-SD</h2>
+<p>如果把咖啡馆片段的视频 token 数量翻倍，稠密注意力在每个去噪步中需要计算的视频 token 对数量会变为四倍，路由器也要为两倍数量的 token 执行专家选择。在昇腾 950 NPU 上，MindIE-SD 会减少每个注意力头实际计算的 token 对数量，并降低各工作进程运行专家时需要传输的数据量。</p>
+<h3>EagleQBSA 稀疏注意力</h3>
+<p>对于每个查询块，MindIE-SD 的 <a href="https://github.com/Ascend/MindIE-SD/blob/a34c4ef4924b4d2c50f7b3316161ed4d4cc314a0/docs/en/features/sparse.md#L37-L76">RainFusion</a> 后端会为每个查询头分别对键块排序。在混合精度模式下，<a href="https://www.hiascend.com/activities/dynamic-news/809">EagleQBSA 内核</a>只读取被选中的键/值块，并使用低精度矩阵乘法计算这些块上的注意力。</p>
+<p><a href="https://github.com/vllm-project/vllm-omni/blob/7a23451f537f92b8f3f7005377de4c081d9f4c86/recipes/SandAI/MAGI-2/MAGI-2-NPU.md#L240-L253">MAGI-2 配置方案</a>在 16 个去噪步的前两个和后两个步骤中使用全部块。其余 12 步中，RainFusion 会让包含文本、音频或首个视频潜变量帧 token 的块在两个方向上都保持稠密计算，其中也包括横跨两种模态边界的块。</p>
+<p>查询和键往往会在块内聚集，因此 EagleQBSA 将 Q 和 K 量化为 INT8，每个块共用一个缩放因子。V 中数值的动态范围更大，内核将其量化为 FP8，并为每个通道使用一个缩放因子。</p>
+<p>分数从负责矩阵乘法的 NPU Cube 单元传向负责 softmax 的 Vector 单元时，内核会对分数矩阵进行转置。这样 Vector 单元就能并行归约成对的列，求出每一行的最大值与总和。</p>
+<p>在与 V 相乘之前，EagleQBSA 会把 softmax 概率从 FP16 转为 FP8。<a href="https://github.com/Ascend/MindIE-SD/blob/a34c4ef4924b4d2c50f7b3316161ed4d4cc314a0/docs/en/features/core_layers.md#L253-L255">原始模式</a>（<code>inner_precise=4</code>）使用位运算近似完成转换。对于 MAGI-2 的混合精度分组查询注意力，<a href="https://github.com/vllm-project/vllm-omni/blob/7a23451f537f92b8f3f7005377de4c081d9f4c86/vllm_omni/diffusion/attention/backends/rainfusion_attn.py#L152-L168">vLLM-Omni 选择 <code>inner_precise=6</code></a>，使用两次 FP16 乘法。</p>
+<p>在模式 4 中，EagleQBSA 还可以在最后一个键块上，<a href="https://github.com/Ascend/MindIE-SD/blob/a34c4ef4924b4d2c50f7b3316161ed4d4cc314a0/docs/en/features/core_layers.md#L282-L286">把每个查询头可学习的 attention sink 合并进 softmax</a>。这可以避免把 log-sum-exp 写回内存，也无需对输出再遍历一次。<a href="https://github.com/vllm-project/vllm-omni/blob/7a23451f537f92b8f3f7005377de4c081d9f4c86/vllm_omni/diffusion/models/magi2/modeling.py#L437-L470">vLLM-Omni 中的 MAGI-2 集成</a>仍通过第二次遍历来应用 sink。</p>
+<h3>融合多头 MoE</h3>
+<p>使用八路头并行时，每张 NPU 拥有 16 个路由头中的两个。每个头针对每个 token，从自己的 256 个专家池中选择 8 个专家。如果把投影、路由和归约拆成独立算子，会增加内核启动次数，并反复把中间结果写回内存。</p>
+<p>MindIE-SD 的 <code>fused_mhmoe</code> 把这些工作整合为<a href="https://github.com/Ascend/MindIE-SD/blob/a34c4ef4924b4d2c50f7b3316161ed4d4cc314a0/mindiesd/layers/mhmoe/layer.py#L91-L148">四个阶段</a>：</p>
+<ol>
+<li>把 token 投影为 16 个头，并通过全到全交换把每个头发送给其所有者。</li>
+<li>为每个本地头计算专家分数，选择得分最高的 8 个专家。</li>
+<li>执行选中的专家，并使用路由权重合并输出；这一阶段还会计算共享专家和模态专用专家的输出。</li>
+<li>把各头的输出送回拥有相应 token 的工作进程，再把拼接后的头投影回 6,144 维。</li>
+</ol>
+<p>两次通信都可以与各自的投影计算重叠。在专家计算内部，Cube 和 Vector 单元以流水方式执行矩阵乘法和逐元素运算，使更少的中间张量需要通过 HBM 往返传输。</p>
+<h3>专家的混合精度</h3>
+<p>路由把每个 token 的计算限制在一层 4,096 个专家中的 128 个，但不会缩小完整的权重库。跨越 36 层后，工作进程仍然必须能够访问全部 <strong>4638.6 亿个路由参数</strong>，并在每个去噪步读取被选中专家的权重。</p>
+<p><a href="https://github.com/vllm-project/vllm-omni/blob/7a23451f537f92b8f3f7005377de4c081d9f4c86/vllm_omni/diffusion/models/magi2/layers/npu/mh_moe.py#L270-L328">vLLM-Omni 的融合 MHMoE 路径</a>使用 BF16。MindIE-SD 还提供<a href="https://github.com/Ascend/MindIE-SD/blob/a34c4ef4924b4d2c50f7b3316161ed4d4cc314a0/mindiesd/layers/mhmoe/weights.py#L13-L51">混合精度专家内核</a>：路由专家使用 MXFP4 权重与激活（W4A4），共享专家和模态专用专家使用 MXFP8（W8A8）。</p>
+<p>每组 32 个权重共享一个缩放因子。这种打包方式既减少权重占用的空间，也降低每个工作进程需要读取的字节数。前馈内核在消费激活值时直接完成量化，从而避免单独往返一次内存。</p>
+<h2>快速开始</h2>
+<p>把<a href="https://huggingface.co/sand-ai/MAGI-2">官方 <code>sand-ai/MAGI-2</code> 权重</a>、Qwen3.5-27B 和编解码器放在主机上的同一模型目录中。下面的示例使用 <code>/models/MAGI-2</code>。</p>
+<h3>使用 Docker 运行</h3>
+<p>以下命令会在容器内打开 shell。如果模型下载在其他位置，只需修改 <code>src=</code> 后的路径；容器内仍会将其挂载为 <code>/models/MAGI-2</code>。运行环境需要 Linux 和 NVIDIA Container Toolkit。</p>
+<pre><code class="language-console">docker run --rm -it --gpus all --network host \
+  --shm-size=64g --ulimit memlock=-1:-1 \
+  --mount &quot;type=bind,src=/models/MAGI-2,dst=/models/MAGI-2,readonly&quot; \
+  --entrypoint /bin/bash vllm/vllm-omni:magi-2
+</code></pre>
+<h3>已测试的 GPU 配置</h3>
+<table>
+<thead>
+<tr>
+<th>8 张 GPU</th>
+<th>路由专家</th>
+<th>Transformer 放置方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>H100 或 H200</td>
+<td>FlashInfer FP8</td>
+<td>去噪期间常驻 8 层</td>
+</tr>
+<tr>
+<td>RTX PRO 6000</td>
+<td>FlashInfer NVFP4</td>
+<td>去噪期间常驻 8 层</td>
+</tr>
+<tr>
+<td>B200</td>
+<td>FlashInfer BF16</td>
+<td>全部常驻</td>
+</tr>
+<tr>
+<td>B300</td>
+<td>原生 BF16</td>
+<td>全部常驻</td>
+</tr>
+</tbody></table>
+<p><em>我们使用开发版权重和 4 秒请求测试了这些配置。常驻 8 层时，其余 32 层从主机内存流式传入。更长的视频和更多参考输入可能提高峰值显存。</em></p>
+<p>B300 服务配置使用 8 个文本编码器工作进程，每个工作进程都在本地解码完整视频。离线延迟研究则使用一个文本工作进程和分布式解码。</p>
+<details markdown="1">
+<summary>向运行中的服务器发送 5 秒请求</summary>
+
+<p>下面两个示例都要求 MAGI-2 API 服务器已经在 <code>127.0.0.1:8000</code> 运行。进入容器 shell 不会自动启动服务器。客户端需要安装 <code>curl</code> 和 <code>ffprobe</code>。</p>
+<pre><code class="language-bash">curl --fail-with-body -sS http://127.0.0.1:8000/v1/videos/sync \
+  -H &#39;Accept: video/mp4&#39; \
+  --form-string &#39;prompt=A brass bell swings once in a quiet courtyard. A clear chime fades into birdsong.&#39; \
+  -F seconds=5 -F size=1280x720 -F fps=25 -F seed=42 \
+  -F num_inference_steps=16 -o bell.mp4
+
+ffprobe -v error -show_entries stream=codec_type,width,height,avg_frame_rate,nb_frames,sample_rate,channels \
+  -of json bell.mp4
+</code></pre>
+<p>5 秒请求会返回 126 帧、25 fps 的视频，并包含 44.1 kHz 立体声音频。异步端点为 <code>POST /v1/videos</code>。</p>
+</details>
+
+<details markdown="1">
+<summary>使用图片、视频和音频参考进行首帧条件生成</summary>
+
+<p>以下请求使用两张图片、前一个示例生成的 <code>bell.mp4</code>，以及一个 2–30 秒的 WAV 文件。第一张图片锁定开场帧。提示词把第二张图片称为 <code>ref_1</code>，把带原始音轨的视频称为 <code>ref_2</code>，把 WAV 文件称为 <code>ref_3</code>。每种媒体类型的上传索引都从 0 开始。</p>
+<pre><code class="language-bash">curl --fail-with-body -sS http://127.0.0.1:8000/v1/videos/sync \
+  -H &#39;Accept: video/mp4&#39; \
+  --form-string &#39;prompt=Start in the courtyard. Use the colors of ref_1, the motion and chime of ref_2, and the birdsong of ref_3.&#39; \
+  -F input_references=@courtyard.jpg -F input_references=@palette.jpg \
+  -F input_references=@bell.mp4 -F input_references=@birds.wav \
+  -F &#39;extra_params={&quot;first_frame&quot;:0,&quot;reference_groups&quot;:[{&quot;image&quot;:1},{&quot;video&quot;:0,&quot;audio&quot;:&quot;track&quot;},{&quot;audio&quot;:0}]}&#39; \
+  -F seconds=10 -F size=1280x720 -F fps=25 -F seed=42 \
+  -F num_inference_steps=16 -o courtyard.mp4
+</code></pre>
+<p>除首帧外，模型最多接受 50 张参考图片、10 段视频和 10 条独立音频。每段视频或音频必须为 2–30 秒；同一类型的总时长上限为 60 秒。单个 HTTP 请求最多上传 12 个文件。</p>
+</details>
+
+<details markdown="1">
+<summary>CUDA 之外的硬件</summary>
+
+<h3>Intel XPU</h3>
+<p>8 张 Intel D 系列 GPU 使用两种配置生成了 10 秒、720p、带立体声音频的视频。在线 MXFP8 使用 Ulysses 4 和 Ring 2，并让所有层在去噪期间常驻；BF16 使用 Ulysses 8，并流式传输 16 层。</p>
+<h3>华为昇腾</h3>
+<p>昇腾支持原生注意力、分组 MoE 和 rank 本地卸载。<a href="https://github.com/vllm-project/vllm-omni/blob/7a23451f537f92b8f3f7005377de4c081d9f4c86/recipes/SandAI/MAGI-2/MAGI-2-NPU.md#optional-rainfusion-attention">昇腾 950 配置方案</a>还介绍了 <a href="#%E5%8D%8E%E4%B8%BA%E6%98%87%E8%85%BE%E4%B8%8A%E7%9A%84-mindie-sd">MindIE-SD</a> 注意力与<a href="#%E4%B8%93%E5%AE%B6%E7%9A%84%E6%B7%B7%E5%90%88%E7%B2%BE%E5%BA%A6">专家精度</a>设置。</p>
+<p>较早的离线运行采用了不同的并行布局。910B 和 950DT 的 HTTP 配置方案使用八路文本编码和视频解码，仍需完成端到端验证。</p>
+<h3>摩尔线程 MUSA</h3>
+<p>MUSA 支持 BF16 和预量化的 W8A8 FP8 检查点，权重块大小为 128 × 128。在 8 张 MTT S5000 GPU 上，10 秒 BF16 测试使用 DLO，并为每个工作进程配置 72 GiB 锁页主机缓存。尚未验证不使用该缓存时的同一运行。</p>
+</details>
+
+<h3>支持的功能</h3>
+<details markdown="1">
+<summary>44 项功能、配置选项与限制</summary>
+
+<p><strong>使用模型</strong> · <a href="#%E6%8F%90%E7%A4%BA%E8%AF%8D%E4%B8%8E%E5%8F%82%E8%80%83%E8%BE%93%E5%85%A5">输入</a> · <a href="#%E8%BE%93%E5%87%BA%E5%B0%BA%E5%AF%B8%E4%B8%8E%E6%97%B6%E9%95%BF">输出</a> · <a href="#%E6%8E%A8%E7%90%86%E4%B8%8E%E4%BB%BB%E5%8A%A1%E6%8E%A7%E5%88%B6">服务</a> · <a href="#%E5%B1%80%E9%83%A8%E7%BC%96%E8%BE%91%E5%AE%9E%E9%AA%8C%E6%80%A7%E5%8A%9F%E8%83%BD">编辑</a></p>
+<p><strong>运行模型</strong> · <a href="#%E5%B9%B6%E8%A1%8C%E7%BC%96%E7%A0%81%E4%B8%8E%E8%A7%A3%E7%A0%81">编码器与解码器</a> · <a href="#%E5%88%86%E5%B8%83%E5%BC%8F%E5%8E%BB%E5%99%AA">去噪</a> · <a href="#%E6%9D%83%E9%87%8D%E6%94%BE%E7%BD%AE%E4%B8%8E%E9%80%82%E9%85%8D%E5%99%A8">权重</a> · <a href="#%E7%B2%BE%E5%BA%A6%E4%B8%8E%E5%8F%AF%E9%80%89%E5%8A%A0%E9%80%9F">精度</a></p>
+<h3>提示词与参考输入</h3>
+<ul>
+<li><strong>文本生成视频和音频。</strong> 每个请求根据纯文本提示词或结构化 JSON 描述生成一段视频。文本编码器最多接受 16,384 个提示词 token。</li>
+<li><strong>首帧条件生成。</strong> 省略 <code>reference_groups</code> 时，单独一张图片默认锁定首帧。若要把它作为风格参考，请把 <code>first_frame</code> 设为 <code>false</code>，并将图片加入 <code>reference_groups</code>。</li>
+<li><strong>有序参考输入。</strong> 在提示词中按 <code>ref_1</code>、<code>ref_2</code> 等名称引用输入，每个索引只能分配一次；被锁定的首帧不参与编号。</li>
+<li><strong>音轨选择。</strong> 传入 <code>{&quot;video&quot;:0,&quot;audio&quot;:&quot;track&quot;}</code> 可保留参考视频的原始音轨；<code>{&quot;video&quot;:0,&quot;audio&quot;:0}</code> 会为视频配上一条独立录音；<code>{&quot;video&quot;:0}</code> 则只使用视频运动。</li>
+</ul>
+<h3>输出尺寸与时长</h3>
+<ul>
+<li><strong>分辨率。</strong> 每个请求指定 540p 或 720p。例如，540p 的 16:9 视频使用 <code>size=896x512</code>。下表列出支持的尺寸。</li>
+<li><strong>帧率。</strong> 两种分辨率都支持 12.5 和 25 fps。解码器先输出一帧，此后每次输出四帧。25 fps 时，流水线会重复一次最后一帧，因此 5 秒视频有 126 帧、10 秒视频有 250 帧。12.5 fps 时不重复末帧，5 秒视频有 65 帧。</li>
+<li><strong>时长和声音。</strong> 默认配置生成 10 秒、1280×720、25 fps 的视频，最长可请求 30 秒。流水线会把每声道 44.1 kHz 立体声音频的采样数向上取整到 1,024 的倍数，以覆盖所有返回的视频帧。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>宽高比</th>
+<th align="right">540p</th>
+<th align="right">720p</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>16:9</td>
+<td align="right">896×512</td>
+<td align="right">1280×720</td>
+</tr>
+<tr>
+<td>9:16</td>
+<td align="right">512×896</td>
+<td align="right">720×1280</td>
+</tr>
+<tr>
+<td>4:3</td>
+<td align="right">832×624</td>
+<td align="right">1120×832</td>
+</tr>
+<tr>
+<td>3:4</td>
+<td align="right">624×832</td>
+<td align="right">832×1120</td>
+</tr>
+<tr>
+<td>1:1</td>
+<td align="right">720×720</td>
+<td align="right">960×960</td>
+</tr>
+<tr>
+<td>21:9</td>
+<td align="right">1120×480</td>
+<td align="right">1472×640</td>
+</tr>
+</tbody></table>
+<h3>推理与任务控制</h3>
+<ul>
+<li><strong>离线生成。</strong> 在本地运行文本或图片示例；也可以在 Python 中通过 <code>Omni.generate</code> 和 <code>multi_modal_data</code> 传入混合参考。</li>
+<li><strong>同步 HTTP。</strong> <code>POST /v1/videos/sync</code> 会在响应中返回生成完成的 MP4。</li>
+<li><strong>异步 HTTP。</strong> 使用 <code>POST /v1/videos</code> 提交任务，轮询 <code>GET /v1/videos/{id}</code>，再从 <code>GET /v1/videos/{id}/content</code> 下载结果。</li>
+<li><strong>逐步执行。</strong> 将 <code>--step-execution</code> 与 <code>--max-num-seqs 1</code> 配合使用，可在每个去噪步之间把控制权交还调度器。该模式支持一个活动请求，并要求使用 Cache-DiT 或完全不使用缓存。</li>
+<li><strong>取消。</strong> 对排队或运行中的任务调用 <code>DELETE /v1/videos/{id}</code>。同步客户端断开连接也会请求取消，但正在执行的编码、去噪步或解码可能完成后才停止工作进程。</li>
+</ul>
+<h3>局部编辑（实验性功能）</h3>
+<ul>
+<li><strong>视频遮罩。</strong> 将 <code>source_video</code> 与空间遮罩或逐帧 <code>video_noise_mask</code> 配对：0 保留对齐后的源像素，1 重新绘制，0 到 1 之间的值允许部分编辑。视频保留不能与锁定首帧同时使用。</li>
+<li><strong>音频遮罩。</strong> 使用 <code>audio_noise_mask</code>，可以在重绘庭院画面时保留原始钟声，也可以只重新生成声音。音频源既可以是视频音轨，也可以是独立文件。</li>
+<li><strong>区域放大。</strong> <code>edit_region</code> 会裁剪并放大一个矩形区域以进行细节编辑，再把结果合成回完整画面。</li>
+<li><strong>边缘控制。</strong> Alpha 遮罩会把新生成的 RGB 像素与原始帧混合，<code>edit_feather_px</code> 用于柔化内侧边缘。局部编辑流水线会在有损编码前恢复受保护的像素和音频采样。</li>
+</ul>
+<h3>并行编码与解码</h3>
+<ul>
+<li><strong>文本编码器张量并行（TP）。</strong> 在 2、4 或 8 个工作进程上对 Qwen3.5-27B 的语言模型权重分片；每次收集一个投影，以保留原始矩阵维度。</li>
+<li><strong>参考输入并行。</strong> 把不同媒体输入分配给不同工作进程组，再按提示词顺序重新组装，并让每条音轨始终附属于原来的参考视频。</li>
+<li><strong>Wan VAE 编码。</strong> 把图片切成带重叠的条带，或把视频切成时间块，同时在块边界之间保留帧历史。</li>
+<li><strong>Turbo 视频解码。</strong> VAE patch 并行（VPP）把时间瓦片分配给多个工作进程。当每张 CUDA GPU 至少有 200 GiB 显存时，即使配置为 VPP8，Turbo 也会在本地完成解码。</li>
+<li><strong>Wan 视频解码。</strong> 在 <code>--custom-pipeline-args</code> 中把 <code>magi2_video_decoder</code> 设为 <code>wan</code>，并使用 VPP1。无论选择哪个视频解码器，rank 0 都负责音频解码。</li>
+</ul>
+<h3>分布式去噪</h3>
+<ul>
+<li><strong>Ulysses。</strong> 在多张 GPU 间切分 token 序列，并执行全到全交换，使每张 GPU 都能在完整序列上计算分配给自己的注意力头。</li>
+<li><strong>专家分片。</strong> 每个工作进程拥有完整的路由头。使用八路 Ulysses 和 DiT TP1 时，每个工作进程拥有两个路由头，以及每个 MoE 层中属于这两个头的 512 个专家。</li>
+<li><strong>复制引擎通信。</strong> 在符合条件的 NVLink 节点上使用 GPU 复制引擎进行激活值全到全通信；<code>auto</code> 模式不满足条件时回退到 NCCL。</li>
+<li><strong>通信重叠。</strong> 把查询头切成多个分块，使数据传输与注意力计算重叠。需要使用不含 Ring 或 AllGather-KV 的纯 Ulysses，启用复制引擎传输，并选择能整除本地查询头数量的分块数。</li>
+<li><strong>DiT 张量并行。</strong> 在多张 GPU 间切分注意力和前馈权重矩阵，且其并行方式独立于文本编码器 TP。</li>
+<li><strong>环形注意力（Ring attention）。</strong> 沿工作进程环传递 KV 块并合并部分结果，避免每张 GPU 都保存完整 KV 序列。Intel XPU 的 Ring attention 需要 DeepSymm。</li>
+<li><strong>AllGather-KV。</strong> 在计算本地查询之前，跨工作进程收集完整的键和值张量，但需要额外缓冲显存；不能与 Ring attention 同时使用。</li>
+<li><strong>高级 Ulysses。</strong> 当模型的头数不能被工作进程数量整除时，对注意力组和专家头进行填充。</li>
+</ul>
+<h3>权重放置与适配器</h3>
+<ul>
+<li><strong>Transformer 常驻。</strong> 在多个采样步之间，把每个工作进程的 Transformer 分片保留在 GPU 高带宽内存（HBM）中，避免反复从主机传输。</li>
+<li><strong>分布式逐层卸载（DLO）。</strong> 从主机内存流式传输每个工作进程的层；可以让一部分层常驻，并交错安排传输以隐藏<a href="#%E8%AE%A9%E6%9D%83%E9%87%8D%E4%BC%A0%E8%BE%93%E4%B8%8E%E8%AE%A1%E7%AE%97%E9%87%8D%E5%8F%A0">预取延迟</a>。</li>
+<li><strong>混合分片数据并行（HSDP）。</strong> 在序列并行组内对稠密权重分片，同时让每个工作进程的专家库保持本地。独立 HSDP 需要包含专家的预分片检查点。两种 HSDP 模式都要求 DiT TP1，并禁用卸载。</li>
+<li><strong>HSDP 与数据并行（HSDP-DP）。</strong> 使用预分片检查点运行采样步数相同的独立请求。需使用请求模式、DiT TP1 和大小为 1 的序列并行；不支持缓存、组件并行或局部编辑。</li>
+<li><strong>合并 LoRA。</strong> 把参数高效微调（PEFT）的低秩适配器合并进常驻 BF16 投影。该模式不支持路由专家适配器、量化权重、HSDP 或卸载。</li>
+</ul>
+<h3>精度与可选加速</h3>
+<ul>
+<li><strong>FlashAttention。</strong> 自动选择兼容的 CUDA 内核：Hopper 上的 FlashAttention-3 使用一个 KV split；符合条件的 B300 FlashAttention-4 运行可以选择跨 GPU 重新分配查询。</li>
+<li><strong>融合 CUDA 内核。</strong> 把归一化、门控和专家投影合并为更少的内核，减少内存流量；遇到不支持的布局时回退到标准内核。</li>
+<li><strong>参考数值路径。</strong> <code>--fa-deterministic</code> 请求 CUDA 去噪器使用 FlashAttention-2，并让 Turbo-VAED 使用参考潜变量缩放。如果 FlashAttention-2 不可用，去噪器会记录警告并回退到平台默认实现。</li>
+<li><strong><a href="#flashinfer-%E8%B7%AF%E7%94%B1%E4%B8%93%E5%AE%B6">FlashInfer BF16</a>。</strong> 选择 <code>--moe-backend flashinfer_cutedsl</code>，在启动时打包每个工作进程的两个专家头，并跨请求复用。注意力和共享专家仍使用原生内核。</li>
+<li><strong><a href="#rtx-%E4%B8%8A%E7%9A%84-sol-attn">Sol-Attn</a>。</strong> 对一部分视频交互使用块摘要，同时让音频、文本和参考块保持稠密。需要 Sol-Attn 0.5.0、CuTe DSL，以及不含 Ring 或 AllGather-KV 的 Ulysses；必须禁用确定性模式和窗口化注意力。</li>
+<li><strong>CUDA 上的 FlashInfer FP8 与 MXFP8。</strong> 仅针对 MoE 的 <code>fp8_per_channel</code> 和 <code>mxfp8</code> 设置使用 8 位权重与激活（W8A8）。</li>
+<li><strong>CUDA 上的 FlashInfer NVFP4。</strong> <code>nvfp4_per_token</code> 设置在 SM100、SM103 和 SM120 上为路由专家使用 4 位权重与激活（W4A4）。</li>
+<li><strong>Intel XPU 上的在线 MXFP8。</strong> 同时量化路由专家权重和激活。每 32 个 E4M3 值组成一块，共用一个 E8M0 缩放因子。使用原始 BF16 检查点，并禁用 DiT 卸载。</li>
+<li><strong><a href="#eagleqbsa-%E7%A8%80%E7%96%8F%E6%B3%A8%E6%84%8F%E5%8A%9B">昇腾 950 上的 EagleQBSA</a>。</strong> <code>RAINFUSION_ATTN</code> 后端调用 MindIE-SD 的 <code>sparse_attention</code>。把 <code>block_sparse.precision</code> 设为 <code>mix</code>，并用 <code>dense_steps</code> 指定哪些去噪步对所有块采用稠密计算。</li>
+<li><strong><a href="#%E8%9E%8D%E5%90%88%E5%A4%9A%E5%A4%B4-moe">昇腾上的融合 MHMoE</a>。</strong> 只有所有工作进程都能使用 MindIE-SD 时，<a href="https://github.com/vllm-project/vllm-omni/blob/7a23451f537f92b8f3f7005377de4c081d9f4c86/vllm_omni/diffusion/models/magi2/layers/npu/mh_moe.py#L229-L278">BF16 路径</a>才会选择该实现。它要求 DiT TP1，并要求路由头能够平均分配。</li>
+<li><strong>Cache-DiT。</strong> 在单个请求的合适采样步之间复用 Transformer 中间输出；每个请求结束后流水线会重置缓存。</li>
+<li><strong>窗口化视频注意力。</strong> 让目标视频 token 只关注附近的视频块，同时让文本、音频和参考 token 保持全局可见。不能与确定性模式、Ring attention 或 AllGather-KV 同时使用。</li>
+</ul>
+<p><strong>FlashInfer 要求。</strong> 安装包含 CuTe DSL 和 <code>multi_head_latent_moe</code> 的 FlashInfer 构建。使用 CUDA eager 执行、Ulysses 8、DiT TP1 和固定的 BF16 源权重。禁用确定性模式、HSDP、LoRA 和 BF16 检查点 mmap 缓存。切换格式时必须重启服务器。</p>
+<p>重复执行的 B300 测试使用原生 BF16 和稠密注意力，并禁用缓存。Sol-Attn、FP8、MXFP8、NVFP4、Cache-DiT 和窗口化注意力都可能改变输出。</p>
+<p><strong>验证范围。</strong> 我们最初只在更小的模型或独立算子上测试了 Transformer 张量并行、Ring attention、AllGather-KV、高级 Ulysses、HSDP 和 LoRA。Intel XPU 和摩尔线程 MUSA 完成了带音频的全模型文生视频请求，XPU 运行还包括 Ring attention。</p>
+</details>
+
+<h2>致谢</h2>
+<p>Sand.ai 团队</p>
+<p>vLLM-Omni：Zhipeng Wang、Zifeng Mo、Shunyang Li、Weiqing Chen、Fan Zhou、Weiming Liao、Chendi Xue、Xiaodong Ye、Hongsheng Liu、Roger Wang</p>
+<p>感谢 Sand.ai 团队开发 MAGI-2，也感谢 vLLM-Omni 贡献者实现首日支持。</p>
+<script src="assets/2026-12-29-magi2-day0/comparison.js" defer></script>
+
+<p><a href="#%E8%A7%86%E9%A2%91%E4%B8%8E%E9%9F%B3%E9%A2%91%E8%81%94%E5%90%88%E5%8E%BB%E5%99%AA">架构</a> · <a href="#%E4%B8%93%E5%AE%B6%E6%94%BE%E7%BD%AE%E4%B8%8E%E8%B7%AF%E7%94%B1">路由</a> · <a href="#b300-%E4%B8%8A%E7%9A%84%E4%B8%93%E5%AE%B6%E7%B2%BE%E5%BA%A6">精度</a> · <a href="#rtx-%E4%B8%8A%E7%9A%84-sol-attn">Sol-Attn</a> · <a href="#%E8%AE%A9%E6%9D%83%E9%87%8D%E4%BC%A0%E8%BE%93%E4%B8%8E%E8%AE%A1%E7%AE%97%E9%87%8D%E5%8F%A0">卸载</a> · <a href="#b300-%E7%A6%BB%E7%BA%BF%E7%94%9F%E6%88%90%E5%BB%B6%E8%BF%9F">延迟</a> · <a href="#%E5%8D%8E%E4%B8%BA%E6%98%87%E8%85%BE%E4%B8%8A%E7%9A%84-mindie-sd">昇腾</a> · <a href="#%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B">快速开始</a></p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
