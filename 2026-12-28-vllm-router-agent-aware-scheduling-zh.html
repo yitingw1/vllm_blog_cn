@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="从请求走向程序：vLLM-Router 中的智能体感知调度">
+  <title>从请求走向程序：vLLM-Router 中的智能体感知调度</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>从请求走向程序：vLLM-Router 中的智能体感知调度</h1>
+        <p class="original-title">From Requests to Programs: Agent-Aware Scheduling in vLLM-Router</p>
+        <div class="meta">
+          <span>作者：vLLM-Router 团队</span>
+          <span>发布日期：2026-12-28</span>
+          <a href="https://vllm.ai/blog/2026-12-28-vllm-router-agent-aware-scheduling">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p><em>通过平衡集群负载并跨轮次复用已缓存前缀，优化多轮智能体推理的吞吐量与延迟。</em></p>
+<p><strong>前缀缓存命中率已经达到 95%，为什么一个请求仍可能在队列中等待将近 20 秒？</strong></p>
+<p>我们在 16 张 NVIDIA H20-3e GPU 上，以 128 个并发会话和 Prefill/Decode 共置布局回放 AgentX Full。vLLM-Router 0.1.15 与实验构建的前缀缓存命中率都约为 95%。0.1.15 中，请求在引擎队列平均等待 19.58 秒；实验构建中，我们估算网关与引擎合计排队时间为 <strong>14.14 秒</strong>。</p>
+<p>客户端平均提前 <strong>5.58 秒</strong>收到首 token（15.65 秒对 21.23 秒）。平均端到端延迟下降 1.71%（70.68 秒降至 69.47 秒），输出吞吐量基本不变（+0.14%）。</p>
+<p>AgentX 中的一个编程会话通常包含多次模型调用。第一轮后，智能体利用模型输出查找代码或运行测试，把工具结果追加到上下文，再次调用模型。相邻轮次共享大量输入，因此后续请求通常返回同一副本，以复用其 KV Cache（键值缓存）。</p>
+<p><strong>第一次放置会影响之后许多轮次的工作分布。</strong> 多个会话完成工具调用后如果同时返回同一副本，即使每个请求都命中缓存，也仍会在该副本上排队，而其他副本可能还有空闲算力。</p>
+<p>如何既跨轮次复用计算，又平衡整个集群的负载？<a href="https://github.com/vllm-project/router">vLLM-Router</a>不仅调度单个请求，还会调度完整的多轮程序，从而提高吞吐量并降低请求延迟。</p>
+<h2>1. 多轮智能体的调度挑战</h2>
+<h3>1. 长前缀被重复分词</h3>
+<p>编程智能体通常把工具结果追加到对话末尾，再重新提交完整上下文。在一个 <a href="https://huggingface.co/datasets/semianalysisai/cc-traces-weka-062126-256k">AgentX 256k</a> 会话中，第 40 轮的 131,264 个输入 token 里，有 129,408 个与上一轮前缀相同，重叠率达到 98.6%（图 1）。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/agentx-session.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/agentx-session.png" alt="一个编程会话的 40 个顶层请求中，输入长度与共享前缀的变化。" width="100%" loading="lazy"></a><br><em>图 1 · 一个会话的 40 个顶层请求。绿色表示共享前缀，橙色表示剩余输入。SemiAnalysis AgentX 256k 数据集包含 393 个会话、68,266 次模型请求，其中 28,444 次由主智能体直接发起，本文称其为顶层请求；每个会话的中位数为 48 次。</em></p>
+
+<p>推理前，分词器（Tokenizer）在 CPU 上把文本切分为 token，并映射到整数 ID。引擎可以复用前缀 KV，但每一轮仍对完整输入重新分词，会让 CPU 重复处理相同文本。<strong>高并发下，长前缀的重复分词可能成为 CPU 瓶颈，延迟首 token 并限制集群吞吐量。</strong></p>
+<h3>2. 工具调用与会话间竞争</h3>
+<p>推理轮次之间的工具调用使每个会话对算力的需求呈间歇性。模型请求结束后，任务可能已经完成，也可能只是在等待工具。在 AgentX 256k 的 28,051 个轮次间隔中，79.3% 不超过 10 秒。超过一分钟的间隔只占 12.3%，却占轮次间总耗时的 89.2%（图 2）。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/agentx-turn-gaps.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/agentx-turn-gaps.png" alt="短间隔数量最多，但超过一分钟的间隔占据绝大部分总耗时。" width="100%" loading="lazy"></a><br><em>图 2 · 393 个 AgentX 256k 会话中的 28,444 个顶层请求产生 28,051 个轮次间隔。我们使用同一会话中相邻顶层请求之间的 think_time，并包含零长度间隔；中位数为 2.40 秒。累计时长时，每个间隔最高按 600 秒计。间隔可能包含工具执行和等待用户输入的时间。</em></p>
+
+<p>许多会话并发运行时，<strong>独立调度每个请求会隐藏尚未完成任务的未来资源需求。</strong> 如果某个副本在短工具调用期间接纳了很多新任务，智能体返回后就会与这些任务争夺算力和内存带宽。即使完整命中前缀缓存，重复排队仍会延迟首 token；内存压力下，引擎还可能驱逐 KV 块，之后不得不重算前缀。反过来，如果在长工具调用期间始终保留容量，又会推迟新任务并让资源闲置。</p>
+<p><strong>vLLM-Router 把调度范围从单个请求扩展到多轮程序。</strong> 智能体感知准入控制根据程序进度、轮次间隔和副本资源状态，决定何时接纳、继续、暂停或恢复程序，让进行中的任务保持推进，同时高效使用有限的算力与 KV 容量。</p>
+<h3>3. 前缀复用与副本负载之间的权衡</h3>
+<p>当多个副本都能处理请求时，队列最短的副本未必最快返回首 token。对于长上下文，还要考虑每个副本能够复用多少历史计算。</p>
+<p>AgentX 256k 中，52.5% 的相邻顶层请求对共享超过 128,000 个 token；在这部分请求中，共享前缀之后的剩余输入中位数只有 1,600 个 token（图 3）。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/agentx-shared-prefixes.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/agentx-shared-prefixes.png" alt="同一模型相邻请求之间的共享前缀和剩余输入分布。" width="100%" loading="lazy"></a><br><em>图 3 · 对 AgentX 256k 中同一会话、同一模型的 27,723 对相邻顶层请求，以 64-token 块为单位比较输入前缀。括号数字表示超过各阈值的请求对数量。</em></p>
+
+<p>图 3 衡量输入重叠；Prefill（P）工作进程只能跳过真正可复用 KV 对应的计算。Prefill 与 Decode（D）分离并支持增量传输时，D 副本缺失的 KV 越多，P 需要发送的数据越多。<strong>只按负载路由会低估重算与传输成本；只按最长前缀匹配路由又可能把工作集中到一个副本，抵消复用收益。</strong> vLLM-Router 使用 KV 感知负载均衡，综合评估每个候选副本的剩余工作量与新请求带来的额外成本。</p>
+<h3>4. 切换副本会中断 KV 复用</h3>
+<p>放置位置还决定下一轮到哪里寻找最新生成的 KV。模型回复通常会成为下一轮提示词的一部分，其 KV 会留在执行 Decode 的副本上。<strong>即使该副本没有驱逐任何内容，切换到缺少这些 KV 的副本也需要传输或重新计算缺失状态。</strong></p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/worker-locality.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/worker-locality.png" alt="会话轮转经过的工作进程越多，未匹配输入比例越高。" width="100%" loading="lazy"></a><br><em>图 4 · 对 28,444 个顶层请求进行轮询模拟，按会话和模型分组。只匹配历史输入前缀，不考虑驱逐或跨副本共享。</em></p>
+
+<p>AgentX 256k 模拟中，会话固定在一个副本时，只有 3.1% 的输入 token 位于本地匹配前缀之外；在 4 个副本间轮转时，该比例增至 11.2%（图 4）。即使全部 KV 仍在设备内存中，切换副本也会降低复用。会话亲和性让程序跨轮次保持在同一副本，从而减少重算。</p>
+<h2>2. vLLM-Router 如何在集群中调度多轮智能体</h2>
+<p>长上下文使智能体之前的大量计算可以复用；工具调用则改变各会话需要资源的时间。<strong>vLLM-Router 的目标是在集群中平衡负载，同时尽可能复用已有计算。</strong></p>
+<p>vLLM-Router 把程序生命周期、缓存状态和实时负载放进同一次调度决策中（图 5）。<strong>请求准备</strong>复用分词结果，并为容量估算与前缀匹配提供 token ID。<strong>智能体感知准入控制</strong>利用 Worker 反馈寻找能够接纳程序、同时为上下文增长留出空间的副本，降低资源竞争和 KV 驱逐风险。</p>
+<p><strong>KV 感知负载均衡</strong>比较前缀复用收益与新请求在各候选副本上的成本。<strong>会话亲和性</strong>把放置决策延续到后续轮次。采用分离式 P/D 时，Decode 绑定保持不变，而 Prefill 每轮都可以改变位置，使集群能够重新分配工作，同时保留 D 端的本地 KV 复用。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/router-architecture.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/router-architecture.png" alt="请求准备、智能体感知准入控制、KV 感知负载均衡和会话亲和性连接到共置或分离的 vLLM 工作进程。" width="100%" loading="lazy"></a><br><em>图 5 · vLLM-Router 的集群调度。实线表示请求分派，虚线携带 Worker 反馈。</em></p>
+
+<h3>1. Worker 集成与请求准备</h3>
+<p><strong>Worker 集成。</strong> 使用 HTTP Worker 时，vLLM-Router 可以按需向后端请求 token ID。使用 vLLM Rust 前端提供的 gRPC Worker 时，vLLM-Router 通过 <code>vllm-chat</code> 与 <code>vllm-tokenizer</code> Rust crate 在本地渲染聊天模板并分词。它把 token ID 发送给 Worker 执行推理，并复用于前缀匹配和重试，从而避免额外网络往返与重复分词。</p>
+<p><strong>L0/L1 分词器缓存（Tokenizer Cache）。</strong> 输入完全匹配时，L0 直接返回 token ID；智能体追加工具输出后，L1 会复用最长匹配前缀，直至经过验证的分词器边界，只编码剩余文本。</p>
+<p>为隔离前端成本与推理时间波动，我们使用两个模拟 Rust gRPC Worker，每次请求固定返回 8 个 token。启用 L1 后，<strong>前端时间中位数从 58–70 ms 降至 3.2–3.5 ms</strong>，客户端首 token 延迟中位数降低 46.8%–49.0%（图 6）。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/l1-tokenizer-cache.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/l1-tokenizer-cache.png" alt="启用与关闭 L1 时的渲染与分词时间、前端总时间和 TTFT 中位数。" width="100%" loading="lazy"></a><br><em>图 6 · 从左到右依次为模板渲染与分词耗时、前端准备总耗时，以及客户端 TTFT。</em></p>
+
+<h3>2. 智能体感知准入控制</h3>
+<p><strong>智能体感知准入控制以<a href="https://github.com/vllm-project/router/tree/main/docs/program_scheduling">程序（Program）</a>为单位运行。</strong> vLLM-Router 使用 Program ID 关联同一智能体跨轮次的请求，使其共享准入状态。在同一用户任务中，主智能体和子智能体可以使用不同 Program ID，并独立申请准入（图 7）。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/program-admission.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/program-admission.png" alt="程序准入，以及两个会话交错执行推理与工具调用、随后接纳第三个会话的时间线。" width="100%" loading="lazy"></a><br><em>图 7 · 智能体感知准入控制。绿色表示程序在保留期内继续运行，橙色表示暂停的程序重新申请准入。</em></p>
+
+<h4>首轮准入与容量检查</h4>
+<p><strong>并发与负载。</strong> 启用全局排队后，每个模型池为新程序和恢复程序维护一条统一待处理队列。达到活动程序上限或积累过多等待请求的副本会停止接纳新程序。新程序在等待期间不绑定副本，因此负载变化时调度器可以重新考虑放置位置。</p>
+<p><strong>当前轮次的 KV。</strong> 调度器根据输入长度和预期输出长度估算 KV 占用，排除容量不足的副本。有 Worker 报告时使用实时 KV 占用，否则根据活动程序的逻辑分配估算。</p>
+<p><strong>为后续轮次预留空间。</strong> 每个回复和工具结果都会扩展上下文。调度器以预计剩余轮数乘以近期每轮平均新增 token 数，估算未来增长。共置式服务中，该余量影响准入，但当前只向程序收取本轮占用。</p>
+<h4>确认准入并分派每一轮</h4>
+<p><strong>再次检查容量。</strong> 确认准入前，调度器会重新检查容量，避免多个程序同时占用同一空间。共置式服务检查执行副本，分离式服务检查 D 副本。检查通过后，程序进入活动状态。</p>
+<p><strong>一次准入可以覆盖多个轮次，但网关仍会分别分派每个请求。</strong> 为限制分离式服务中 D 端积压，网关可以限制发往各 D 副本的在途请求数。请求从分派到 P 开始，一直到 Decode 完成，始终计入该上限；D 达到上限时，网关暂缓新请求。</p>
+<p>调度器可以优先处理 Prefill 工作较少的请求。为避免大请求不断让位于小请求，等待达到阈值后，最老的合格请求会获得优先级。</p>
+<h4>推理成本模型与调度决策</h4>
+<p>成本模型把收益与成本都换算为时间，帮助调度器决定何时扩大批次，以及在轮次之间让程序保持活动多久。</p>
+<p><strong>批处理收益。</strong> 如果共置副本能容纳当前轮次，却没有足够增长余量，调度器会根据批量大小与总上下文长度估算更大批次能够节省多少 Decode 时间。只有节省量覆盖额外 Prefill 与预期重算成本时，才放宽增长检查。分离式服务中，没有足够增长余量的 D 副本直接不具备资格。</p>
+<p><strong>动态保留期（Progress-TTL）。</strong> 每轮结束后，调度器根据副本近期轮次间隔拟合对数正态分布，用它估算下一请求在各候选保留期内到达的概率；随后估算存在重算风险的 token 所需 Prefill 时间，以及对并发解码的影响。</p>
+<p>保留期内，等待工具的程序仍计入副本活动程序上限；引擎可以同时处理其他请求。副本达到上限后，程序保留位置越久，新程序等待越久，模型以平均保留时间估算这项成本。</p>
+<blockquote>
+<p><strong>预期净收益 = 下一轮在过期前到达的概率 × 重算时间 − 平均保留时间</strong></p>
+</blockquote>
+<p>调度器选择预期净收益最高的保留期，默认上限为 10 秒（<code>max_acting_ttl_seconds</code>）。历史数据太少时可以立即暂停程序。保留期在下一轮到达或计时器过期时结束。Progress-TTL 默认用于共置式程序调度，也可运行在 D 端。</p>
+<h4>继续、暂停与恢复程序</h4>
+<p><strong>保留期内继续。</strong> 程序返回时沿用原准入；新轮次超过 KV 预留量时重新检查容量。</p>
+<p><strong>暂停后恢复。</strong> 保留期过期后，程序暂停并释放逻辑容量；引擎管理物理 KV 块和驱逐。下一轮重新申请准入。共置式全局排队会优先尝试原副本；达到等待上限的程序获得优先级，连续轮次达到上限的程序会向同优先级同行让一次执行机会。</p>
+<p><strong>完成。</strong> 显式结束信号会在全部在途请求完成后清理程序状态；没有结束信号且暂停过久的程序记录也会被回收。</p>
+<h3>3. KV 感知负载均衡</h3>
+<p><strong>KV 感知负载均衡综合前缀复用与副本实时负载。</strong> 对每个候选副本，vLLM-Router 根据缓存状态估算当前请求新增的工作量，再与在途请求剩余工作合并，比较放置后的预计负载（图 8）。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/kv-aware-routing.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/kv-aware-routing.png" alt="每 Worker KV 索引与 Prefill 进度共同驱动两种服务拓扑的放置策略。" width="100%" loading="lazy"></a><br><em>图 8 · KV 感知负载均衡。混合注意力面板中的方形、圆角矩形、菱形和梯形分别表示完整注意力、滑动窗口注意力、线性注意力和压缩稀疏注意力；蓝色竖向虚线表示共同复用边界。</em></p>
+
+<h4>跟踪整个集群中的 KV</h4>
+<p><strong>订阅 KV 事件。</strong> Worker 存储、驱逐和清空 KV 块时，vLLM-Router 通过 ZeroMQ 订阅事件，为每个副本更新近实时前缀索引。事件序号出现缺口时，相应索引会失效，同时尝试回放恢复。</p>
+<p>调度器按引擎块与哈希规则查询索引来匹配请求；匹配价值取决于两个因素：</p>
+<ul>
+<li><strong>分层 KV Cache。</strong> 设备常驻块可以立即复用；主机内存或外部存储中的块，需要扣除搬运成本后再计算收益。</li>
+<li><strong>混合注意力。</strong> 完整注意力要求连续前缀；滑动窗口注意力检查恢复点之前的窗口；带对齐检查点的线性注意力要求检查点状态匹配；压缩稀疏注意力要求与压缩比对齐。调度器遵循 vLLM Worker 规则，采用所有缓存组都能恢复的最长前缀。</li>
+</ul>
+<h4>权衡前缀复用与实时负载</h4>
+<p><strong>共置 P/D。</strong> 首轮中，调度器取网关在途请求数和 Worker 报告请求数中的较大值，以减轻报告延迟影响。有前缀命中时，把剩余 Prefill 工作加到新请求未缓存 token 上，再乘以放置后的预计请求数，优先选择得分最低的副本。没有候选命中前缀时，先比较活动请求数，再以剩余 Prefill 工作打破平局。</p>
+<p><strong>分离式 P/D。</strong> 首轮优先选择预计上下文占用最小的 D 副本。本地 KV 命中不会增加占用，也可以在增量传输中跳过。每一轮分派前，系统会判断应使用 P，还是由 D 本地计算缺失后缀。</p>
+<ul>
+<li><strong>Prefill Progress。</strong> vLLM-Router 在分派时估算各请求的 Prefill 工作量，P Worker 通过 gRPC 流式报告剩余 token 数。调度器据此扣除已完成工作；实际 Cache 命中低于预期时，还会向上修正估算。每轮中，调度器把各 P 上剩余在途工作、排队工作和新请求重算 token 相加，选择总工作量最少的 P。</li>
+<li><strong>D 端本地 Prefill（Prefill Bypass）。</strong> 如果 D 支持本地 Prefill、当前空闲且可复用缓存前缀，当输入未缓存比例很小或候选 P 很忙时，vLLM-Router 可以绕过 P。D 在执行前再次检查重算预算；工作量可接受时，由 D 计算缺失后缀并本地 Decode，避开 P 队列与 KV 传输，否则仍交给 P。</li>
+</ul>
+<h3>4. 会话亲和性</h3>
+<p><strong>会话亲和性根据 Program ID 查找现有绑定。</strong> 共置式服务复用执行副本，分离式服务复用 D 副本。即使 Prefill 位置改变，同一 D 仍可复用本地 KV。</p>
+<p><strong>准入与亲和性的生命周期不同。</strong> 程序暂停后可以保留绑定；恢复时，调度器先尝试原副本，原副本已经离开池时再选择其他副本。绑定不会把 KV 块固定在内存中，实际复用仍要求前缀匹配且相应块仍然常驻。</p>
+<h2>3. AgentX 结果</h2>
+<h3>1. 实验设置</h3>
+<p><strong>模型与引擎。</strong> 两个平台均在 vLLM 0.32.0 上运行 DeepSeek-V4.1-Flash-1017，并使用 DSpark 推测解码。H20-3e 启用前缀缓存，每个数据并行（DP）rank 最多允许 32 条并发序列和每批 8,192 个 token。昇腾 910C 使用 vLLM-Ascend 0.32.0 与 W4A8 量化。</p>
+<p><strong>分离式 Worker。</strong> 4 套 H20-3e 配置都使用同一个<a href="https://github.com/vllm-project/vllm/commit/31f173d26d93d3e268c541b624969ffc35829c49">回移植 NIXL 修复</a>。0.1.15 基线使用 Python HTTP 服务器，Dynamo 使用打包的 <code>vllm-rs</code> 前端，SMG 使用 Rust gRPC 服务。只有实验性 vLLM-Router 为 P 端逐请求 Prefill Progress 和 D 端短后缀本地 Prefill 预算检查增加了 Worker 补丁。vLLM 已把 <a href="https://github.com/vllm-project/vllm/pull/68044">Prefill Progress 报告</a>合入 <code>main</code>；vLLM-Router 也已合入<a href="https://github.com/vllm-project/router/pull/469">进度感知路由</a>与 <a href="https://github.com/vllm-project/router/pull/579">Prefill Bypass</a>。</p>
+<p><strong>硬件。</strong> 两个集群都由两台服务器组成。每台 NVIDIA H20-3e 服务器有 8 张 GPU，每张 140 GB；每台昇腾 910C 服务器有 16 个 die，每个 64 GB。</p>
+<p><strong>部署与并行。</strong> 配置遵循 <a href="https://recipes.vllm.ai/deepseek-ai/DeepSeek-V4.1-Flash">vLLM Recipes</a>。H20-3e 每个节点使用 TP4 × DP2；共置式服务中两个节点同时处理 Prefill 与 Decode，分离式服务中每个阶段独占一个节点。昇腾 910C 只测试共置式服务，每节点使用 DP4 × TP4。</p>
+<p><strong>工作负载。</strong> 两个集群都回放 AgentX Full（<code>semianalysis_cc_traces_weka_062126</code>），其中包含 393 个源会话与 98,827 次模型请求。<a href="https://github.com/SemiAnalysisAI/agentx-harness/tree/agentx-v1.0.14">InferenceX AgentX Harness 1.0.14</a>按原始轮次顺序发送流式 HTTP 请求，并保留子智能体依赖。某条 trace 及其子任务都空闲时，间隔最高按 300 秒计；整个回放都空闲时，最高按 10 秒计。每个数据点来自一次一小时的回放，随机种子为 42。</p>
+<p><strong>待测系统。</strong> vLLM-Router 0.1.15 使用基于会话的一致性哈希，它是<a href="https://github.com/vllm-project/router/releases/tag/v0.1.16">引入程序调度</a>前的最后一个版本。H20-3e 与昇腾 910C 的共置测试使用<a href="https://github.com/vllm-project/router/commit/d6d2811e386acc51dca5d5999b32aee568f6282f">同一 vLLM-Router 提交</a>；H20-3e 分离式服务则使用<a href="https://github.com/vllm-project/router/commit/afd9ba37c240f6cae703c4c8d4b11b23790c2d08">另一修订版</a>及<a href="https://raw.githubusercontent.com/vllm-project/vllm-project.github.io/3a12919d463ff7f351a93911d3583c17c2513d93/assets/repro/2026-12-28-vllm-router-agent-aware-scheduling/pd-patches.zip">路由器与 Worker 补丁</a>。下文标记为 <em>vLLM-Router</em> 的结果来自这些实验构建；KV 感知程序调度随后通过 <a href="https://github.com/vllm-project/router/pull/797">PR #797</a>合入 <code>main</code>。</p>
+<p>每种部署内固定各系统设置，只改变并发会话数 C。H20-3e 测试 C8、C32、C64、C128；昇腾 910C 测试 C16、C32、C64、C96。</p>
+<table>
+<thead>
+<tr>
+<th>系统</th>
+<th>Router 到 Worker 协议</th>
+<th>启用功能</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>vLLM-Router</td>
+<td>gRPC</td>
+<td>分词器缓存、智能体感知准入、KV 感知负载均衡、会话亲和性</td>
+</tr>
+<tr>
+<td>vLLM-Router 0.1.15</td>
+<td>HTTP</td>
+<td>一致性哈希</td>
+</tr>
+<tr>
+<td>Dynamo v1.7.0</td>
+<td>gRPC</td>
+<td>分词器缓存、KV 感知路由、会话亲和性、ThunderAgent 准入</td>
+</tr>
+<tr>
+<td>SMG v1.15.0</td>
+<td>gRPC</td>
+<td>分词器缓存、KV 感知路由、会话亲和性、单请求类别的全局优先级准入</td>
+</tr>
+</tbody></table>
+<p>这些结果比较的是完整配置。各系统的 Worker 协议、分词器缓存和调度策略不同，因此无法隔离某一项功能的单独影响。</p>
+<p><strong>指标。</strong> 只统计在一小时测量窗口内开始并成功结束的请求。输出吞吐量为这些请求的输出 token 总数除以 3,600 秒。首 token 延迟（TTFT）、每输出 token 时间（TPOT）和端到端请求延迟（E2E）均报告平均值、P50、P95、P99。TTFT 和 E2E 都包含网关与引擎中的排队时间。</p>
+<p><strong>图表读法。</strong> 两条纵轴均为线性刻度。柱状图按左轴显示实测值，折线按右轴显示相对同并发 vLLM-Router 0.1.15 的吞吐量增幅或延迟降幅。蓝色虚线表示 0%；正值代表改善，负值代表回退。</p>
+<h3>2. Prefill 与 Decode 共置</h3>
+<p><strong>两个平台相对一致性哈希的最大吞吐提升都出现在 C64。</strong> 每种配置只回放一次，因此小差异应视为基本持平。</p>
+<p>H20-3e 的 C64 下，vLLM-Router 达到 <strong>1,788.05 输出 token/s</strong>，比 0.1.15 高 5.51%、比 Dynamo 高 12.41%、比 SMG 高 1.50%。C8 时 vLLM-Router 与 SMG 基本持平（356.88 对 356.23 token/s，相差 0.18%）；C128 时也与 0.1.15 基本持平（1,854.10 对 1,851.55 token/s，相差 0.14%），同时分别比 Dynamo 和 SMG 高 3.32% 与 3.45%。一小时内，它比 0.1.15 多完成 140 个请求，每请求平均少约 16 个输出 token。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-h20-throughput.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-h20-throughput.png" alt="H20-3e 共置式输出吞吐量。" width="100%" loading="lazy"></a><br><em>图 9a · H20-3e 共置式输出吞吐量。</em></p>
+
+<p>昇腾 910C 上，四个系统都在 C64 达到峰值。vLLM-Router 为 <strong>994.85 输出 token/s</strong>，比 0.1.15（792.93）高 25.47%，比 Dynamo（939.67）高 5.87%，比 SMG（829.68）高 19.91%。C32 时与 SMG 只差 0.58%。</p>
+<p><strong>C96 时四个系统都变慢。</strong> 平均 TPOT 上升到 C64 的 2.5–3.4 倍（图 12b），平均 E2E 增量中 93%–94% 发生在首 token 之后。vLLM-Router 平均 TPOT 从 63.72 ms 增至 216.49 ms；一小时完成请求数从 5,300 降至 3,442，平均响应长度从 676 降至 599 token，吞吐量因此降至 572.67 token/s。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-910c-throughput.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-910c-throughput.png" alt="昇腾 910C 共置式输出吞吐量。" width="100%" loading="lazy"></a><br><em>图 9b · 昇腾 910C 共置式输出吞吐量。</em></p>
+
+<p>H20-3e 的 C128 下，<strong>vLLM-Router 平均 E2E 为 69.47 秒</strong>，相对 0.1.15、Dynamo、SMG 分别降低 1.71%、6.02%、3.80%；P99 比 Dynamo 高 0.76 秒。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-h20-e2e.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-h20-e2e.png" alt="H20-3e 共置式 E2E。" width="100%" loading="lazy"></a><br><em>图 10a · H20-3e 共置式 E2E。</em></p>
+
+<p>昇腾 910C 的 C64 下，vLLM-Router 相对 0.1.15 的<strong>平均 E2E 与 P99 分别降低 26.45% 和 33.39%</strong>。平均 E2E 从 52.09 秒降至 38.31 秒，节省的 13.78 秒中有 12.71 秒来自首 token 之后的生成。平均 E2E 比 Dynamo 低 12.43%，比 SMG 低 19.05%；P99 为 277.81 秒，也低于 Dynamo 的 315.47 秒和 SMG 的 325.13 秒。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-910c-e2e.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-910c-e2e.png" alt="昇腾 910C 共置式 E2E。" width="100%" loading="lazy"></a><br><em>图 10b · 昇腾 910C 共置式 E2E。</em></p>
+
+<p>H20-3e 上，<strong>SMG 在 C8、C32 和 C64 的平均 TTFT 最低</strong>；C32 时为 1.03 秒，vLLM-Router 为 1.17 秒。C128 时 vLLM-Router 最低，为 15.65 秒，比 0.1.15 低 26.26%。这一小时中，L1 分词器缓存复用了约 7.04 亿 token 的分词结果。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-h20-ttft.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-h20-ttft.png" alt="H20-3e 共置式 TTFT。" width="100%" loading="lazy"></a><br><em>图 11a · H20-3e 共置式 TTFT。</em></p>
+
+<p>昇腾 910C 上，四种并发下 vLLM-Router 平均 TTFT 比 0.1.15 低 12.00%–33.35%。C64 时从 3.21 秒降至 2.14 秒，比 Dynamo 低 16.23%，比 SMG 低 26.04%。C16 时 SMG 最低（914 ms），vLLM-Router 为 938 ms。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-910c-ttft.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-910c-ttft.png" alt="昇腾 910C 共置式 TTFT。" width="100%" loading="lazy"></a><br><em>图 11b · 昇腾 910C 共置式 TTFT。</em></p>
+
+<p>C64 时，vLLM-Router 在两个平台的平均 TPOT 都最低。H20-3e 的 C128 下，它的平均 TPOT 却是四个系统最高，为 65.31 ms；0.1.15、Dynamo、SMG 分别为 57.86、64.22、62.94 ms。相对 0.1.15，首 token 平均提前 5.58 秒，后续 token 多耗时 4.37 秒，最终平均 E2E 仍缩短 1.21 秒。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-h20-tpot.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-h20-tpot.png" alt="H20-3e 共置式 TPOT。" width="100%" loading="lazy"></a><br><em>图 12a · H20-3e 共置式 TPOT。</em></p>
+
+<p>昇腾 910C 的 C64 下，vLLM-Router 平均 TPOT 为 <strong>63.72 ms</strong>，比 0.1.15 低 30.46%、比 Dynamo 低 14.89%、比 SMG 低 20.64%。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-910c-tpot.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-910c-tpot.png" alt="昇腾 910C 共置式 TPOT。" width="100%" loading="lazy"></a><br><em>图 12b · 昇腾 910C 共置式 TPOT。</em></p>
+
+<p>图 11a 包含各系统在窗口内成功完成的所有请求。为比较相同模型调用，图 13 只纳入 C128 下四个系统都完成的请求，按源 trace（<code>source_trace_id</code>）、智能体会话（<code>conversation_id</code>）和轮次（<code>turn_index</code>）匹配，并排除取消、错误、超过上下文上限及未在窗口内完成的请求。6,728 个匹配中只有一个输出长度不同，最终留下 <strong>6,727 个匹配请求</strong>。</p>
+<p>主智能体和各子智能体的轮次分别计数，每个匹配请求权重相同。1,232 个首轮请求中，vLLM-Router 的平均值、P50、P95、P99 都最低，分别为 14.54、9.58、44.18、65.00 秒。5,495 个后续轮次中，vLLM-Router 的平均值（17.40 秒）和 P99（85.10 秒）最低；Dynamo 的 P50 最低（6.19 秒），SMG 的 P95 最低（44.47 秒）。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-h20-by-turn.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/colocated-h20-by-turn.png" alt="匹配的首轮、后续轮次及不同间隔后主智能体后续轮次的 TTFT。" width="100%" loading="lazy"></a><br><em>图 13 · H20-3e C128 共置式服务中，每个匹配请求等权重的 TTFT。</em></p>
+
+<p>主智能体后续轮次中，我们比较了间隔不超过 10 秒的 1,502 个请求，以及间隔超过 60 秒的 228 个请求。四个系统在短间隔组的平均 TTFT 都更低。短间隔后 Dynamo 最低（15.56 秒），vLLM-Router 为 17.72 秒；长间隔后 vLLM-Router 最低（24.27 秒）。两组包含不同请求，因此不能据此隔离间隔时长对 TTFT 的因果影响。</p>
+<p><strong>0.1.15 使用一致性哈希，而 vLLM-Router 在首轮综合容量和实时负载，让会话更均匀地分布到副本，降低后续轮次的重复排队。</strong> 两个版本都会优先把后续轮次送回原副本。vLLM-Router 先按可用容量过滤，再比较剩余工作与可复用前缀。H20-3e C128 下，两者前缀命中率都接近 95%；图 13 的 5,495 个后续轮次中，平均 TTFT 从 0.1.15 的 22.03 秒降至 17.40 秒。</p>
+<p>四个副本平均合计运行 118.73 条序列，高于 0.1.15 的 107.03。平均引擎排队从 19.58 秒降至 8.52 秒，网关准入另需 5.63 秒。<strong>总排队估算为 14.14 秒，比 0.1.15 低约 28%。</strong></p>
+<p><strong>相对 Dynamo，vLLM-Router 将程序准入与放置分离，在有容量的副本之间平衡当前推理负载。</strong> 本配置中，<a href="https://github.com/ai-dynamo/dynamo/blob/v1.7.0/lib/router-plugins/builtin/src/thunderagent/request_classifier/scheduler.rs">ThunderAgent</a>选择活动程序已分配 token 最少的合格副本；只要该副本仍符合条件，Dynamo 的 <a href="https://github.com/ai-dynamo/dynamo/blob/v1.7.0/lib/kv-router/src/scheduling/queue.rs#L137-L160">KV 选择器</a>就会沿用这一选择。vLLM-Router 则按并发度、剩余 Prefill 工作量和潜在前缀复用量对合格副本排序。最大 TTFT 改善出现在首轮：匹配首轮的平均 TTFT 从 Dynamo 的 37.85 秒降至 14.54 秒，<strong>缩短 23.31 秒（61.6%）</strong>。</p>
+<p><strong>SMG 分别准入每个请求，而 vLLM-Router 一次程序准入可以覆盖同一智能体的多个轮次。</strong> SMG 达到全局在途上限后，后续轮次也必须等待；vLLM-Router 在下一轮于保留期内到达时无需重新准入。5,495 个匹配后续轮次中，平均 TTFT 分别为 17.40 秒和 20.26 秒，这部分轮次贡献了全部匹配请求 TTFT 总差异的约 65%。</p>
+<h3>3. Prefill 与 Decode 分离</h3>
+<p><strong>分离式服务中，vLLM-Router 在 H20-3e 四个并发级别的平均 TTFT 都最低。</strong> C8 和 C32 的输出吞吐量与 SMG 相差不到 1%。C128 时，vLLM-Router 达到 <strong>2,275.10 输出 token/s</strong>，比 0.1.15 高 2.28%、比 Dynamo 高 9.63%、比 SMG 高 1.27%；C64 则由 SMG 最高（1,979.58 对 1,954.79 token/s）。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/disaggregated-throughput.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/disaggregated-throughput.png" alt="H20-3e 分离式输出吞吐量。" width="100%" loading="lazy"></a><br><em>图 14 · H20-3e 分离式输出吞吐量。</em></p>
+
+<p>SMG 在 C64 的平均 E2E 最低，为 21.84 秒，vLLM-Router 为 22.36 秒。C8、C32、C64 下，vLLM-Router 的 P99 E2E 高于三个基线；C128 时则拥有最低平均值和 P99，分别为 56.20 和 266.56 秒。平均 E2E 比 0.1.15 低 8.86%、比 Dynamo 低 19.04%、比 SMG 低 9.24%。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/disaggregated-e2e.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/disaggregated-e2e.png" alt="H20-3e 分离式 E2E。" width="100%" loading="lazy"></a><br><em>图 15 · H20-3e 分离式 E2E。</em></p>
+
+<p>C128 时，<strong>vLLM-Router 平均 TTFT 为 37.64 秒</strong>，0.1.15、Dynamo、SMG 分别为 41.30、51.90、44.17 秒，但其 P99 TTFT 高于 Dynamo。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/disaggregated-ttft.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/disaggregated-ttft.png" alt="H20-3e 分离式 TTFT。" width="100%" loading="lazy"></a><br><em>图 16 · H20-3e 分离式 TTFT。</em></p>
+
+<p>C8、C32、C64 下，vLLM-Router 平均 TPOT 比 0.1.15 高 7.8%–9.6%；C128 时顺序反转（20.65 对 21.73 ms），但 Dynamo 与 SMG 每输出 token 仍快约 1 ms。该并发下，vLLM-Router 较低的 TTFT 足以抵消后续 token 多耗的时间。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/disaggregated-tpot.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/disaggregated-tpot.png" alt="H20-3e 分离式 TPOT。" width="100%" loading="lazy"></a><br><em>图 17 · H20-3e 分离式 TPOT。</em></p>
+
+<p><strong>与 0.1.15 一样，vLLM-Router 让每个会话固定在同一 D，以跨轮次复用 KV；但它会在每轮重新选择 P 来平衡 Prefill 工作。</strong> 0.1.15 用一致性哈希同时固定 P 与 D。vLLM-Router 比较各 P 的剩余工作和需要重算的 token 数。C128 时，两者 P 端前缀命中率都接近 95%，但两个 P 队列长度的平均绝对差从 29.22 个请求降至 9.33，<strong>减少 68.1%</strong>。</p>
+<p>P 端平均引擎排队从 29.27 秒降至 14.88 秒，D 端从 6.98 秒降至 1.58 秒；实验构建还会在网关等待后再把请求发往 P。<strong>网关等待估算平均 16.87 秒</strong>，其中程序准入 1.97 秒，等待目标 D 接受另一条在途请求 14.90 秒。</p>
+<p>各阶段平均值相加后，总排队约为 <strong>vLLM-Router 33.33 秒，对 0.1.15 的 36.25 秒</strong>。阶段计数器覆盖的请求集合略有差异，因此这是估算值。客户端平均 TTFT 从 41.30 秒降至 37.64 秒。在按图 13 方法匹配的 7,252 个请求中，包含网关等待的平均 E2E 比 0.1.15 <strong>短 6.88 秒</strong>（56.095 对 62.978 秒）。</p>
+<p align="center"><a href="assets/2026-12-28-vllm-router-agent-aware-scheduling/disaggregated-load.png"><img src="assets/2026-12-28-vllm-router-agent-aware-scheduling/disaggregated-load.png" alt="C128 时两个 Prefill 队列长度的平均绝对差，以及 Decode 运行序列总数。" width="100%" loading="lazy"></a><br><em>图 18 · C128 分离式服务，约每 15 秒采样一次。左图为两个 P 队列长度的平均绝对差，越小表示分布越均匀；右图为两个 D 副本合计运行序列数的均值。</em></p>
+
+<p><strong>vLLM-Router 使用实时 Prefill Progress，在各 P 的剩余工作与前缀复用收益之间权衡；其 Prefill 队列比 Dynamo 更均衡。</strong> 启用 P 端<a href="https://github.com/ai-dynamo/dynamo/blob/v1.7.0/lib/llm/src/kv_router/prefill_router/activation.rs#L378-L392">软亲和性</a>后，Dynamo 在观察到的 6,093 对相邻请求中始终使用相同 P。vLLM-Router 估算每个 P 尚需处理的 token，包括在途、排队和新请求未缓存 token。两个 P 队列长度差的均值比 Dynamo 小 <strong>40.8%</strong>。两个 D 副本平均运行序列数为 43.80，Dynamo 为 37.91，0.1.15 为 45.78；并发序列更多本身并不能预测更高吞吐。</p>
+<p><strong>SMG 逐请求准入；vLLM-Router 的智能体感知准入可以跨多个轮次，并根据 D 可用容量和 P 端 Prefill 成本决定下一个分派请求。</strong> 本配置中，SMG 达到全局在途上限后按到达顺序排队。vLLM-Router 每轮结束会释放 D 槽位，但可以保留程序准入。同一 D 上多个请求竞争槽位时，分派计数器记录了 5,262 次按重算成本选择、1,593 次按等待时间选择。C128 下，vLLM-Router 平均 TTFT 为 37.64 秒，SMG 为 44.17 秒；平均 E2E <strong>低 9.24%</strong>。</p>
+<h2>总结与展望</h2>
+<p><strong>多轮智能体推理为集群调度带来了新的优化机会。</strong> 同一任务的请求共享大量上下文，工具调用又让推理需求间歇出现。提高性能需要在复用历史计算的同时，让集群算力保持忙碌。</p>
+<p>vLLM-Router 将调度从单个请求扩展到多轮程序。两级分词器缓存避免重复编码；智能体感知准入、KV 感知负载均衡和会话亲和性共同管理程序并发、分散工作并复用缓存状态。采用分离式服务时，可以每轮重新分配 Prefill，同时让会话留在保存本地 KV Cache 的 Decode 副本上。</p>
+<p><strong>强化学习（RL）。</strong> 多轮 Rollout 中，少数长轨迹可能拖延整个批次。我们计划探索轨迹级调度，根据各轨迹进度和副本负载放置后续推理请求，缩短批次完成时间。</p>
+<p><strong>在线调优。</strong> 随着工作负载变化，未来将利用排队延迟、缓存复用和吞吐量动态调整准入上限、保留期和放置权重。</p>
+<h2>快速开始</h2>
+<p><a href="https://github.com/vllm-project/router/pull/797">KV 感知程序调度</a>已在 vLLM-Router <code>main</code> 分支提供。按照 <a href="https://github.com/vllm-project/router#quick-start">vLLM-Router 快速开始</a>部署服务，并在 gRPC Worker 上启用<a href="https://github.com/vllm-project/router/blob/main/docs/load_balancing/kv_aware.md#configure-the-workers">前缀缓存与 KV 事件</a>。</p>
+<p>以下<strong>共置式服务</strong>示例假设使用纯文本聊天回复和两个完整注意力 gRPC Worker，每个 Worker 一个 DP rank。把 <code>131072</code> 替换为引擎报告的每 rank KV Cache token 容量，并把各 Worker 映射到 HTTP 指标基础 URL，使 vLLM-Router 能检查实时负载与 KV 使用量。</p>
+<pre><code class="language-bash">vllm-router --worker-urls grpc://worker-0:50051 grpc://worker-1:50051 \
+  --enable-program-scheduling --policy kv_aware \
+  --program-scheduling-config-json &#39;{
+    &quot;global_queue&quot;: true,
+    &quot;capacity_first_binding&quot;: true,
+    &quot;binding_strategy&quot;: &quot;kv_aware&quot;,
+    &quot;token_capacity_per_dp_rank&quot;: 131072,
+    &quot;metrics_base_urls&quot;: {
+      &quot;grpc://worker-0:50051&quot;: &quot;http://worker-0:8000&quot;,
+      &quot;grpc://worker-1:50051&quot;: &quot;http://worker-1:8000&quot;
+    }
+  }&#39;
+</code></pre>
+<p>新程序和恢复程序共享一条队列。选择副本前，调度器会检查当前轮次的 KV 容量，并为上下文增长预留空间。校准与部署选项见<a href="https://github.com/vllm-project/router/blob/main/docs/program_scheduling/program-scheduling.md#launch-the-router">程序调度指南</a>。</p>
+<p>对于<a href="https://github.com/vllm-project/router/blob/main/docs/program_scheduling/pd-program-scheduling.md#static-grpc-pd">分离式服务</a>，使用支持 NIXL pull 的静态 gRPC Worker，并在 P 与 D 两端都设置 <code>--policy kv_aware</code>。配置每个 D rank 的 KV 容量、P/D 指标端点，并关闭批处理收益准入。还可以计入排队 Prefill 工作、限制每个 D rank 的在途请求，以及启用 D 端本地 Prefill。</p>
+<p>Prefill Progress 报告要求 vLLM 构建包含 <a href="https://github.com/vllm-project/vllm/pull/68044">#68044</a>，并通过 Rust gRPC 前端在 P 上启用 <code>--enable-prefill-progress</code>。要让短后缀绕过 P，D 必须声明支持本地 Prefill，并用自身 KV Cache 强制执行 token 预算。</p>
+<p>两种部署中，同一智能体的每一轮都应发送相同 Program ID。</p>
+<pre><code class="language-json">{
+  &quot;vllm_xargs&quot;: {
+    &quot;agentic_context&quot;: {
+      &quot;program_id&quot;: &quot;task-1:agent-1&quot;
+    }
+  }
+}
+</code></pre>
+<h2>致谢</h2>
+<p>vLLM-Router 社区共同改善了多轮智能体调度，特别感谢以下团队和个人：</p>
+<ul>
+<li><strong>Inferact 团队</strong>的 Bugen Zhao、Nick Hill、Roger Wang、Tianyu Guo、Kevin Luu 等人支持 vLLM-Router 的开发与持续演进。</li>
+<li><strong>InferMatrix</strong> 的 Hongsheng Liu、Hang Wu、Haichuan Hu、Tengwen Liang、TAI Ho Chiu Hero、Mingjue Zhu、Yu Wang、Weiqing Chen、Bingyu Liu 和 Jianjuan Yang 共同设计并实现多轮智能体调度策略。</li>
+<li><strong>Yanchang Niu</strong> 贡献了程序调度的早期实现。</li>
+<li><strong>招商银行开发团队</strong>的 Xuxiong Chen、Yongchun Li 及同事提供技术支持，提高 KV 事件的可靠性。</li>
+</ul>
+<p>也感谢所有提交代码、审查改动、报告问题并分享 vLLM-Router 使用经验的开源贡献者。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。文中图表已本地化，可离线查看。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
