@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="vLLM-Omni 推出 Cloud TPU 后端：支持图像与视频生成">
+  <title>vLLM-Omni 推出 Cloud TPU 后端：支持图像与视频生成</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>vLLM-Omni 推出 Cloud TPU 后端：支持图像与视频生成</h1>
+        <p class="original-title">Introducing the Cloud TPU Backend for vLLM-Omni: Image and Video Generation</p>
+        <div class="meta">
+          <span>作者：Google 与 Inferact 团队</span>
+          <span>发布日期：2026-12-30</span>
+          <a href="https://vllm.ai/blog/2026-12-30-vllm-omni-torchtpu">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p align="center">
+<img src="assets/2026-12-30-vllm-omni-torchtpu/hero.png" width="100%" alt="vLLM-Omni Cloud TPU 后端">
+</p>
+
+<p>今天，我们正式推出 <a href="https://github.com/vllm-project/vllm-omni">vLLM-Omni</a> 的 Cloud TPU 后端，并以 <a href="https://github.com/vllm-project/vllm-omni-torchtpu/tree/releases/v0.34.0">vllm-omni-torchtpu</a> 0.34.0 软件包发布。vLLM-Omni 将 vLLM 扩展到文本、图像、视频和音频等全模态模型；新后端则把这套服务栈带到 Cloud TPU。它建立在 <a href="https://github.com/vllm-project/vllm-torchtpu">vllm-torchtpu</a> 之上，后者已在 <a href="https://vllm.ai/blog/2026-10-20-vllm-torchtpu">2026 年 10 月的发布文章</a>中介绍。我们的目标是在 TPU 上实现与 vLLM-Omni 相当的模型覆盖范围。</p>
+<p>首个版本为 vLLM-Omni 的 TPU 支持奠定了基础。vLLM-Omni 的流水线和调度器现在无需修改即可在 TPU v7x（Ironwood）上运行，模型代码也不需要改动。扩散阶段已支持四个关键模型家族：FLUX、Qwen-Image、Wan 和 LTX-2。推理加速来自 Pallas 注意力内核、可选编译，以及单主机最多 8 张 TPU v7x 设备的并行执行。用户既可以通过 <code>pip</code> 安装，也可以从 Docker Hub 拉取发布镜像。</p>
+<h2>支持的模型</h2>
+<p>本次发布在 TPU v7x 上验证了四个家族的图像与视频模型。</p>
+<table>
+<thead>
+<tr>
+<th>任务</th>
+<th>模型</th>
+<th>PR CI</th>
+<th>每夜测试</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>文生图</td>
+<td>FLUX.1 schnell</td>
+<td>是</td>
+<td>是</td>
+</tr>
+<tr>
+<td>文生图</td>
+<td>FLUX.1 dev、FLUX.2 klein 4B、Qwen-Image</td>
+<td>否</td>
+<td>是</td>
+</tr>
+<tr>
+<td>图像编辑</td>
+<td>Qwen-Image-Edit</td>
+<td>是</td>
+<td>是</td>
+</tr>
+<tr>
+<td>图像编辑</td>
+<td>Qwen-Image-Edit-2511</td>
+<td>否</td>
+<td>是</td>
+</tr>
+<tr>
+<td>文生视频</td>
+<td>Wan 2.1 T2V 1.3B</td>
+<td>是</td>
+<td>是</td>
+</tr>
+<tr>
+<td>文生视频</td>
+<td>Wan 2.1 T2V 14B、LTX-2</td>
+<td>否</td>
+<td>是</td>
+</tr>
+<tr>
+<td>图生视频与 VACE</td>
+<td>Wan 2.1（I2V 480P/720P、VACE 1.3B）、Wan 2.2（I2V A14B、TI2V 5B）</td>
+<td>否</td>
+<td>是</td>
+</tr>
+</tbody></table>
+<p><a href="https://github.com/vllm-project/vllm-omni-torchtpu/blob/main/docs/supported_models.md">支持的模型与功能</a>页面列出了所有已验证的检查点及其验证细节。</p>
+<h2>开始使用</h2>
+<h3>安装</h3>
+<p>该插件要求 Cloud TPU v7x 主机使用 Python 3.12。</p>
+<pre><code class="language-sh">pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+  &quot;vllm-torchtpu==0.34.0&quot; &quot;vllm-omni-torchtpu==0.34.0&quot;
+</code></pre>
+<p><code>vllm-torchtpu</code> 与 <code>vllm-omni-torchtpu</code> 必须安装相同版本。两者都会在运行时为 vLLM 打补丁，因此必须面向同一 vLLM 版本构建。使用 PyTorch CPU 软件包索引，可以避免在 TPU 主机上下载 CUDA wheel。</p>
+<p>也可以从 <a href="https://hub.docker.com/r/vllm/vllm-omni-torchtpu/tags">Docker Hub</a> 拉取发布镜像：</p>
+<pre><code class="language-sh">docker pull vllm/vllm-omni-torchtpu:v0.34.0
+</code></pre>
+<p><a href="https://github.com/vllm-project/vllm-omni-torchtpu/blob/releases/v0.34.0/docs/installation.md">安装指南</a>介绍了 <code>pip</code> 安装方法与插件设置。</p>
+<h3>服务模型</h3>
+<p>以下命令在 <code>v7x-8</code> 主机（8 张设备）上服务 Wan2.2 图生视频模型，并使用 CFG 并行和 Ulysses 并行拆分工作；具体含义见下文<a href="#%E5%B9%B6%E8%A1%8C%E6%96%B9%E5%BC%8F">并行方式</a>。</p>
+<pre><code class="language-sh">vllm serve Wan-AI/Wan2.2-I2V-A14B-Diffusers --omni \
+  --cfg-parallel-size 2 --ulysses-degree 4 \
+  --stage-init-timeout 600 --init-timeout 1800 --port 8000
+</code></pre>
+<h3>发送请求</h3>
+<p>以下请求通过 <code>/v1/videos/sync</code> 端点，根据本地 <code>input.png</code> 生成视频。</p>
+<pre><code class="language-sh">curl -s http://localhost:8000/v1/videos/sync \
+  -F &quot;prompt=A serene cinematic drone shot gliding smoothly over ancient snow-covered pagodas in the mist, golden sunrise reflections on river ice, photorealistic, 4k&quot; \
+  -F &quot;input_reference=@input.png&quot; \
+  -F &quot;width=832&quot; \
+  -F &quot;height=480&quot; \
+  -F &quot;num_frames=81&quot; \
+  -F &quot;fps=16&quot; \
+  -F &quot;num_inference_steps=40&quot; \
+  -F &quot;guidance_scale=5.0&quot; \
+  -F &quot;seed=42&quot; \
+  -o output.mp4
+</code></pre>
+<p>TPU 会在第一次遇到新的分辨率、帧数或采样步数时编译模型。测量延迟前，应先发送一次预热请求。<a href="https://github.com/vllm-project/vllm-omni-torchtpu/blob/releases/v0.34.0/docs/v7x_recipes.md">TPU v7x 服务配置方案</a>涵盖 FLUX、Qwen-Image、Wan 和 LTX-2。</p>
+<h2>工作原理</h2>
+<p>该软件包是 vLLM-Omni 的树外平台插件，建立在为 vLLM 提供 TPU 平台能力的 <code>vllm-torchtpu-core</code> 之上。安装完成后，vLLM-Omni 会自动发现插件。</p>
+<p>vLLM-Omni 的扩散引擎、工作进程、Model Runner、调度器和兼容 OpenAI 的 API 服务器均无需修改。插件在其下方提供 TPU 专用层，包括 TPU 注意力、Pallas 内核和分布式配置。<a href="https://github.com/vllm-project/vllm-omni-torchtpu/blob/releases/v0.34.0/docs/omni_plugin.md">插件概览</a>记录了实现细节与环境变量。</p>
+<h2>内核与编译</h2>
+<p>扩散操作如果适合针对 TPU 手工调优，插件会使用自定义 Pallas 内核。两个例子如下：</p>
+<ul>
+<li>Pallas Flash Attention 是默认扩散注意力后端，PyTorch SDPA 作为回退实现。</li>
+<li>Wan 使用融合 QK-norm 与 RoPE 内核。</li>
+</ul>
+<p>模型默认以 Eager 模式运行。要使用 <code>torch.compile</code> 编译 FLUX、Qwen-Image 和 Wan 的 Transformer，请设置 <code>VLLM_OMNI_COMPILE</code>：</p>
+<pre><code class="language-sh">export VLLM_OMNI_COMPILE=regional  # 也可设为 full
+</code></pre>
+<p>LTX-2 编译支持已列入路线图。<a href="https://github.com/vllm-project/vllm-omni-torchtpu/blob/main/docs/supported_models.md#feature-support">功能支持矩阵</a>说明了各项功能的启用方式和验证方法。</p>
+<h2>并行方式</h2>
+<p>单台 TPU v7x 主机最多可以扩展到 8 张设备。目前尚不支持多主机服务。</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>切分内容</th>
+<th>参数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>张量并行（TP）</td>
+<td>跨设备切分模型权重</td>
+<td><code>--tensor-parallel-size</code></td>
+</tr>
+<tr>
+<td>CFG 并行</td>
+<td>切分有条件与无条件引导前向</td>
+<td><code>--cfg-parallel-size</code></td>
+</tr>
+<tr>
+<td>Ulysses 序列并行</td>
+<td>切分序列，并在设备间交换注意力头</td>
+<td><code>--ulysses-degree</code></td>
+</tr>
+<tr>
+<td>Ring Attention</td>
+<td>切分序列，让键和值块沿设备环传递</td>
+<td><code>--ring-degree</code></td>
+</tr>
+</tbody></table>
+<p>CFG 指无分类器引导（classifier-free guidance）。<a href="https://github.com/vllm-project/vllm-omni-torchtpu/blob/main/docs/parallelism.md">并行指南</a>列出了各模型已验证的并行布局。</p>
+<h2>测试</h2>
+<p>每个 Pull Request 都会在 CI 流水线内自动运行 TPU v7x 测试。系统还会每夜执行单芯片与多芯片任务。两套测试都会把输出与 diffusers 参考结果对比验证。完整细节见<a href="https://github.com/vllm-project/vllm-omni-torchtpu/blob/releases/v0.34.0/docs/testing.md">测试指南</a>。</p>
+<h2>后续计划</h2>
+<p>我们希望在 TPU 上支持更多热门模型，例如 MiniMax-H3 和 HunyuanVideo 1.5。相关工作由代码库中的持续开发直接推动，并记录在<a href="https://github.com/vllm-project/vllm-omni-torchtpu/blob/releases/v0.34.0/docs/ROADMAP.md">项目路线图</a>中：</p>
+<ul>
+<li>支持超出单台 TPU v7x 主机的多主机服务；</li>
+<li>提供 TPU v6e 扩散模型服务配置方案；</li>
+<li>为 LTX-2 支持 <code>torch.compile</code>；</li>
+<li>完成质量验证后，支持形状分桶、TeaCache、Cache-DiT 缓存和 FP8；</li>
+<li>支持语音模型。</li>
+</ul>
+<h2>立即试用</h2>
+<ul>
+<li><a href="https://github.com/vllm-project/vllm-omni-torchtpu/tree/releases/v0.34.0">vllm-omni-torchtpu 仓库（releases/v0.34.0）</a></li>
+<li><a href="https://github.com/vllm-project/vllm-omni-torchtpu/blob/releases/v0.34.0/docs/installation.md">安装指南</a></li>
+<li><a href="https://github.com/vllm-project/vllm-omni-torchtpu/blob/releases/v0.34.0/docs/v7x_recipes.md">TPU v7x 扩散模型服务配置方案</a></li>
+<li><a href="https://hub.docker.com/r/vllm/vllm-omni-torchtpu/tags">Docker Hub（vllm/vllm-omni-torchtpu 标签）</a></li>
+<li><a href="https://vllm.ai/blog/2026-10-20-vllm-torchtpu">vLLM TorchTPU 发布文章（2026 年 10 月 20 日）</a></li>
+</ul>
+<p>如有问题或希望参与贡献，请在 <a href="https://slack.vllm.ai">vLLM Developer Slack</a> 的 <code>#sig-tpu</code> 和 <code>#sig-omni</code> 频道联系我们。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
