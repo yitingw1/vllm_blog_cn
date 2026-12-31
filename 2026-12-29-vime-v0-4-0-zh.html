@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="vime v0.4.0：跨硬件平台的高性能、高可靠强化学习训练">
+  <title>vime v0.4.0：跨硬件平台的高性能、高可靠强化学习训练</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>vime v0.4.0：跨硬件平台的高性能、高可靠强化学习训练</h1>
+        <p class="original-title">vime v0.4.0 — High-Performance, Reliable RL Training Across Hardware Platforms</p>
+        <div class="meta">
+          <span>作者：vime 贡献者与 vLLM 团队</span>
+          <span>发布日期：2026-12-29</span>
+          <a href="https://vllm.ai/blog/2026-12-29-vime-v0-4-0">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p align="center">
+<img src="assets/2026-12-29-vime-v0-4-0/hero.png" width="100%" alt="vime v0.4.0：面向多种硬件平台的强化学习训练框架。">
+</p>
+
+<h2>引言</h2>
+<p>继<a href="https://vllm.ai/blog/2026-06-09-announcing-vime">首次发布 vime</a>之后，<strong>vime v0.4.0</strong> 进一步加深了与 vLLM 的集成，让强化学习（RL）训练更快、更可靠。</p>
+<p>本次发布将全异步 Rollout（采样生成）扩展到多节点。在线推测解码可以加速生成，稀疏增量权重同步则减少策略更新后需要传输的数据量。新版本还引入了用于诊断训练—Rollout 一致性的工具，并增强了容错和恢复能力。</p>
+<p>借助原生昇腾 NPU 支持和持续完善的 AMD ROCm 后端，vime 可以在更多硬件平台上提供统一的 RL 训练工作流。</p>
+<h2>主要亮点</h2>
+<ul>
+<li><strong>在线推测解码</strong>——现在可以在线训练 EAGLE3 和 DSpark 草稿模型，使其随策略模型的演进持续适配。使用 DSpark 时，Rollout 相比标准解码加速 <strong>2.02 倍</strong>，完整 RL 训练步因此加速 <strong>1.21 倍</strong>。</li>
+<li><strong>在线权重更新</strong>——与 vLLM 原生权重传输（Weight Transfer）框架集成后，更新协调与张量传输实现解耦。在首次同步之后，新的稀疏增量更新机制显著缩短了基准测试中的同步时间。</li>
+<li><strong>分布式全异步 Rollout</strong>——Rollout 工作进程现在可以跨节点并行调度请求，全局调度器则根据已经完成的样本组动态组装训练批次。权重更新之间复用 KV Cache 后，每步 Rollout 时间比单工作进程基线降低 <strong>15.15%</strong>，端到端吞吐量提高 <strong>19.22%</strong>。</li>
+</ul>
+<h2>1. 加速 RL 训练循环</h2>
+<h3>分布式全异步 Rollout</h3>
+<p>在全异步 RL 训练中，vime 会动态批处理已经完成的样本组，使训练和 Rollout 能够并行执行。随着推理集群扩大，如果只由一个工作进程调度请求并处理结果，它就可能成为瓶颈。</p>
+<p><strong>分布式全异步 Rollout</strong> 将请求调度、评分和样本过滤分散到多个 Ray 节点。工作进程按需领取任务，全局调度器则从各节点收集的样本组中构建训练批次。速度更快的节点可以承担更多 Rollout 任务，让调度能力随集群规模一同扩展。</p>
+<p>当训练和 Rollout 重叠执行时，一个很长的响应可能跨越多次权重更新。默认情况下，每次同步都会中止尚未完成的请求并清空 KV Cache；恢复生成时，长序列因此需要重新计算更多内容。使用 <strong>PipelineRL</strong> 后，vLLM 会在权重同步期间暂停解码，同时保留请求状态和 KV Cache。新权重生效后，解码可以继续，无需重新计算前缀。</p>
+<p>我们在 2×16 张 NPU（16 张用于 Actor，16 张用于 Rollout）上运行 GRPO，对比单工作进程与分布式全异步 Rollout。两种配置的全局批量大小均为 256，响应长度上限为 16K token。</p>
+<p align="center">
+<img src="assets/2026-12-29-vime-v0-4-0/qwen3.5-35b-a3b-async-rollout-pipelinerl.png" alt="在 Qwen3.5-35B-A3B 上，端到端吞吐量从每秒 5,576 个有效响应 token 提升至 6,648 个；每步平均批次收集时间从 451.65 秒降至 383.24 秒。" width="100%">
+<br>
+<em>图 1 · Qwen3.5-35B-A3B 上的端到端训练吞吐量与每步 Rollout 时间。</em>
+</p>
+
+<p>在 Qwen3.5-35B-A3B 上，响应平均长度约为 14.6K token。每步 Rollout 时间从 <strong>451.65 秒降至 383.24 秒（−15.15%）</strong>，端到端吞吐量则从每秒 <strong>5,576 个提高到 6,648 个有效响应 token（+19.22%）</strong>。</p>
+<h3>vLLM 原生权重更新</h3>
+<p>在 RL 训练中，Rollout 引擎必须及时跟进最新的策略权重。随着模型和 Rollout 集群扩大，权重同步可能成为端到端训练的瓶颈。</p>
+<p>vime 与 vLLM 原生的 <strong>Weight Transfer 框架</strong>集成，将更新协调与数据传输解耦。HTTP API 负责协调生成的暂停与恢复、交换参数元数据以及跟踪权重版本；底层传输引擎负责张量移动和加载。因此，Rollout 引擎无需重启就能加载新的策略权重。</p>
+<p>在共置部署中，训练进程和推理进程通过 IPC 共享设备内存。训练与 Rollout 位于不同设备时，训练器通过 NCCL 向 Rollout 引擎广播权重。对于跨集群部署，vime 还可以通过共享存储发布完整检查点或增量更新。</p>
+<p><strong>稀疏增量权重同步</strong></p>
+<p>在训练与 Rollout 分离部署时，即使相邻 RL 步之间实际变化的权重通常很稀疏，完整同步仍会在每次策略更新后传输整个模型。</p>
+<p>vime v0.4.0 通过在线增量更新利用这种稀疏性。首次同步时，每个 Megatron 工作进程都会保存其本地权重分片的快照。后续更新中，每个工作进程会将当前分片与上一份快照逐位比较。训练器随后<strong>只向 Rollout 引擎发送发生变化的数值及其索引</strong>，Rollout 引擎在原位置应用更新。PPO 只预热 Critic 时，权重版本可以继续递增，而无需传输任何 Actor 权重。</p>
+<p>在 Qwen3-30B-A3B 上，Sparse NCCL 将每次更新的平均载荷（包含索引）减少了 <strong>99.33%</strong>，从 56.87 GiB 降至 0.38 GiB。两种方法都关闭打包后，平均同步时间从 31.63 秒降至 12.58 秒，缩短 <strong>60.2%</strong>。这些数据来自首次同步之后的三次更新。</p>
+<p>我们使用同一训练步的完整检查点验证了稀疏同步。在输入相同的情况下，两种模型生成的 token 序列、逐 token 对数概率和结束原因完全一致。稀疏同步目前使用非打包传输；把多项稀疏更新打包在一起，有望进一步降低通信开销和同步时间。</p>
+<h2>2. 使用在线推测解码加速 Rollout</h2>
+<p>vime 现在支持在 NVIDIA CUDA 和昇腾 NPU 上在线训练外部 DSpark 与 EAGLE3 草稿模型。在线训练让草稿模型能够随 RL 策略的变化持续适配。</p>
+<p>草稿模型复用 Actor 的计算资源，并使用自己的优化器，在 Actor 计算旧策略 logprob 的前向过程中收集的中间特征上训练。每次发布时，vime 会把更新后的草稿权重快照直接发送给正在运行的 vLLM 引擎。下一轮 Rollout 可以立即使用新草稿模型，无需重启引擎。</p>
+<p>为了测量 RL 期间的服务性能和接受情况，我们在 8 张 GPU 上用 Qwen3-30B-A3B 运行 30 轮 GRPO，DSpark 和 EAGLE3 均设置为 <code>k=3</code>。基线、DSpark 和 EAGLE3 都使用 DAPO-Math-17k、全局批量大小 256，其他训练参数保持一致。</p>
+<p align="center">
+<img src="assets/2026-12-29-vime-v0-4-0/qwen3-30b-a3b-dspark-eagle3-performance.png" alt="8 张 GPU 上运行 30B 模型时，每轮 Rollout 时间、训练步时间和吞吐量。" width="100%">
+<br>
+<em>图 2 · Qwen3-30B-A3B 使用标准解码、DSpark 和 EAGLE3 时的 Rollout 与训练性能。</em>
+</p>
+
+<p>使用标准解码时，稳态下 Rollout 占平均训练步的一半以上：总计 178.3 秒，其中 Rollout 为 93.1 秒。DSpark 将平均 Rollout 时间降至 46.0 秒，速度提高 <strong>2.02 倍</strong>；EAGLE3 降至 51.0 秒，提高 <strong>1.83 倍</strong>。对应的端到端训练步时间分别降至 147.0 秒（<strong>1.21 倍</strong>）和 157.8 秒（<strong>1.13 倍</strong>）。聚合服务吞吐量方面，标准解码平均为 3,952 token/s，DSpark 为 8,221 token/s（2.08 倍），EAGLE3 为 7,348 token/s（1.86 倍）。</p>
+<p align="center">
+<img src="assets/2026-12-29-vime-v0-4-0/qwen3-30b-a3b-dspark-eagle3-acceptance.png" alt="8 张 GPU 上训练 30B 模型时，接受长度（+1）和接受率的逐轮变化。" width="100%">
+<br>
+<em>图 3 · Qwen3-30B-A3B 训练期间，DSpark 和 EAGLE3 草稿接受情况的变化。</em>
+</p>
+
+<p>在全部 30 轮 GRPO 中，DSpark 的平均接受长度（<strong>3.00 对 2.59</strong>）和接受率（<strong>66.6% 对 53.1%</strong>）均高于 EAGLE3。比较前五轮与后五轮，DSpark 的平均接受长度从 2.96 小幅升至 2.99，接受率从 65.3% 升至 66.4%。EAGLE3 在两项指标上的提升幅度更大：平均接受长度从 2.49 增至 2.63（1.06 倍），接受率从 49.7% 增至 54.3%（1.09 倍）。</p>
+<p>为了评估在线更新对草稿接受情况的影响，我们比较了冻结的草稿模型和在线更新的草稿模型。两组实验都在 4 张 NPU 上运行 Qwen3-4B，使用 EAGLE3 <code>k=3</code>、相同的 DAPO-Math-17k 工作负载和全局批量大小 256。冻结组始终使用初始草稿模型检查点；在线组则每轮发布更新后的草稿权重。</p>
+<p align="center">
+<img src="assets/2026-12-29-vime-v0-4-0/qwen3-4b-eagle3-frozen-vs-online.png" alt="4 张 NPU 上运行 Qwen3-4B 时，冻结和在线 EAGLE3 草稿模型的逐轮接受长度（+1）与接受率。" width="100%">
+<br>
+<em>图 4 · 在线训练草稿模型对 Qwen3-4B 上 EAGLE3 接受情况的影响。</em>
+</p>
+
+<p>在线更新开始后，在线 EAGLE3 草稿模型在两项接受指标上通常都优于冻结模型。随着训练推进，在线草稿模型的接受长度和接受率持续提高，冻结草稿模型则逐渐下降。从前五轮到后五轮，两组间的差距在两项指标上都扩大到两倍以上：平均接受长度差距从 <strong>0.11 个 token 增至 0.25 个</strong>，平均接受率差距从 <strong>3.7 个百分点增至 8.3 个百分点</strong>。结果表明，在线更新可以帮助草稿模型跟上不断演进的 RL 策略。</p>
+<h2>3. 提高 RL 训练可靠性</h2>
+<p>两项新工具可以帮助诊断训练端与 Rollout 端不一致的问题。Weight Checker 验证首次权重同步，Trace Replay 则定位 token 概率从何处开始分叉。长时间任务中断后，vime 还可以复用已经保存的样本和评分，避免重复执行昂贵的工具调用与评估。</p>
+<h3>训练—Rollout 一致性</h3>
+<p>当训练器与 Rollout 引擎对同一个 token 给出不同概率时，应先确认两端使用了相同的权重和上下文。这样可以先缩小排查范围，再分析内核、并行方式或数值精度带来的差异。</p>
+<ul>
+<li><strong><a href="https://github.com/vllm-project/vime/blob/e7dfe3606f74d267a0b95936078a9cbd4fd23069/docs/en/developer_guide/debug.md#check-the-initial-weight-update">Weight Checker</a></strong>——训练器和 Rollout 引擎从同一个检查点启动。首次同步前，vime 在引擎端记录每个参数的校验和，并把目标模型的权重清零，避免原有数值掩盖漏传问题。首次完整同步后，再次计算并比较校验和。在我们的测试中，<strong>Weight Checker 找到了不一致的参数，并阻止引擎使用错误权重生成样本</strong>。</li>
+<li><strong><a href="https://github.com/vllm-project/vime/blob/e7dfe3606f74d267a0b95936078a9cbd4fd23069/docs/en/developer_guide/debug.md#replay-a-fixed-decode-sequence">Trace Replay</a></strong>——重新采样提示词时，输出中只要有一个 token 变化，后续 token 的上下文就会随之改变。固定已记录的输入与输出序列后，可以在完全相同的前缀下比较对数概率，定位首次分叉。在文本生成测试中，<strong>流式和非流式回放都复现了原始的逐 token 对数概率</strong>。</li>
+<li><strong><a href="https://arxiv.org/abs/2609.20807">分数中心化（Score Centering）</a></strong>——该修正方法使用 Rollout 时记录的候选 token 概率，减少训练—Rollout 不一致引起的策略梯度漂移，并可与截断重要性采样（TIS）配合使用。</li>
+</ul>
+<h3>容错与恢复</h3>
+<ul>
+<li><strong>请求级中止与恢复</strong>——vime 可以单独中止流式请求，并保留已生成的 token 和对数概率，使 Partial Rollout 能在后续轮次从保存的前缀继续生成。</li>
+<li><strong>Rollout 引擎恢复</strong>——如果受管的 Rollout 引擎发生故障，vime 会将其隔离，并在下一次权重更新前重启；健康的引擎可以继续服务请求。</li>
+<li><strong>训练恢复与检查点回滚</strong>——在同一 Ray 集群上恢复任务时，可以复用保存的样本和评分。回滚到指定检查点时，还会恢复数据游标并丢弃更晚的结果。</li>
+</ul>
+<h2>4. 将 vime 扩展到更多硬件平台</h2>
+<p>更新后的 <strong>Accelerator</strong> 接口允许每个后端自行处理所属平台的设备管理、资源调度和通信，从而在 NVIDIA CUDA、昇腾 NPU 和 AMD ROCm 上提供统一的训练、Rollout 与权重更新工作流。</p>
+<h3>原生支持昇腾 NPU</h3>
+<p><strong>vime 现在原生支持<a href="https://github.com/vllm-project/vime/blob/e7dfe3606f74d267a0b95936078a9cbd4fd23069/docs/en/platform_support/npu_tutorial.md">昇腾 NPU</a></strong>，并包含本次发布新增的多项关键优化。支持范围涵盖稠密模型、MoE 模型和多模态模型，同时支持训练与 Rollout 共置或分离的 RL 训练模式。</p>
+<h3>AMD ROCm 增强</h3>
+<p>AMD ROCm 现在拥有专用 CI，以及构建 ROCm 7.15 镜像的配置方案。我们还修复了共置部署中的进程间通信和 NIXL 加载问题。</p>
+<h2>5. 开始使用</h2>
+<p>可以在 <a href="https://docs.vllm.ai/projects/vime/en/latest/#lab">vime 交互式实验室</a>中探索 RL 训练循环：选择模型和算法，对比不同设备上的训练与 Rollout 布局，并直接在浏览器中导出启动脚本。</p>
+<p>以下示例和指南可以帮助你尝试新功能：</p>
+<ul>
+<li><a href="https://github.com/vllm-project/vime/blob/e7dfe3606f74d267a0b95936078a9cbd4fd23069/scripts/run-qwen3-4B-external-draft.sh">在线推测解码</a></li>
+<li><a href="https://github.com/vllm-project/vime/blob/e7dfe3606f74d267a0b95936078a9cbd4fd23069/docs/en/advanced/delta-weight-sync.md">稀疏增量权重同步</a></li>
+<li><a href="https://github.com/vllm-project/vime/blob/e7dfe3606f74d267a0b95936078a9cbd4fd23069/examples/fully_async/README.md">全异步 Rollout</a></li>
+<li><a href="https://github.com/vllm-project/vime/blob/e7dfe3606f74d267a0b95936078a9cbd4fd23069/examples/coding_agent_rl/README.md">编程智能体强化学习</a></li>
+</ul>
+<p>支持的模型、环境配置和训练示例请参阅 <a href="https://docs.vllm.ai/projects/vime/en/latest/library.html">vime 文档</a>。</p>
+<h2>后续计划</h2>
+<p>随着模型规模增长、智能体交互更加复杂，我们会继续与 vLLM 社区合作，提高 RL 训练的效率和可靠性。</p>
+<ul>
+<li><strong>训练和 Rollout 效率</strong>——支持更多在线推测解码算法、分片级权重同步，以及面向长时间智能体任务的大规模异步训练。</li>
+<li><strong>改善训练—Rollout 一致性</strong>——将 MoE 路由回放和采样遮罩回放扩展到更多工作负载，探索稀疏注意力的索引器回放，并减少不同精度设置和并行布局之间的数值漂移。</li>
+<li><strong>扩展模型和硬件支持</strong>——把下一代 MoE 与多模态模型引入 vime，并借助 vLLM 的硬件插件，让同一套 RL 训练工作流覆盖更多加速器和集群配置。</li>
+</ul>
+<h2>加入社区</h2>
+<p>欢迎大家对 vime v0.4.0 提出反馈，并在 <a href="https://github.com/vllm-project/vime/issues">GitHub Issues</a> 中分享训练配置和基准测试结果。感谢所有提交代码、审查改动、运行测试和改进文档的贡献者。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
