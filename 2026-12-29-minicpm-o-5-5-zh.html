@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MiniCPM-o 5.5 在 vLLM-Omni 上实现全双工工具调用">
+  <title>MiniCPM-o 5.5 在 vLLM-Omni 上实现全双工工具调用</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>MiniCPM-o 5.5 在 vLLM-Omni 上实现全双工工具调用</h1>
+        <p class="original-title">Full-Duplex Tool Calling with MiniCPM-o 5.5 on vLLM-Omni</p>
+        <div class="meta">
+          <span>作者：amy-why-3459</span>
+          <span>发布日期：2026-12-29</span>
+          <a href="https://vllm.ai/blog/2026-12-29-minicpm-o-5-5">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>MiniCPM-o 5.5 可以一边听取输入，一边调用工具。如果客户端等到收到第一段音频后才检查工具调用，就可能完全错过一次请求。</p>
+<p>在 <a href="https://vllm.ai/blog/2026-11-26-vllm-omni-unified-duplex">vLLM-Omni Realtime 会话</a>中，启用工具后，<a href="https://github.com/OpenBMB/MiniCPM-o#minicpm-o-55">MiniCPM-o 5.5</a>会针对每秒输入做出两个决定：<strong>是否说话？是否调用工具？</strong> 模型可以只做其中一件、两件都做，或者都不做。一次工具调用可以跨越多个输入单元；应用执行工具时，模型仍可继续听取输入。</p>
+<h2>MiniCPM-o 5.5 如何分离语音与工具调用</h2>
+<p><a href="https://arxiv.org/html/2604.27393v1#S3">MiniCPM-o 4.5</a> 引入 <strong>Omni-Flow</strong>，让输入和输出在时间上交错进行。因果语言模型先读取一小段音频与视频，生成部分回复，再读取下一段输入。这样，新的输入可以改变仍在生成中的回复。</p>
+<p>5.5 中，<a href="https://github.com/OpenBMB/MiniCPM-o#minicpm-o-55">OmniAgent-Flow</a>把每个单元的输出划分为两个<strong>槽位</strong>。模型的语言骨干 <strong>Thinker</strong> 先在语音槽位填入需要合成的文本，或者做出 <code>Listen</code> 决定；随后，它在非语音槽位中执行推理和工具调用。只有语音文本及对应隐藏状态会送入语音合成器。</p>
+<picture>
+  <source media="(max-width:580px)" srcset="assets/2026-12-29-minicpm-o-5-5/thinker-architecture-mobile.png">
+  <img src="assets/2026-12-29-minicpm-o-5-5/thinker-architecture.png" width="100%" alt="视觉和音频嵌入与工具事件共享同一个序列。40 层 Thinker 把语音输出送往 Talker，把工具调用送往应用。">
+</picture>
+
+<p><em>采用 16 倍视觉下采样时，一张未经切片的 1280×720 图像和一秒音频分别贡献 66 个视觉嵌入与 10 个音频嵌入。</em></p>
+<h2>从麦克风到 Thinker</h2>
+<p>首先连接 <code>/v1/realtime</code> WebSocket。在最初的 <code>session.update</code> 中，请求文本与音频输出，并<a href="https://github.com/vllm-project/vllm-omni/blob/bd1c72c6e32aa6c847f14bc0e49ea618d194a61a/docs/serving/realtime_duplex_api.md#L642-L687">声明应用可以执行的工具</a>。每项声明包含函数名、说明和参数 JSON Schema。会话中应保持 <code>slot_protocol</code> 启用，省略 <code>initial_user_text</code>，并固定工具列表。</p>
+<p>通过 <code>input_audio_buffer.append</code> 流式发送 16 kHz 单声道 PCM16 音频。一秒包含 16,000 个采样，即 Base64 编码前的 32,000 字节。客户端还可以在 <code>video_frames</code> 中附带一帧图像。每个一秒输入单元都会扩展同一个 Thinker 请求。用户最终听到回复所需的时间还包括解码、播放，以及回复所依赖的工具结果等待时间。</p>
+<h3>76 个嵌入如何占据 84 个位置</h3>
+<p><strong>视觉。</strong> <a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/vllm_omni/model_executor/models/minicpmo_5_5/duplex/geometry.py">帧处理器</a>把图像适配为 24×44 网格，每个 patch 为 14×14 像素。前 7 个视觉层处理全部 1,056 个 patch。经过一次 <a href="https://github.com/vllm-project/vllm/blob/d3e0270018e5f77054b3de951855007238176cd9/vllm/model_executor/models/minicpmv4_6.py#L1729-L1769">2×2 合并</a>，剩余 20 层处理 264 个位置；第二次合并后，在 6×11 网格中得到 <strong>66 个嵌入</strong>。<a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/vllm_omni/model_executor/models/minicpmo_5_5/duplex/canvas.py#L42-L58">Canvas M-RoPE</a>为每个位置提供共同的帧坐标，以及独立的行、列坐标，使网格转换为序列后仍保留空间信息。</p>
+<p><strong>音频。</strong> 16 kHz 的一秒音频产生 100 个 log-mel 帧。步幅为 2 的卷积将其缩减为 50 个位置。<a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/vllm_omni/model_executor/models/minicpmo_5_5/thinker.py#L61-L80">流式 Whisper 编码器</a>完成处理后，再经过投影和每 5 个位置一组的平均池化，得到 <strong>10 个嵌入</strong>。加入槽位标记、工具结果和生成 token 之前，两种数据流合计贡献 76 个位置。</p>
+<p>在<strong>阶段 0</strong>，Thinker 把两种数据流追加到已缓存的历史中，这一步称为 <strong>Prefill</strong>。对于上述 720p 图像，从新单元开始一直数到语音槽位开启；在没有待处理事件时，<a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/vllm_omni/model_executor/models/minicpmo_5_5/duplex/stage0.py#L237-L265">槽位布局</a>共占 <strong>84 个位置</strong>。视频槽位占 70 个位置（66 个嵌入与 4 个标记），音频槽位占 12 个位置（10 个嵌入与 2 个标记），另有两个标记用于开启单元和语音槽位。</p>
+<h2>一个请求跨越三个输入单元</h2>
+<p>A、B、C 三个单元携带同一个 Thinker 请求中连续三秒的输入。下图展示一种可能的流程：短工具调用可以在一个单元内完成，较慢的工具则可能需要多个单元后才返回结果。</p>
+<picture>
+  <source media="(max-width:580px)" srcset="assets/2026-12-29-minicpm-o-5-5/tool-units-mobile.png">
+  <img src="assets/2026-12-29-minicpm-o-5-5/tool-units.png" width="100%" alt="单元 A 保存部分工具调用；单元 B 在继续听取输入时完成调用，客户端返回结果；单元 C 使用结果生成语音回复，并用新 ID 发起第二次调用。">
+</picture>
+
+<p><strong>单元 A · 开始调用。</strong> Thinker 选择 <code>Listen</code>，并开始写入工具调用。监听时非语音槽位的<a href="https://github.com/vllm-project/vllm-omni/blob/bd1c72c6e32aa6c847f14bc0e49ea618d194a61a/docs/serving/realtime_duplex_api.md#L680-L694">默认预算</a>为 45 个 token，说话时为 25 个。本例中，预算在调用完成前耗尽。<a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/vllm_omni/model_executor/models/minicpmo_5_5/duplex/tools.py#L145-L194">ToolStream</a>会把片段留到下一个单元；如果模型中止调用，则丢弃片段。客户端继续发送音频。</p>
+<p><strong>单元 B · 边听边执行。</strong> 读取下一秒音频后，Thinker 完成工具调用。服务器根据已声明的 Schema 进行验证，分配 <code>call_id</code>，并发布 <code>function_call</code>。客户端执行工具，以相同 ID 返回 <code>function_call_output</code>。此时模型尚未说话。</p>
+<p><strong>单元 C · 说话并再次调用。</strong> 结果在服务器提交单元 C 之前到达。Thinker 将结果与新音频一起读取，生成基于该结果的回复，再用新的 ID 发起第二次调用。客户端可以一边播放回复，一边执行第二次调用。</p>
+<h2>单元 C 如何同时生成语音和新的工具调用</h2>
+<p>Thinker 如何决定是否说话？<a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/vllm_omni/model_executor/models/minicpmo_5_5/thinker.py#L402-L424">强制监听拥有最高优先级</a>，其次是继续尚未完成的回复。模型可以自由选择时，<a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/vllm_omni/model_executor/models/minicpmo_5_5/duplex/sampling.py#L139-L155">默认采样器</a>只比较 <code>Listen</code> 和 <code>Speak</code> 的 logits，对两者执行 softmax；如果 <code>Speak</code> 概率超过 0.3，就选择说话。启用工具的会话中，无论选择监听还是说话，Thinker 都会继续解码非语音槽位。</p>
+<picture>
+  <source media="(max-width:580px)" srcset="assets/2026-12-29-minicpm-o-5-5/tool-path-mobile.png">
+  <img src="assets/2026-12-29-minicpm-o-5-5/tool-path.png" width="100%" alt="Thinker 在工具参数之前解码语音文本。Talker 与 Code2Wav 生成音频时，应用可以验证函数调用、执行工具并返回结果。">
+</picture>
+
+<p><em>Thinker 按顺序生成两个槽位。只有语音槽位会进入 Talker；第二次调用直接送往应用。</em></p>
+<h3>以 24 kHz 流式输出语音</h3>
+<p><strong>阶段 1（Talker）。</strong> <a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/vllm_omni/model_executor/stage_input_processors/minicpmo_5_5.py#L15-L36">语音桥接器</a>只选择语音 token 和相应隐藏状态。Talker 将<a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/vllm_omni/model_executor/models/minicpmo_4_5/minicpmo_4_5_omni_tts.py#L1541-L1558">每个状态从 2,048 维投影到 768 维</a>，与对应文本嵌入相加，并为每个单元生成最多 25 个语音码。</p>
+<p>**阶段 2（Code2Wav）**使用<a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/docs/design/fullduplex.md#minicpm-o-55-duplex">因果流模型</a>根据这些语音码生成 mel 频谱，再由 HiFT 声码器转换为波形。在<a href="https://github.com/vllm-project/vllm-omni/pull/13183">默认 CUDA 部署</a>中，Talker 尚在生成剩余内容时，Code2Wav 就可以根据回复的前 13 个语音码开始执行。它会跨块保留 3 个前瞻码，并在语音结束时刷新。</p>
+<p>客户端在 <code>response.output_audio.delta</code> 事件中接收 24 kHz PCM16 数据块，并在音频播放时发送 <code>playback.ack</code>。用户打断时，这些确认消息会告诉服务器中断前已经播放了多少音频。</p>
+<h3>将工具调用与结果正确匹配</h3>
+<p><strong>工具声明</strong>描述可用函数；<strong>工具调用</strong>给出函数名和参数；<strong>工具结果</strong>携带应用返回值。即使两次调用使用相同函数，<code>call_id</code> 也能把结果关联到具体的一次调用。</p>
+<p><strong>服务器发往客户端。</strong> 收到 <code>response.output_item.done</code> 后，客户端检查是否包含类型为 <code>function_call</code> 的项目。它会收到单元 B 中完整的参数；单元 A 的片段只保留在服务器端。以下消息包含匹配调用与结果所需的字段。</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;response.output_item.done&quot;,
+  &quot;item&quot;: {
+    &quot;type&quot;: &quot;function_call&quot;,
+    &quot;call_id&quot;: &quot;fc_call_000001&quot;,
+    &quot;name&quot;: &quot;lookup&quot;,
+    &quot;arguments&quot;: &quot;{\&quot;count\&quot;: 3}&quot;
+  }
+}
+</code></pre>
+<p><strong>应用检查。</strong> 根据 <code>name</code> 查找处理器，并把 <code>arguments</code> 字符串解析为 JSON 对象。服务器已经检查了模型生成参数的结构，但应用仍必须根据当前状态和权限进行验证。处理器应异步运行，使客户端能继续流式发送音频。</p>
+<p><strong>客户端发往服务器。</strong> 在 <code>conversation.item.create</code> 中发送 <code>function_call_output</code> 项目。把结构化输出序列化为字符串，并复制原始 <code>call_id</code>。</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;conversation.item.create&quot;,
+  &quot;item&quot;: {
+    &quot;type&quot;: &quot;function_call_output&quot;,
+    &quot;call_id&quot;: &quot;fc_call_000001&quot;,
+    &quot;output&quot;: &quot;{\&quot;items\&quot;:[1,2,3]}&quot;
+  }
+}
+</code></pre>
+<p>这里的 <code>fc_call_000001</code> 标识第一次调用；单元 C 中的第二次调用会获得不同 ID，例如 <code>fc_call_000002</code>。应始终从收到的项目中复制对应 ID，这样即使多个调用完成顺序不同，结果也不会错配。</p>
+<p>Python 客户端提供 <a href="https://github.com/vllm-project/vllm-omni/blob/bd1c72c6e32aa6c847f14bc0e49ea618d194a61a/vllm_omni/clients/tool_calls.py#L38-L172"><code>DuplexToolRunner</code></a>，用于把调用分派到异步处理器。如果自行管理事件流，可以使用 <code>await client.send_function_call_output(call_id, result)</code> 返回字符串。</p>
+<h2>如果结果在单元 C 开始后才到达</h2>
+<p>如果结果没有赶上单元 C 的输入，Thinker 只能在更晚的单元中使用它。工具运行期间应继续流式发送音频。<strong>结果可以影响下一次回复，但无法改变已经生成的语音。</strong></p>
+<p>vLLM-Omni 会<a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/vllm_omni/model_executor/models/minicpmo_5_5/duplex/tools.py#L130-L144">记录两个事件</a>。发布调用时记录 <code>&lt;|tool_started|&gt;</code> 标记；接受结果时记录带相同 ID 的输出。Thinker 会在媒体输入之后、下一个语音槽位之前读取这些事件。</p>
+<picture>
+  <source media="(max-width:580px)" srcset="assets/2026-12-29-minicpm-o-5-5/tool-timeline-mobile.png">
+  <img src="assets/2026-12-29-minicpm-o-5-5/tool-timeline.png" width="100%" alt="结果若在下一次提交前就绪，开始标记与结果会一同到达；若晚一个单元才接受结果，它会携带相同调用 ID 单独送达 Thinker。">
+</picture>
+
+<p>在三单元流程中，单元 C 会同时收到调用 1 的两个事件。结果稍晚到达时，单元 C 只会看到该调用的开始标记。<a href="https://github.com/vllm-project/vllm-omni/blob/5637f71e44cb1d3514065507da66488c6fa20339/vllm_omni/model_executor/models/minicpmo_5_5/duplex/plugin.py#L312-L331">会话插件</a>只移除已经提交的事件；提交过程中到达的结果会留给下一次输入。较慢的工具可能跨越更多单元。</p>
+<p>如果调用<a href="https://github.com/vllm-project/vllm-omni/blob/bd1c72c6e32aa6c847f14bc0e49ea618d194a61a/docs/serving/realtime_duplex_api.md#L1217-L1227">超时或被取消</a>，客户端会收到 <code>duplex.function_call.settled</code>。此时应停止对应处理器，并丢弃该 <code>call_id</code> 的迟到结果。</p>
+<h2>会话增长时，哪些状态会随之增长</h2>
+<p><a href="https://github.com/vllm-project/vllm/pull/76852">vLLM 实现</a>把 MiniCPM-V 4.7 视觉编码器和流式 Whisper 音频编码器接到 Qwen3.5 专家混合（MoE）骨干上。两种输入流都以 2,048 维进入 Thinker；Talker 的宽度为 768。以下维度来自我们检查的 MiniCPM-o 5.5 检查点 <code>config.json</code>。</p>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th align="right">层数</th>
+<th align="right">隐藏层宽度</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>视觉编码器</td>
+<td align="right">27</td>
+<td align="right">1,152</td>
+</tr>
+<tr>
+<td>音频编码器</td>
+<td align="right">24</td>
+<td align="right">1,024</td>
+</tr>
+<tr>
+<td>Thinker 骨干</td>
+<td align="right">40</td>
+<td align="right">2,048</td>
+</tr>
+<tr>
+<td>Talker</td>
+<td align="right">20</td>
+<td align="right">768</td>
+</tr>
+</tbody></table>
+<h3>循环状态与注意力 Cache</h3>
+<p><a href="https://huggingface.co/Qwen/Qwen3.5-35B-A3B#model-overview">Qwen3.5-35B-A3B 骨干</a>把一个四层模式重复 10 次。前三层使用 <a href="https://arxiv.org/abs/2412.06464">Gated DeltaNet</a>，每层维护固定大小的循环状态。门控决定保留多少旧状态，delta rule 则根据“当前键的预测值”与“传入值”之间的差异更新状态。</p>
+<p>第四层使用<strong>分组查询注意力（GQA）</strong>。16 个查询头共享 2 个键/值头，可以直接关注更早位置，包括更早的工具结果。</p>
+<p>只有 10 个完整注意力层的键/值（KV）Cache 会随新位置增加。使用 BF16 键和值时，整个骨干每新增一个位置需要 <strong>20 KiB</strong>（10 层 × 2 个 KV 头 × 256 个值 × 键和值各一份 × 2 字节）。如果每秒输入一张 720p 图像，仅一分钟媒体嵌入就会新增 4,560 个位置，约 <strong>89 MiB</strong> KV 数据。该估算不包括循环状态、其他 token 和 Cache 分配开销。</p>
+<h3>显存中的专家权重</h3>
+<p>40 层中的每一层还包含<a href="https://github.com/vllm-project/vllm/blob/d3e0270018e5f77054b3de951855007238176cd9/vllm/model_executor/models/qwen3_5.py#L144-L175">稀疏前馈块</a>。对于每个 token，路由器为 256 个专家计算分数，选择排名最高的 8 个，再把它们的加权输出与带独立门控的共享专家输出合并。这种稀疏路由让 350 亿参数骨干对每个 token 只使用约 30 亿参数。</p>
+<p>相邻 token 可以选择不同专家。每个专家的门控、上投影和下投影分别包含 2,048×512 个权重。按每个 BF16 权重 2 字节计算，每个专家需要 6 MiB。40 层、每层 256 个专家的路由权重合计占用 <strong>60 GiB</strong>；我们根据检查点张量头验证了这一总量。共享专家、注意力权重和会话 Cache 还会进一步增加显存占用。</p>
+<h2>OpenBMB 如何评估工具调用</h2>
+<p><a href="https://github.com/OpenBMB/MiniCPM-o/blob/8d312b75aca6bc913717a15c08832d866511647b/docs/OmniLiveAct.md#evaluation-metrics">OmniLiveAct</a>会检查每个预期调用的三个方面：调用必须在目标事件前后 ±2 秒内到达；工具名必须完全匹配；参数语义准确度至少达到 5 分中的 4 分。<strong>Action Pass@1</strong> 衡量同时满足三项条件的预期调用比例，<strong>Task Pass@1</strong> 衡量所有预期调用都通过的任务比例。</p>
+<p>在<a href="https://github.com/OpenBMB/MiniCPM-o/blob/8d312b75aca6bc913717a15c08832d866511647b/docs/OmniLiveAct.md#evaluation-results">全部 100 个任务、每项运行三次</a>的测试中，OpenBMB 报告 MiniCPM-o 5.5 的 <strong>Action Pass@1 为 42.8%</strong>，<strong>Task Pass@1 为 37.0%</strong>。基准中包含 10 个用户会修改先前指令的任务。</p>
+<p>全双工交互方面，<a href="https://github.com/OpenBMB/MiniCPM-o/blob/8d312b75aca6bc913717a15c08832d866511647b/assets/minicpmo5dot5/duplex_table.png">OpenBMB 评测</a>报告 Omni-StreamingEval 得分 <strong>75.1</strong>，四项任务的 FDB v1.5 平均分为 <strong>88.3</strong>。</p>
+<h2>在两张 H100 上服务 MiniCPM-o 5.5</h2>
+<p><strong>本地服务需要可信的 MiniCPM-o 5.5 检查点访问权限。</strong> 截至原文撰写时，<a href="https://github.com/OpenBMB/MiniCPM-o/blob/8d312b75aca6bc913717a15c08832d866511647b/README.md#open-source-release">OpenBMB 发布说明</a>仍把权重列为即将发布；ModelBest 同时提供<a href="https://platform.modelbest.ai/console/docs/api/o5_5">托管 API</a>。以下命令假设本地已经具备模型文件。</p>
+<p>按照 <a href="https://github.com/vllm-project/vllm-omni/blob/bd1c72c6e32aa6c847f14bc0e49ea618d194a61a/recipes/OpenBMB/MiniCPM-o-5_5-H100.md">H100 部署指南</a>配置环境，需要包含 <a href="https://github.com/vllm-project/vllm/pull/76852">MiniCPMO5_5 的 CUDA vLLM 构建</a>，以及<a href="https://github.com/vllm-project/vllm-omni/pull/12930">支持双工的 vLLM-Omni</a>。下面的导入检查确认 Python 类可用。工具调用还要求检查点包含 <code>fc_protocol.py</code>；语音功能则需确认存在 <code>assets/token2wav_causal_vocoder</code> 和 <code>assets/ref_audio_en.wav</code> 等参考声音。</p>
+<p>在两张 80 GB H100 上，必须显式选择 <strong>TP2 语音配置</strong>。默认放置方案中，GPU 0 上的 BF16 Thinker、Cache 和 CUDA Graph 合计会超过 80 GB。TP2 把 Thinker 分布到两张 GPU，并把 Talker 放在 GPU 0、声码器放在 GPU 1。</p>
+<p>在 vLLM-Omni 工作区运行以下命令，并替换为本地检查点路径。冷启动最长可能需要 30 分钟。</p>
+<pre><code class="language-bash">export MODEL_PATH=/models/MiniCPM-o-5_5
+python -c &quot;from vllm.model_executor.models.minicpmo5_5 import MiniCPMO5_5&quot;
+python -m pip install &quot;minicpmo-utils[tts]&gt;=2.0.2&quot;
+
+vllm-omni serve &quot;$MODEL_PATH&quot; --omni --trust-remote-code \
+    --host 127.0.0.1 --port 8099 \
+    --stage-init-timeout 1800 --init-timeout 1800 \
+    --deploy-config vllm_omni/deploy/minicpmo_5_5_audio.yaml
+</code></pre>
+<p><code>/health</code> 开始响应后，连接 <code>ws://127.0.0.1:8099/v1/realtime</code>。工具处理器应在整个会话生命周期内保持活动，包括音频流处于静音的时段。一旦收到完整 <code>function_call</code>，立即进行分派。</p>
+<h2>昇腾 NPU 支持</h2>
+<p><a href="https://github.com/vllm-project/vllm-omni/pull/13228">vLLM-Omni PR #13228</a>增加了昇腾 NPU 全双工语音支持。客户端可以向 MiniCPM-o 5.5 流式发送音频，并通过 Realtime API 接收文本与语音。</p>
+<h2>致谢</h2>
+<p>OpenBMB 团队</p>
+<p>vLLM-Omni：Haiyan Wu、Zhipeng Wang、Zifeng Mo、Weiqing Chen、Taichang Zhou、Minghui Jiang、Hongsheng Liu、Roger Wang</p>
+<p>感谢 OpenBMB 团队开发 MiniCPM-o 5.5，也感谢 vLLM-Omni 贡献者把全双工语音与工具调用带入模型服务栈。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>

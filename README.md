@@ -16,6 +16,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 
 - [vLLM-Omni 推出 Cloud TPU 后端：支持图像与视频生成](2026-12-30-vllm-omni-torchtpu-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-30-vllm-omni-torchtpu)）
 - [vLLM-Omni 首日支持 MAGI-2：服务开源最大规模 MoE 扩散模型](2026-12-29-magi2-day0-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-29-magi2-day0)）
+- [MiniCPM-o 5.5 在 vLLM-Omni 上实现全双工工具调用](2026-12-29-minicpm-o-5-5-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-29-minicpm-o-5-5)）
 - [vime v0.4.0：跨硬件平台的高性能、高可靠强化学习训练](2026-12-29-vime-v0-4-0-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-29-vime-v0-4-0)）
 - [从厂商分叉到原生插件：深入 vLLM Ascend 的插件架构与演进](2026-12-28-vllm-ascend-hardware-plugin-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-28-vllm-ascend-hardware-plugin)）
 - [GLM-5.4 登陆 vLLM：大型循环层模型首日支持](2026-12-23-glm54-day0-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-23-glm54-day0)）
