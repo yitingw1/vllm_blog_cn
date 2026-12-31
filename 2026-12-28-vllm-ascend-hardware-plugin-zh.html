@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="从厂商分叉到原生插件：深入 vLLM Ascend 的插件架构与演进">
+  <title>从厂商分叉到原生插件：深入 vLLM Ascend 的插件架构与演进</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>从厂商分叉到原生插件：深入 vLLM Ascend 的插件架构与演进</h1>
+        <p class="original-title">From Vendor Forks to Native Plugins: Inside vLLM Ascend's Plugin Architecture and Evolution</p>
+        <div class="meta">
+          <span>作者：vLLM 昇腾团队</span>
+          <span>发布日期：2026-12-28</span>
+          <a href="https://vllm.ai/blog/2026-12-28-vllm-ascend-hardware-plugin">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><img src="assets/2026-12-28-vllm-ascend-hardware-plugin/cover.jpg" alt="vLLM Ascend：从厂商分叉走向原生插件，涵盖插件发现、算子分派和 ACLGraph 回放。" width="100%">
+
+<p>两年前，我们参与起草了 <a href="https://github.com/vllm-project/vllm/issues/11162">vLLM 最初的硬件插件 RFC</a>，并推出 <a href="https://github.com/vllm-project/vllm-ascend"><strong>vLLM Ascend</strong></a>（<code>vllm-ascend</code>）。当时的目标很明确：让昇腾 NPU 原生运行 vLLM，同时避免维护长期落后于上游的分叉，也不在 <code>vllm</code> 核心代码中到处加入针对设备的 <code>if/else</code> 分支。到我们发布 <a href="https://vllm.ai/blog/2025-05-12-hardware-plugin">2025 年 5 月进展报告</a>时，<code>vllm-ascend</code> 已经证明：树外 Python 包只需实现 <code>Platform</code>、<code>Worker</code>、<code>ModelRunner</code>、<code>AttentionBackend</code> 和 <code>Communicator</code>，就能干净地完成启动。如今，社区中的 TPU、Gaudi、Spyre 和 Tenstorrent 后端也建立在同一套树外插件模型之上。</p>
+<p>在 2025 年 5 月文章的结尾，我们列出了 <code>vllm-ascend</code> 下一阶段的四项挑战：</p>
+<ol>
+<li>完善 V1 引擎与多模态模型（VLM）支持；</li>
+<li>为自定义算子、调度器和图模式提供更深入的插件钩子；</li>
+<li>在保留标准 vLLM 使用体验的同时发挥原生硬件性能；</li>
+<li>面对快速变化的上游版本，保持长期稳定。</li>
+</ol>
+<p>在 310P、Atlas A2、Atlas A3 和 A5 上运行 vLLM 的经历让我们认识到：<strong>钩子放在哪里</strong>至关重要。位置合适的算子、层和 KV Cache 钩子，可以让共享模型直接使用 NPU 融合内核；树外 <code>ModelRegistry</code> 钩子则允许最新的前沿架构在首日发布专门面向昇腾的模型定义，而无需分叉 <code>vllm</code> 核心代码。</p>
+<hr>
+<h2>1. 插件模型为昇腾用户带来了什么</h2>
+<p>上游 vLLM 负责 API 服务器、请求调度器、核心 KV Cache 协调器和共享模型库；昇腾专用的运行时管理、树外前沿模型实现、自定义 KV Cache 布局、融合内核、静态图回放和集合通信则位于 <code>vllm-ascend</code> 中，并在启动时动态加载。日常服务中，这种职责拆分带来了三项直接收益。</p>
+<h3>1.1 保持标准 vLLM 体验，无需额外学习成本</h3>
+<p>首先使用预构建的 <code>vllm-ascend</code> 容器镜像。镜像内已经打包并验证了相互匹配的 CANN、TorchNPU、<code>vllm</code> 和 <code>vllm-ascend</code> 版本；对应版本和手动配置方法可参阅<a href="https://docs.vllm.ai/projects/ascend/en/latest/getting_started/quick_start.html">快速开始</a>与<a href="https://docs.vllm.ai/projects/ascend/en/latest/getting_started/installation.html">安装指南</a>。安装完成后，vLLM 会通过 Python <code>entry_points</code> 自动发现昇腾后端，因此 CLI 参数、兼容 OpenAI 的端点、张量并行（TP）、专家并行（EP）、前缀缓存、分块预填充和结构化输出的使用方式与 GPU 上一致：</p>
+<pre><code class="language-bash"># 在预构建的 vLLM Ascend 容器中，例如 quay.io/ascend/vllm-ascend:v0.30.0.post2
+vllm serve Qwen/Qwen3.6-35B-A3B \
+  --tensor-parallel-size 4 \
+  --enable-expert-parallel \
+  --max-model-len 32768
+</code></pre>
+<h3>1.2 首日模型支持与原生 NPU 性能</h3>
+<p>在昇腾上适配模型有两条互补路径。对于上游 vLLM 已经支持的成熟架构，<code>vllm-ascend</code> 会在原实现中插入 CANN / <code>aclnn</code> 融合内核、适合 Cube 计算单元的分形权重布局（例如 W8A8、W4A8 和 W4A4 量化使用的 <code>FRACTAL_NZ</code>）、自定义 KV Cache 规格和 <code>ACLGraph</code> 静态图回放，从而直接加速执行。</p>
+<p>对于最新的前沿模型和推测解码草稿模型，例如 DeepSeek-V4、DeepSeek-V4.1-Flash、GLM-5.3-Flash、Qwen4、Kimi K3.1、MiniMax-M3，以及 <code>MTP</code>、<code>DSpark</code> 和 <code>DFlash</code>，<code>vllm-ascend</code> 通过 <code>ModelRegistry.register_model</code>，在 <a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/models/__init__.py#L24-L185"><code>vllm_ascend/models/</code></a> 中注册专用的树外模型定义。这些树外模型在底层仍然组合相同的昇腾算子与层组件，同时允许我们在首日交付自定义稀疏注意力流水线、异构 KV Cache 拓扑、NPU 侧多模态预处理和 Engram 等主机内存查找表，无需等待上游重构模型实现。</p>
+<h3>1.3 可预测升级，不再受落后厂商分叉拖累</h3>
+<p>自动化的上游接口分析和双基线（<code>main2main</code>）NPU CI，使 <code>vllm-ascend</code> 能够跟随 vLLM 的发布节奏，不会把用户困在落后上游数月的分叉上。每个版本都会发布经过验证的 <code>vllm</code>、<code>vllm-ascend</code>、CANN 与 PyTorch 兼容性矩阵。</p>
+<hr>
+<h2>2. 架构内部：vLLM Ascend 如何贯穿整个技术栈</h2>
+<p>2025 年，通过整体替换 <code>Worker</code> 或 <code>AttentionBackend</code> 等子系统，<code>vllm-ascend</code> 成功移到上游仓库之外。但生产优化很快暴露了新的缺口：前沿首日模型通常确实需要专门的树外模型定义；然而，如果只是为了加速一个通用算子，就复制整个上游模型文件或分叉 Model Runner，维护债务又会重新出现。</p>
+<p>通过与 vLLM 社区合作，<code>vllm-ascend</code> 推动扩展点深入技术栈内部，覆盖多进程生命周期、单个算子、复合模型层、独立 Triton 内核、自定义 KV Cache 规划和静态图回放。</p>
+<iframe class="vllm-embed" src="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-plugin-architecture.html" title="vLLM Ascend 全栈插件架构" loading="lazy" scrolling="no" style="display:block;width:100%;height:780px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-plugin-architecture.html">单独打开交互式架构图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-plugin-architecture-fallback.png" alt="vLLM Ascend 全栈插件架构静态备用图"></p>
+</details>
+
+<p><em>图 1 · 选择一个层级，查看插件接管了启动、模型执行、KV Cache 规划和图回放中的哪些部分。</em></p>
+<p>服务示例使用 <code>v0.30.0.post2</code> 镜像。下文实现细节基于 <a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/worker/worker.py#L708-L716"><code>cf929ec</code> 版本的 vLLM Ascend</a>，以及<a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/.github/vllm-main-verified.commit#L1">经过验证的上游 vLLM 修订版 <code>a29e776</code></a>。</p>
+<h3>2.1 平台与多进程运行时层</h3>
+<p>在 vLLM V1 引擎架构中，前端 API 服务器、<code>EngineCore</code> 调度器和各设备工作进程运行在<strong>不同进程</strong>中。为了避免设备状态跨进程泄漏，<code>vllm-ascend</code> 在 <code>setup.py</code> 中协调两组不同的 <code>entry_points</code>：</p>
+<pre><code class="language-python"># setup.py —— 用于多进程插件发现的两组入口点
+entry_points={
+    &quot;vllm.platform_plugins&quot;: [&quot;ascend = vllm_ascend:register&quot;],
+    &quot;vllm.general_plugins&quot;: [
+        &quot;ascend_kv_connector = vllm_ascend:register_connector&quot;,
+        &quot;ascend_model_loader = vllm_ascend:register_model_loader&quot;,
+        &quot;ascend_service_profiling = vllm_ascend:register_service_profiling&quot;,
+        &quot;ascend_model = vllm_ascend:register_model&quot;,
+    ],
+}
+
+# vllm_ascend/__init__.py —— 返回类路径，不初始化 NPU 上下文
+def register():
+    return &quot;vllm_ascend.platform.NPUPlatform&quot;
+</code></pre>
+<ul>
+<li><strong><code>vllm.platform_plugins</code>（延迟平台发现）：</strong> 返回 <code>&quot;vllm_ascend.platform.NPUPlatform&quot;</code> 类路径，不在 API 服务器进程中提前创建 NPU 设备上下文。由于 <code>NPUPlatform</code> 继承 <code>vllm.platforms.Platform</code>，而 Python 会在导入时求值 <code>@current_platform.inference_mode()</code> 等装饰器，因此 vLLM 会把平台解析延迟到第一次真正访问，并通过隔离子进程测试验证导入过程没有副作用。</li>
+<li><strong><code>vllm.general_plugins</code>（覆盖所有子进程的扩展）：</strong> 每个派生的 <code>EngineCore</code> 和工作进程都会在执行前自动调用它，注册昇腾 <code>KVConnector</code>、权重传输引擎、高吞吐检查点加载器（<code>bigtensorloader</code>、<code>netloader</code> 和 <code>rfork</code>）、服务级分析钩子，以及面向前沿模型的延迟树外 <code>ModelRegistry</code> 条目。</li>
+</ul>
+<p>激活后，<code>NPUPlatform</code> 会挂接配置解析，把昇腾运行时子系统接入 vLLM，同时在插件内部抽象不同硬件之间的差异：</p>
+<ul>
+<li><strong>CLI 量化、KV 数据类型与结构化配置：</strong> 在参数解析结束前，<code>NPUPlatform.pre_register_and_update()</code> 动态注入昇腾量化后端，例如通过 ModelSlim 提供 <code>--quantization ascend</code>，同时注入第 2.3 节介绍的自定义 KV Cache 数据类型处理器。解析完成后，<code>check_and_update_config()</code> 会把结构化的 <code>--additional-config</code> 选项验证并转换为 <code>AscendConfig</code>，然后绑定工作进程、KV Cache 配置构建器、必要时由 <code>--scheduler-cls</code> 指定的调度器，以及静态图模式。</li>
+<li><strong>Worker、Model Runner V2 与 <code>HardwareProfile</code>：</strong> <code>NPUWorker</code> 管理 NPU 内存池，并使用昇腾 <code>NPUModelRunner</code> 执行 <strong>Model Runner V2</strong> 路径。插件内部的语义化 <strong><code>HardwareProfile</code></strong> 层使用能力查询（<code>HardwareCapability</code>）取代分散的芯片名称判断，使一套代码同时覆盖不支持 Triton 的 <code>310P</code>、<code>A2</code>/<code>A3</code> 集群和 <code>A5</code> 硬件。</li>
+<li><strong>横向扩展并行与分离式服务：</strong> 基于 <strong>HCCL</strong> 的设备通信器支持 TP、DP、PP 和 EP，其中包括 64 张 NPU 的 Wide-EP 部署，例如 <a href="https://vllm.ai/blog/2026-12-14-atlas-950-superpod-deepseek-v41-flash">Atlas 950 SuperPoD 上的 DeepSeek-V4.1-Flash</a>。长上下文还可以使用 Prefill / Decode 上下文并行（PCP / DCP）。Mooncake 和 HIXL 的 <code>KVConnector</code> 集成则支持跨节点的 Prefill-Decode（PD）分离。</li>
+</ul>
+<h3>2.2 模型与算子层：限定范围的钩子和受治理的首日补丁</h3>
+<p>前沿模型在首日发布时，上游 vLLM 不一定已经在所有新边界提供扩展钩子。<code>vllm-ascend</code> 不允许临时猴子补丁无序扩散，而是把<strong>限定范围的上游计算钩子</strong>与<strong>严格治理的过渡期 <code>patch/</code> 生命周期</strong>结合起来。</p>
+<p>我们根据加载时机对 <code>vllm_ascend/patch/</code> 中的临时补丁分组。当没有指定调度器类时，平台补丁可以包装 <a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/patch/platform/patch_engine_core.py#L56-L65"><code>EngineCore</code> 启动</a>，并<a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/patch/platform/patch_balance_schedule.py#L1141-L1146">替换默认调度器</a>；Worker 补丁则在工作进程初始化期间加载。<a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/.github/agent-review/L2/patch/checklist.md#L10-L38">审查清单</a>要求作者记录补丁目标、原因与退役计划，通过 issue 跟踪移除工作，并链接相关上游 PR。</p>
+<p><code>NPUPlatform.get_attn_backend_cls()</code> 用于选择注意力后端。对于 MoE，<a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/platform.py#L218-L223"><code>NPUPlatform.get_moe_backends()</code></a>返回后端名称到候选实现的映射；<a href="https://github.com/vllm-project/vllm/blob/a29e776ce1705c3976f375441aec6cb2afed8f1f/vllm/model_executor/layers/fused_moe/oracle/base.py#L113-L147">vLLM 的 MoE oracle</a>检查配置并选择兼容后端。如果只选择后端仍不足以完成优化，我们会使用三种粒度更细的钩子。原则是：<strong>在硬件融合所需输入仍然完整共存的最窄边界进行拦截。</strong></p>
+<iframe class="vllm-embed" src="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-compute-hooks.html" title="vLLM Ascend 限定范围的计算钩子" loading="lazy" scrolling="no" style="display:block;width:100%;height:495px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-compute-hooks.html">单独打开交互式计算钩子图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-compute-hooks-fallback.png" alt="vLLM Ascend 计算钩子静态备用图"></p>
+</details>
+
+<p><em>图 2 · 切换标签页，比较复合层替换、单算子替换和 Triton 内核覆盖。</em></p>
+<h4>2.2.1 算子替换（<code>@CustomOp.register_oot</code>）</h4>
+<p>早期 <code>CustomOp</code> 分派只允许后端覆盖 <code>forward</code>。在昇腾上，RoPE 需要在 <code>__init__</code> 期间创建额外缓冲区；量化 Linear 和 MoE 层则需要加载后权重钩子，将张量重新打包成适合 Cube 计算单元的 <code>FRACTAL_NZ</code> 布局，并绑定到自定义 <code>csrc/</code> 中的 <code>torch.ops._C_ascend</code>（<code>aclnn</code>）内核。</p>
+<p>使用 <code>@CustomOp.register_oot</code> 后，vLLM 会在<strong>构造时</strong>替换为已经注册的昇腾子类。<code>vllm-ascend</code> 中的中心表 <code>REGISTERED_ASCEND_OPS</code> 映射了<strong>超过 30 个核心构建块</strong>，既包括单个算子，也包括 <code>PluggableLayer</code> 复合块；当 <code>HardwareProfile</code> 要求兼容实现时，表会路由到 <code>_310p</code> 版本：</p>
+<pre><code class="language-python"># vllm_ascend/utils.py —— 构造期注册算子和 PluggableLayer
+REGISTERED_ASCEND_OPS = {
+    &quot;RMSNorm&quot;: AscendRMSNorm,
+    &quot;RotaryEmbedding&quot;: AscendRotaryEmbedding,
+    &quot;QKVParallelLinear&quot;: AscendQKVParallelLinear,
+    &quot;MMEncoderAttention&quot;: AscendMMEncoderAttention,
+    &quot;MultiHeadLatentAttentionWrapper&quot;: AscendMultiHeadLatentAttention,
+    &quot;MoERunner&quot;: AscendMoERunner,
+    # ……30 多个单算子和 PluggableLayer 块
+}
+
+if get_current_hardware_profile().supports(
+    HardwareCapability.COMPATIBILITY_OP_IMPLEMENTATIONS
+):
+    REGISTERED_ASCEND_OPS.update({
+        &quot;RMSNorm&quot;: AscendRMSNorm310,
+        &quot;MMEncoderAttention&quot;: AscendMMEncoderAttention310,
+        &quot;MoERunner&quot;: AscendMoERunner310,
+        # ……不使用 Triton 的 310P 兼容子类
+    })
+
+for name, op_cls in REGISTERED_ASCEND_OPS.items():
+    CustomOp.register_oot(_decorated_op_cls=op_cls, name=name)
+</code></pre>
+<p>多模态模型很好地展示了这种机制减少了多少维护工作。早期 Qwen2.5-VL 通过普通函数调用视觉 RoPE，而不是使用 <code>CustomOp</code>，因此我们不得不用猴子补丁替换整个 <code>VisionAttention.forward</code>（<code>patch_qwen2_5_vl.py</code>）。vLLM 将 <code>MMEncoderAttention</code> 和视觉 RoPE 暴露为标准算子后，我们就能删除该补丁。包括 <a href="https://github.com/vllm-project/vllm/blob/a29e776ce1705c3976f375441aec6cb2afed8f1f/vllm/model_executor/models/qwen2_5_vl.py#L356">Qwen2.5-VL</a>、<a href="https://github.com/vllm-project/vllm/blob/a29e776ce1705c3976f375441aec6cb2afed8f1f/vllm/model_executor/models/intern_vit.py#L188">InternViT</a> 和 <a href="https://github.com/vllm-project/vllm/blob/a29e776ce1705c3976f375441aec6cb2afed8f1f/vllm/model_executor/models/funasr.py#L509">FunASR</a> 在内的数十个视觉与音频模型文件都使用 <code>MMEncoderAttention</code>。只需注册一次 <code>AscendMMEncoderAttention</code>，它们就能共享同一套 NPU 实现。</p>
+<h4>2.2.2 复合层融合（<code>PluggableLayer</code>）</h4>
+<p>单算子边界有时太窄，无法完成跨算子融合。在 DeepSeek 的多头潜变量注意力（MLA）中，昇腾提供融合内核 <code>npu_kv_rmsnorm_rope_cache</code>：它在一次内核启动中完成压缩潜变量 KV（<code>kv_c</code>）的归一化、位置键切片（<code>k_pe</code>）的 RoPE 计算，并把结果直接写入按槽位分配的 KV Cache。可是，在上游 vLLM 的默认 MLA 包装器中，进入内部注意力后端之前，KV 投影张量就已经被拆分、归一化并旋转（见图 2）。</p>
+<p>为了跨越这些步骤完成融合，同时不修改 DeepSeek 模型文件，我们与上游合作引入了面向复合模块的 <strong><code>PluggableLayer</code></strong>。这类模块拥有共享权重和状态，并通过同一张 <code>REGISTERED_ASCEND_OPS</code> 表注册。<code>vllm-ascend</code> 可以替换 <code>MultiHeadLatentAttentionWrapper</code>（DeepSeek 与 Kimi MLA）、MoE 执行块（<code>MoERunner</code> 和 <code>RoutedExperts</code>）以及混合线性注意力模块（<code>GatedDeltaNetAttention</code>）等外层复合块，把尚未拆分的完整张量直接送入融合 NPU 内核。</p>
+<h4>2.2.3 非模块内核分派（<code>Triton Dispatcher</code>）</h4>
+<p>在 <code>nn.Module</code> 树之外，采样函数 <code>gumbel_sample</code> 和结构化输出语法遮罩 <code>apply_grammar_bitmask</code> 会从 Worker 循环中直接调用 Triton 内核与启动包装器。由于 Python 的 <code>from module import func</code> 会在每个导入文件中绑定一份本地引用，过去替换 <code>gumbel_sample</code> 需要修改五个上游模块；上游只要增加第六处导入，就可能悄然绕过 NPU 实现。</p>
+<p>vLLM 的 <strong>Triton Dispatcher</strong>（<code>NPUPlatform.register_triton_kernel_overrides</code>）会在所有已加载模块和 JIT 预热缓存中按对象身份匹配内核，只用一张声明式表就能重新绑定所有引用，同时还支持原位覆盖启动参数，例如调优 <code>BLOCK_SIZE</code>。</p>
+<table>
+<thead>
+<tr>
+<th align="left">扩展钩子</th>
+<th align="left">拦截范围</th>
+<th align="left">代表性的昇腾工作负载</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong><code>get_attn_backend_cls</code></strong> / <strong><code>get_moe_backends</code></strong></td>
+<td align="left">选择注意力后端，注册 MoE 后端</td>
+<td align="left">CANN FlashAttention、PagedAttention、分页 MLA 与昇腾 MoE 后端</td>
+</tr>
+<tr>
+<td align="left"><strong><code>CustomOp.register_oot</code></strong></td>
+<td align="left">构造期替换类、初始化状态并重新打包 <code>FRACTAL_NZ</code> 权重</td>
+<td align="left">RoPE、RMSNorm、量化 Linear、被数十个视觉和音频模型文件共享的 <code>MMEncoderAttention</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>PluggableLayer</code></strong></td>
+<td align="left">跨子模块融合多个算子，同时保留未拆分张量</td>
+<td align="left">DeepSeek / Kimi MLA 包装器（<code>npu_kv_rmsnorm_rope_cache</code>）、<code>MoERunner</code>、<code>GatedDeltaNetAttention</code></td>
+</tr>
+<tr>
+<td align="left"><strong><code>Triton Dispatcher</code></strong></td>
+<td align="left">按身份覆盖 Triton 内核和 <code>nn.Module</code> 外部的启动包装器，或调整启动参数</td>
+<td align="left">采样（<code>gumbel_sample</code>）、结构化输出位掩码（<code>apply_grammar_bitmask</code>）</td>
+</tr>
+</tbody></table>
+<h3>2.3 自定义 KV Cache：可插拔数据类型、规格与放置方式</h3>
+<p>标准 GPU KV Cache 的默认假设是：每一层拥有形状一致的 K/V 张量，或者为 Cutlass <code>fp8</code> 内核使用原始 <code>uint8</code> 存储。昇腾上的 CANN 注意力和稀疏注意力内核则需要硬件专用的载荷数据类型、与 Cube 对齐的 <code>FRACTAL_NZ</code>（<code>PA_NZ</code>）块格式、共置的量化缩放因子，以及覆盖 MLA、稀疏 Flash Attention（SFA / DSA / QSA）、混合线性注意力模型和推测解码草稿模型的多组件页面拓扑。<code>vllm-ascend</code> 不修改 vLLM 核心分配器，而是通过三处上游插件接口定制 KV Cache 管理：</p>
+<ul>
+<li><strong>可插拔 KV Cache 数据类型处理器（<code>@register_kv_cache_dtype</code>）：</strong> 平台预注册期间，<a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/core/kv_cache_dtype_handlers.py#L21-L100"><code>kv_cache_dtype_handlers.py</code></a>会注册昇腾的 <code>fp8</code>、<code>int8</code>、<code>mxfp8</code>、<code>mxfp4</code> 和 <code>hif8</code> 处理器。其中 <code>mxfp4</code> 使用 <code>uint8</code> 打包两个 E2M1 数值，供 QSA 使用。重新注册 <code>&quot;fp8&quot;</code> 后，底层存储映射到原生 <code>torch.float8_e4m3fn</code>，而不是 <code>torch.uint8</code>，并返回 <code>KVQuantMode.CUSTOM</code>。这样，<code>--kv-cache-dtype</code> CLI 校验仍保持原生体验，昇腾后端则可以自行管理量化载荷与缩放内核。</li>
+<li><strong>异构 <code>KVCacheSpec</code> 描述符和物理视图：</strong> 在 <a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/core/kv_cache_interface.py#L226-L495"><code>kv_cache_interface.py</code></a>中，<code>vllm-ascend</code> 扩展了 <code>MLAAttentionSpec</code> 与 <code>FullAttentionSpec</code>，以准确描述多组件页面。<code>AscendMLAAttentionSpec</code> 记录按组件排列的 <code>[NoPE][RoPE]</code> 页面与按 token 交错的 MLA 页面、内嵌缩放维度和块步幅寻址；<code>AscendSFAIndexerCacheSpec</code> 描述在 TP 间复制的稀疏索引器键与缩放 Cache，它们与 MLA 共用逻辑块 ID，但拥有独立物理区域；<code>AscendPackedAttentionSpec</code> 则把多张量 K、V 和 <code>fp32</code> 缩放组件打包进一个内核页面，例如 MiniMax-M3 INT8。运行时，注意力后端可以在统一底层分配上暴露带步幅的张量视图，也可以启用 <code>PA_NZ</code> 分形 Cache 布局（<code>enable_kv_nz</code>），供 Cube 引擎读取。</li>
+<li><strong>平台专用分组与放置（<code>AscendKVCacheConfigBuilder</code>）：</strong> 跨工作进程的块预算仍由 <code>vllm.v1.core.kv_cache_planning</code> 负责，它会把分组和物理张量放置委托给 <a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/platform.py#L148-L149"><code>NPUPlatform.get_kv_cache_config_builder_cls()</code></a> 返回的 <a href="https://github.com/vllm-project/vllm/blob/a29e776ce1705c3976f375441aec6cb2afed8f1f/vllm/v1/core/kv_cache_config_builder.py#L21-L102"><code>KVCacheConfigBuilder</code></a>。<a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/core/kv_cache_config_builder.py#L240-L354"><code>AscendKVCacheConfigBuilder</code></a>会把异构层划分为相互协调的 <code>KVCacheGroup</code>：把 MLA 与 SFA 索引器组配对；把 DCP 分片的长上下文页面与复制的滑动窗口或 Mamba/GDN 循环状态池共置；页面大小一致时，让 <code>DSpark</code> 草稿窗口复用目标模型的底层页面；并为分层稀疏注意力（<code>HiSparse</code>）和逐层 <code>AscendStore</code> 卸载配置主机常驻内存池。</li>
+</ul>
+<p>页面几何结构、TP/DCP 分片规则以及主机/设备常驻方式都记录在 Cache 规划中，因此 Mooncake、HIXL 和 <code>AscendStore</code> 等 <code>KVConnector</code> 可以直接根据 <code>KVCacheConfig</code> 元数据规划逐层 TP 切片、按组件排列的原始页面拉取，以及稀疏或逐层卸载，无需在调度器中硬编码模型形状。</p>
+<h3>2.4 静态图层：免编译 <code>ACLGraph</code> 回放</h3>
+<p>2025 年 5 月，硬件插件的图模式仍停留在愿望清单中；早期昇腾集成依赖 vLLM Runner 生命周期之外的独立外部图工具链，例如旧版 TorchAir 适配器。如今，<code>vllm-ascend</code> 已经统一到<strong>免编译静态图捕获和任务原位更新</strong>：</p>
+<iframe class="vllm-embed" src="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-aclgraph.html" title="vLLM Ascend BreakableACLGraphWrapper 与 UpdatableGraph 回放" loading="lazy" scrolling="no" style="display:block;width:100%;height:495px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-aclgraph.html">单独打开交互式 ACLGraph 图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-aclgraph-fallback.png" alt="vLLM Ascend ACLGraph 静态备用图"></p>
+</details>
+
+<p><em>图 3 · 免编译的 <code>BreakableACLGraphWrapper</code> 在运行时捕获 NPU 图分段，<code>UpdatableGraph</code> 则原位刷新注意力参数。</em></p>
+<ul>
+<li><strong>免编译 <code>BreakableACLGraphWrapper</code>：</strong> <a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/worker/v2/aclgraph_utils.py#L71-L94"><code>ModelAclGraphManager</code></a>中的 <code>BreakableACLGraphWrapper</code> 继承上游 vLLM 的 <a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/compilation/breakable_aclgraph.py#L35-L97"><code>BreakableCUDAGraphWrapper</code></a>，围绕 Eager 回调在运行时动态切分并捕获静态 NPU 执行片段。这避免了模型编译的启动延迟和跟踪脆弱性，还可以选择在已捕获片段上运行 CANN <code>super_kernel_optimize()</code>。DeepSeek-V4、DeepSeek-V4.1-Flash 和 GLM-5.3-Flash 等近期前沿模型默认直接运行在 <code>BreakableACLGraphWrapper</code> 上。</li>
+<li><strong><code>ACLGraphWrapper</code> 与原位 <code>UpdatableGraph</code> 刷新：</strong> 把 <a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/compilation/acl_graph.py#L65-L90"><code>ACLGraphWrapper</code></a>接入 <code>NPUPlatform.get_static_graph_wrapper_cls()</code> 后，系统通过 <code>torch.npu.NPUGraph</code> 捕获并回放静态执行，再用 <a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/compilation/updatable_graph.py#L72-L84"><code>UpdatableGraph</code></a>在专用更新流上调用 <code>torch.npu.graph_task_update_begin/end</code>，原位刷新完整图的注意力任务参数，无需重新捕获。</li>
+</ul>
+<p>除了静态图回放，动态<a href="https://vllm.ai/blog/2026-12-18-vllm-ascend-eplb">异步专家并行负载均衡器（EPLB）</a>还复用上游 vLLM 的 <code>EPLBController</code> 控制平面，接入 HIXL 单边专家传输与路由表原位更新，实现零主机同步停顿。</p>
+<hr>
+<h2>3. vLLM Ascend 如何紧跟上游，以及下一步计划</h2>
+<p>在 <code>vllm</code> 核心之外构建快速演进的 NPU 插件，关键在于平衡<strong>首日交付速度</strong>与<strong>长期上游收敛</strong>。如今，三项工程实践决定了 <code>vllm-ascend</code> 如何维持这一平衡，以及架构下一步的发展方向。</p>
+<iframe class="vllm-embed" src="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-ci-and-ecosystem.html" title="vLLM Ascend 协同设计生命周期与双基线 CI" loading="lazy" scrolling="no" style="display:block;width:100%;height:635px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-ci-and-ecosystem.html">单独打开交互式协作与 CI 图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-28-vllm-ascend-hardware-plugin/ascend-ci-and-ecosystem-fallback.png" alt="vLLM Ascend 协作与 CI 静态备用图"></p>
+</details>
+
+<p><em>图 4 · 选择一个阶段，跟踪临时补丁从首日加入，到上游钩子进入受支持版本后完成退役的全过程。</em></p>
+<h3>3.1 首日适配与上游钩子协同设计的双轨流程</h3>
+<p>当前沿模型在通用上游钩子出现之前引入新的稀疏注意力机制、Engram 等主机内存查找表，或 <code>MTP</code>、<code>DSpark</code>、<code>DFlash</code> 等专用推测解码草稿模型时，<code>vllm-ascend</code> 不会等待上游完成后再发布，而是执行有明确治理的两阶段闭环：</p>
+<ul>
+<li><strong>树外快速孵化：</strong> <code>vllm-ascend</code> 通过 <code>ModelRegistry.register_model</code>（<code>ascend_model</code>）注册延迟架构覆盖，立即交付首日 NPU 优化。所有过渡期运行时适配层都隔离在 <code>vllm_ascend/patch/</code> 中，并附带可跟踪的上游 PR 计划。</li>
+<li><strong>让共享钩子进入上游 vLLM：</strong> 执行模式稳定后，<code>vllm-ascend</code> 维护者与 <code>#sig-extensible-hardware</code> 合作，把清晰的接口契约合入上游并退役本地适配层。<code>register_oot</code>、<code>PluggableLayer</code>、<code>register_kv_cache_dtype</code> 和 <code>KVCacheConfigBuilder</code> 允许各后端复用同样的扩展点，实现自定义内核、层和 KV Cache 布局。<code>Triton Dispatcher</code> 既支持昇腾采样内核，也支持 CPU 对 <code>apply_grammar_bitmask</code> 启动参数进行调优。调度器层面，用户可以通过 <code>--scheduler-cls</code> 显式选择自定义调度器。<a href="https://github.com/vllm-project/vllm/blob/a29e776ce1705c3976f375441aec6cb2afed8f1f/docs/governance/committers.md#L198-L200">vLLM Plugin Interface</a>列出的三位 committer 中，有两位同时也是 <a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/docs/source/community/contributors.md#L3-L8">vLLM Ascend committer</a>。</li>
+</ul>
+<h3>3.2 跨仓库 CI 护栏</h3>
+<p>要让 <code>vllm-ascend</code> 面对上游每日提交仍保持可靠，需要在两个仓库中建立自动检查：</p>
+<ul>
+<li><strong>上游 PR 的静态接口分析：</strong> 对相关 vLLM Pull Request，我们使用由 <code>vllm-ascend</code> 维护的 <code>Ascend NPU Test</code> 兼容性分析器（<code>tests/e2e/vllm_interface</code>）。它不会为每个上游 PR 编译自定义 C++ 内核或运行完整 NPU 模型推理，而是快速执行静态 AST 签名检查，并把覆盖实现与 <code>vllm-ascend</code> 对比，使接口破坏能在代码审查期间暴露。</li>
+<li><strong>双基线 CI：</strong> 在 <a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/.github/workflows/pr_test.yaml#L22-L28"><code>main2main</code> 模式</a>下，CI 会分别针对固定的 vLLM 发布版和已验证的上游 <code>main</code> 提交运行完整测试套件。其他 PR 检查可以利用<a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/.github/workflows/scripts/selection_mode.py#L96-L112">覆盖率数据</a>选择受影响的测试。</li>
+</ul>
+<p>为什么要测试两条基线？当 vLLM <a href="https://github.com/vllm-project/vllm/blob/a29e776ce1705c3976f375441aec6cb2afed8f1f/vllm/v1/core/sched/output.py#L101-L110">把新请求的 KV 块 ID 打包进 <code>int32</code> 数组</a>后，调用方仍可以通过兼容属性读取 <code>block_ids</code>；但<a href="https://github.com/vllm-project/vllm-ascend/blob/cf929ec9bcb1c03ea591e1459c8c8ad00d8cb26a/vllm_ascend/patch/platform/patch_balance_schedule.py#L971-L978">负责构造请求的昇腾调度器</a>必须同时处理新的底层存储格式。</p>
+<h3>3.3 下一步：Model Runner V2 中的数据就绪契约</h3>
+<p><strong>Model Runner</strong> 是 <code>vllm-ascend</code> 定制程度最高的组件之一。随着 **Model Runner V2（MRV2）**集成不断深入，我们希望摆脱两种都不理想的选择：一类是脆弱的位置回调，上游只要调整内部步骤顺序就会漂移；另一类是完全独立的 Runner 分叉，需要手动移植每项新功能。</p>
+<p>在昇腾上，我们正在推动围绕<strong>数据就绪状态和同步时机</strong>定义行为契约。以 MTP 或 DSpark 推测解码为例，NPU 可能拒绝一部分草稿 token。只需要乐观序列长度<strong>上界</strong>的主机代码可以立刻在 CPU 上继续运行，无需让流水线停顿；需要拒绝后<strong>精确长度</strong>的消费者，则在 NPU 同步完成后，按更新后的批次顺序读取数据。把这些数值和时序不变量写进共享单元测试，上游就能继续演进 Runner 的内部控制流，而不会破坏 <code>vllm-ascend</code>。</p>
+<hr>
+<h2>4. 开始使用并加入社区</h2>
+<p>回顾 2025 年 5 月提出的四项挑战，如今插件已经可以跨 V1 进程加载；前沿首日模型可以通过 <code>ModelRegistry</code> 在树外发布；同一套注意力实现也能被数十个共享视觉和音频模型文件复用。算子、KV Cache 和图钩子让昇腾可以在熟悉的 <code>vllm serve</code> 命令背后使用融合 CANN 内核、异构 KV Cache 池和 <code>ACLGraph</code> 回放。不同版本之间，上游 PR 的接口检查，以及同时面向固定 vLLM 发布版和已验证 <code>main</code> 提交运行的 NPU 测试，可以帮助我们及时发现回归。</p>
+<p>Model Runner V2 中，我们仍在研究如何表达每一份数据何时就绪。如果你的后端面临类似的同步取舍，欢迎与我们交流。</p>
+<p>要试用 <code>vllm-ascend</code> 或参与设计 vLLM 硬件插件接口，可以访问：</p>
+<ul>
+<li><strong>安装、功能指南与版本矩阵：</strong> <a href="https://docs.vllm.ai/projects/ascend/en/latest/">vLLM Ascend 文档</a></li>
+<li><strong>源代码与问题跟踪：</strong> GitHub 上的 <a href="https://github.com/vllm-project/vllm-ascend"><code>vllm-project/vllm-ascend</code></a></li>
+<li><strong>插件设计与社区频道：</strong> 阅读 <a href="https://docs.vllm.ai/en/latest/design/plugin_system.html">vLLM Plugin System 设计文档</a>，并通过 <a href="https://slack.vllm.ai">vLLM Developer Slack</a> 加入 <code>#sig-ascend</code> 与 <code>#sig-extensible-hardware</code>。</li>
+</ul>
+<h2>致谢</h2>
+<p>感谢 vLLM 维护者、Plugin Interface 子系统 committer，以及 <code>#sig-ascend</code> 和 <code>#sig-extensible-hardware</code> 的所有贡献者。也感谢 TPU、Gaudi、Spyre、Tenstorrent、ROCm 和 CPU 等硬件后端的协作者，共同设计并完善本文介绍的插件接口。</p>
+<script>
+(function () {
+  // 嵌入式交互图会向父页面发送内容高度；收到后调整 iframe。
+  window.addEventListener('message', function (event) {
+    var d = event.data;
+    if (!d || d.type !== 'vllm-embed-resize' || typeof d.height !== 'number') return;
+    var frames = document.querySelectorAll('iframe.vllm-embed');
+    for (var i = 0; i < frames.length; i++) {
+      if (frames[i].contentWindow === event.source) {
+        frames[i].style.height = Math.ceil(d.height) + 'px';
+      }
+    }
+  });
+})();
+</script>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
