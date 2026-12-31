@@ -18,6 +18,7 @@ AI 系统论文的中文翻译单独保存在 [`papers_cn/`](papers_cn/README.md
 - [vime v0.4.0：跨硬件平台的高性能、高可靠强化学习训练](2026-12-29-vime-v0-4-0-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-29-vime-v0-4-0)）
 - [从厂商分叉到原生插件：深入 vLLM Ascend 的插件架构与演进](2026-12-28-vllm-ascend-hardware-plugin-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-28-vllm-ascend-hardware-plugin)）
 - [GLM-5.4 登陆 vLLM：大型循环层模型首日支持](2026-12-23-glm54-day0-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-23-glm54-day0)）
+- [利用 Amazon Ergo 的激活稀疏性加速推理](2026-12-22-ergo-activation-sparsity-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-22-ergo-activation-sparsity)）
 - [Muse Glimmer 1.5 登陆 vLLM：从 DGX Spark 到数据中心](2026-12-21-muse-glimmer-1-5-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-21-muse-glimmer-1-5)）
 - [推出 recipes.vllm-sr.ai：面向智能体、适配任意模型与硬件的即用型路由](2026-12-21-vllm-sr-recipes-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-21-vllm-sr-recipes)）
 - [别让一张 NPU 拖慢整个 MoE 集群：深入 vLLM Ascend 异步 EPLB](2026-12-18-vllm-ascend-eplb-zh.html)（[英文原文](https://vllm.ai/blog/2026-12-18-vllm-ascend-eplb)）

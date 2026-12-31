@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="利用 Amazon Ergo 的激活稀疏性加速推理">
+  <title>利用 Amazon Ergo 的激活稀疏性加速推理</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>利用 Amazon Ergo 的激活稀疏性加速推理</h1>
+        <p class="original-title">Exploiting Activation Sparsity in Amazon Ergo</p>
+        <div class="meta">
+          <span>作者：Roberto L. Castro（Red Hat）</span>
+          <span>发布日期：2026-12-22</span>
+          <a href="https://vllm.ai/blog/2026-12-22-ergo-activation-sparsity">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><h2>要点概览</h2>
+<ul>
+<li><strong>Ergo 使用平方 ReLU（ReLU²），由此产生可以实际利用的激活稀疏性。</strong> 实验发现，路由专家下投影的输入中有 84–97% 精确为零。我们为 <a href="https://github.com/vllm-project/vllm/pull/73735">Blackwell</a> 和 <a href="https://github.com/vllm-project/humming/pull/281">Hopper</a> 开发的实验性 vLLM 内核可以利用这些零值，无需剪枝或微调。</li>
+<li><strong>在 AgentX 上，B200 原型使每用户解码速度提高 7–10%</strong>，覆盖 4–32 个并发编程智能体会话。使用随机提示词时，最高测得 <strong>16% 的解码加速</strong>。</li>
+<li><strong>收益取决于工作负载。</strong> 到达同一专家的 token 越多，可以跳过的权重越少；解码步很大时，稠密路径仍然更快。</li>
+</ul>
+<h2>引言</h2>
+<p>Amazon Ergo [1] 在专家混合（MoE）层中使用平方 ReLU（ReLU²）[2] 作为激活函数。ReLU² 会把所有负值变为零；在 Ergo 中，这意味着每个专家下投影的绝大部分输入都精确为零（图 1）。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-overview.html" title="真实解码步中的 Ergo MoE 层" loading="lazy" scrolling="no" style="display:block;width:100%;height:560px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-overview.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-overview-fallback.png" alt="ergo-overview 静态备用图"></p>
+</details>
+
+<p><em>图 1 · 一个真实解码步经过 Ergo MoE 层的过程（上），以及一个专家内部的计算（下）。ReLU² 会把 GEMM2（下投影）的大部分输入变为零。</em></p>
+<p>即使路由到某个专家的所有 token 都会把某一行权重乘以零，稠密内核仍会加载下投影权重矩阵的每一行。解码时 GPU 的大量时间用于读取权重，因此我们为 <a href="https://github.com/vllm-project/vllm/pull/73735">Blackwell</a> 和 <a href="https://github.com/vllm-project/humming/pull/281">Hopper</a> 构建了专用内核，让 vLLM 可以跳过这些无用的权重读取。</p>
+<h2>Ergo 的 MoE 架构</h2>
+<p>Ergo 是一个 1.1 万亿参数的 MoE 模型，每个 token 会路由到 256 个路由专家中的 8 个，并同时经过 1 个共享专家（图 2）。每次前向传播中，每个 token 大约激活 550 亿参数。</p>
+<p>在每个专家内部，隐藏状态先与 $W_1$ 相乘（GEMM1），经过 ReLU²，再与 $W_2$ 相乘（GEMM2）。路由专家使用 MXFP4 权重，共享专家使用 BF16。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-arch.html" title="Ergo 路由专家与共享专家的内部计算" loading="lazy" scrolling="no" style="display:block;width:100%;height:784px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-arch.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-arch-fallback.png" alt="ergo-arch 静态备用图"></p>
+</details>
+
+<p><em>图 2 · 每个专家内部，ReLU² 会在 GEMM2 之前把 GEMM1 的负输出变为零。</em></p>
+<p>早期激活稀疏研究要么跳过低于人工调优阈值的激活 [3]，要么微调预训练模型，使其改用 ReLU [4]。Ergo 从训练开始就使用 ReLU²，因此无需这两个步骤，可以直接跳过精确的零值。</p>
+<h2>刻画 Ergo 的激活稀疏性</h2>
+<p>为了测量 Ergo 的稀疏程度，我们使用 vLLM（TP8/EP8）处理 GSM8K 提示词，并在批量大小 1–128 的范围内，捕获 32 个解码步中的每一条路由，也就是一个 token 被发送给一个专家的记录。</p>
+<p>批量大小为 16 时，<strong>Ergo 路由专家 GEMM2 输入中有 84–97% 精确为零</strong>，而且越靠前的层越稀疏（图 3）。这些数值几乎不受工作负载影响：换用其他提示词或更晚的解码步，变化最多只有 6 个百分点。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-shared.html" title="不同层和批量大小下的零输入与可跳过 W2 行比例" loading="lazy" scrolling="no" style="display:block;width:100%;height:670px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-shared.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-shared-fallback.png" alt="ergo-shared 静态备用图"></p>
+</details>
+
+<p><em>图 3 · 不同层和批量大小下，路由专家与共享专家的零输入比例及可跳过权重行比例。</em></p>
+<p>那么 $W_2$ 究竟有多少可以跳过？只有一个 token 时，每个零输入都意味着可以跳过 $W_2$ 中对应的一行。多个 token 到达同一个专家时，只有某个通道对<strong>所有 token</strong>都为零，才能跳过对应行，因为专家必须读取这些 token 所需权重行的并集（图 4）。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-gemm2.html" title="真实解码步中各专家需要读取的 W2 行" loading="lazy" scrolling="no" style="display:block;width:100%;height:520px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-gemm2.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-gemm2-fallback.png" alt="ergo-gemm2 静态备用图"></p>
+</details>
+
+<p><em>图 4 · 一个解码步中，服务不同 token 数量的专家实际需要读取的 $W_2$ 权重行。</em></p>
+<p>批量大小为 16 时，根据所在层不同，路由专家可以跳过 76–97% 的 $W_2$ 行（图 3）。原因是路由到同一专家的 token 往往会激活大量相同通道。在图 4 中选择 <strong>16 routes</strong> 可以看到一个实例：这 16 个 token 合计只需要该专家 67% 的权重行。</p>
+<p>即使批量大小达到 128，每个路由专家平均也只接收 4 个 token。例如第 32 层中，路由专家可以跳过 <strong>59%</strong> 的 $W_2$ 行，而共享专家由于接收全部 128 个 token，只能跳过 <strong>7%</strong>（图 3）。因此，我们专注优化路由专家，让共享专家继续使用稠密路径。</p>
+<h2>端到端结果</h2>
+<p>我们在两个 8×B200 节点上运行 SemiAnalysis AgentX 基准，其中一个节点负责 Prefill，另一个负责 Decode。在 4–32 个并发编程智能体会话下，原型在总吞吐量相近的情况下，使<strong>每用户解码速度提高 7–10%</strong>。16 个会话时，解码速度从<strong>每用户 295 token/s 提高到 325 token/s</strong>（图 5）。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-pareto.html" title="稠密与稀疏解码的速度和吞吐量" loading="lazy" scrolling="no" style="display:block;width:100%;height:825px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-pareto.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-pareto-fallback.png" alt="ergo-pareto 静态备用图"></p>
+</details>
+
+<p><em>图 5 · AgentX（B200）、随机提示词和 GSM8K（H200 与 GB200）上的每用户解码速度与总吞吐量。</em></p>
+<h3>什么时候跳过权重才划算？</h3>
+<p>到达同一专家的 token 越多，所需权重越多。最终，稀疏内核自身的开销会超过跳过权重行带来的收益。</p>
+<p>默认情况下，当每步 token 数超过 64（包含草稿 token）时，我们会切回稠密路径。为了找到交叉点，我们提高了这个阈值。在每个请求包含 1,024 个随机输入 token 和 1,024 个输出 token 的测试中，96–128 个并发请求之间，稠密路径开始反超（图 5）。</p>
+<h2>内核设计</h2>
+<p>从理论上看，跳过 $W_2$ 的部分权重行并不复杂；真正困难的是编写能高效利用这种稀疏性的内核。本节介绍 Hopper 和 Blackwell 上的实现方式。</p>
+<p>Ergo 的路由专家使用 MXFP4 存储权重，每连续 32 个输入通道共享一个缩放因子。每个输入通道对应 $W_2$ 的一行，因此一种直观做法是每次跳过 32 行，保持 MXFP4 分组完整。</p>
+<p>然而，对于图 6 中第 32 层的典型路由，只有 <strong>15%</strong> 的输入通道处于激活状态，但这些通道分散在 128 个分组中的 127 个。若以完整分组为单位加载，最终仍要读取 $W_2$ 的 99%。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-route.html" title="按通道块与按单通道跳过 W2 权重行的对比" loading="lazy" scrolling="no" style="display:block;width:100%;height:880px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-route.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-route-fallback.png" alt="ergo-route 静态备用图"></p>
+</details>
+
+<p><em>图 6 · 一条路由的前 128 个通道（上），以及按 32 个通道组成一列展示的全部 4,096 个通道（下）。</em></p>
+<p>我们可以只加载实际需要的权重行，但要把这些行打包给 Tensor Core 使用就更棘手。来自不同 MXFP4 分组的权重行可能具有不同缩放因子，因此把它们合并到同一个 tile 时必须正确处理这些缩放因子；具体方法取决于硬件。</p>
+<p>两种内核都采用<strong>聚集式 GEMM（gathered GEMM）</strong>。令 $S$ 表示一组 token 中至少被一个 token 激活的通道列表。我们把激活矩阵 $A$ 的这些列打包，并收集 $W_2$ 中对应的行。这样可以缩短归约维度 $K$，而不会改变乘积：</p>
+<p>$$
+Y = A W_2 = A[:, S] \cdot W_2[S, :]
+$$</p>
+<p><a href="https://github.com/vllm-project/humming/pull/281">Hopper</a> 与 <a href="https://github.com/vllm-project/vllm/pull/73735">Blackwell</a> 内核的区别，在于在哪里构建 $S$、在哪里打包激活（图 7）。Hopper 使用单独的<strong>预处理内核</strong>为每个专家构建一份列表；Blackwell 则由 GEMM2 边执行边构建列表，每次处理同一专家最多 16 个 token 和 512 个通道。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-format.html" title="Hopper 与 Blackwell 上 GEMM2 输入的压缩格式" loading="lazy" scrolling="no" style="display:block;width:100%;height:570px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-format.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-format-fallback.png" alt="ergo-format 静态备用图"></p>
+</details>
+
+<p><em>图 7 · 4 个 token 使用专家 16 个通道中的 6 个。将鼠标悬停在通道索引上，可以查看有多少 token 使用对应的 $W_2$ 权重行。</em></p>
+<h3>Hopper</h3>
+<p>Hopper Tensor Core 不原生支持 MXFP4，因此 GEMM 内核必须在软件中反量化权重。我们利用这一过程，把来自不同 MXFP4 缩放分组的权重行打包进同一次 Tensor Core 运算（图 8）。</p>
+<p>模型加载时，我们转置 $W_2$，使每个输入通道占据连续的一行。预处理内核在把激活打包为 BF16 时同时应用 ReLU²。</p>
+<p>GEMM 将列表指定的权重行收集到共享内存。在寄存器中，它把每个 4 位权重转换为 BF16，应用原始分组缩放因子，然后发出 Tensor Core 矩阵乘加（MMA）指令。</p>
+<p>每个 32 位寄存器中的两个 BF16 权重会使用同一个缩放因子，因此我们把同一 MXFP4 分组中的权重行成对打包。如果某组最后剩下一行，就重复其索引，并把重复行对应的激活设为零，使其对总和没有贡献。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-gather.html" title="Hopper 上 Ergo 稀疏 GEMM2 的四个步骤" loading="lazy" scrolling="no" style="display:block;width:100%;height:800px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-gather.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-gather-fallback.png" alt="ergo-gather 静态备用图"></p>
+</details>
+
+<p><em>图 8 · 只聚集 128 行中的 16 行，把乘法从 8 个 Tensor Core 步骤减少到 2 个。</em></p>
+<p>在测试的各个解码批量大小下，GEMM2 都受内存带宽限制，参见 <a href="#roofline-%E5%88%86%E6%9E%90">Roofline 分析</a>。跳过权重行可以减少权重流量；但把激活从 BF16 改为块缩放 FP8，仍然需要加载相同的 4 位权重，还会增加在软件中处理 FP8 激活缩放因子的开销。因此，我们预计 FP8 带来的加速很小。</p>
+<h3>Blackwell</h3>
+<p>Blackwell 第五代 Tensor Core 原生支持块缩放计算。vLLM 在 Blackwell 上默认使用 MXFP4 权重和 MXFP8 激活，缩放因子由 Tensor Core 在乘法过程中直接应用。</p>
+<p>图 9 中的 16 个活动通道横跨 4 个 MXFP4 块，但 Tensor Core 每个块只能接收一组权重缩放因子。模型加载时，我们把 $W_2$ 从 MXFP4 向上转换为 FP8（E4M3），再重新缩放权重，使每个输出通道只有一个在所有输入通道间共享的缩放因子。这样，即使 32 个权重行来自不同 MXFP4 缩放分组，也能从专家的 $W_2$ 矩阵中任意收集并打包进一个块。</p>
+<p>每个解码步中，我们把活动通道打包为每块 32 个，并为每个 token 的每个打包块计算相应 MXFP8 缩放因子。随后，内核收集 $W_2$ 对应行，并用 FP32 累加。</p>
+<p>由于 MXFP4 缩放因子都是 2 的幂，重新缩放通常只需移动指数位。63 层中有 61 层可以无损转换；其余两层中，只有全部权重约 $1.7 \times 10^{-5}$% 需要舍入，相对 L2 误差为 $2.4 \times 10^{-8}$。测试中，稀疏路径与稠密路径的准确率没有统计显著差异。需要说明的是，在 Hopper 上，Humming 的<strong>稠密</strong> W4A8 内核已经在每次 GEMM 调用中执行类似转换；由于我们把每列缩放设为充分利用 FP8 的完整范围，舍入的权重反而更少。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-reencode.html" title="Blackwell 上稀疏权重重新编码的四个步骤" loading="lazy" scrolling="no" style="display:block;width:100%;height:800px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-reencode.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-reencode-fallback.png" alt="ergo-reencode 静态备用图"></p>
+</details>
+
+<p><em>图 9 · 在 Blackwell 上，把图 8 中相同的 16 个通道打包进一个 32 通道块。</em></p>
+<p>当稀疏 GEMM2 在 FlashInfer 的融合 TRT-LLM MoE Runner 之外运行时，GB200 上的端到端解码速度比 vLLM 默认稠密路径<strong>慢 10–13%</strong>。重新排序 token、量化激活和合并专家输出所需的额外内核，耗时超过了 GEMM2 节省的时间。</p>
+<p>为此，我们在 Runner 内部、GEMM1 之后立即加入钩子，复用 TRT-LLM 的路由与 GEMM1 内核，再在同一 CUDA 流上运行稀疏 GEMM2 并合并专家输出。在 B300 上，这使完整 MoE 阶段加速 <strong>1.12–1.30 倍</strong>。</p>
+<h2>微基准结果</h2>
+<h3>内核加速比</h3>
+<p>我们回放第 8 层捕获的 32 个解码步，在冷 L2 Cache 下测试稀疏和稠密路径（图 10）。</p>
+<p>在 H200 上，稀疏 GEMM2 阶段比 vLLM 默认 Humming W4A8 路径快 <strong>1.7–2.1 倍</strong>，比 Marlin W4A16 快 <strong>2.1–2.9 倍</strong>。随着批量大小增大，Marlin 下降得更快，因此差距继续扩大。</p>
+<p>在 B300 上，我们计时整个融合 MoE 流水线。即使把保持不变的路由和 GEMM1 包含在内，仍能相对 TRT-LLM 加速 <strong>1.24–1.30 倍</strong>。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-micro.html" title="H200 与 B300 第 8 层内核加速比" loading="lazy" scrolling="no" style="display:block;width:100%;height:640px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-micro.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-micro-fallback.png" alt="ergo-micro 静态备用图"></p>
+</details>
+
+<p><em>图 10 · 第 8 层的加速比：H200 测量 GEMM2，B300 测量完整 MoE 阶段。</em></p>
+<h3>Roofline 分析</h3>
+<p>在所有测试批量大小下，GEMM2 阶段都受内存带宽而非 Tensor Core 限制（图 11）。跳过权重行可以用更少字节得到相同结果，从而提高由内存带宽决定的性能上限；关键在于内核能利用新的上限到什么程度。</p>
+<p>H200 上的稀疏内核利用率较低，最佳情况下只达到上限的大约三分之一，而稠密内核接近三分之二。B300 上，从批量大小 16 开始，稀疏内核与稠密内核距离各自上限的比例相近。不过，8 位权重行需要两倍字节，因此其上限提升幅度较小。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-roofline.html" title="H200 与 B300 上稠密和稀疏 GEMM2 的 Roofline" loading="lazy" scrolling="no" style="display:block;width:100%;height:640px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-roofline.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-roofline-fallback.png" alt="ergo-roofline 静态备用图"></p>
+</details>
+
+<p><em>图 11 · GEMM2 阶段的 Roofline。跳过权重行会把数据点向右移动到更高的上限之下；H200 上的大部分额外空间仍未被利用。</em></p>
+<h3>为什么 Blackwell 上 8 位权重行反而优于 4 位</h3>
+<p>图 12 中，8 位稀疏内核在所有批量大小下都更快。批量大小为 16 时，它每步读取 82 MB，接近 4 位内核 45 MB 的两倍，却只需 <strong>18.7 µs，而不是 25 µs</strong>。</p>
+<p>4 位内核虽然只加载所需权重行，但这些行横跨几乎所有 MXFP4 缩放分组。内核必须把权重扩展成 Tensor Core 所需布局，并处理几乎与稠密内核一样多的权重行。Tensor Core 只有约 2% 的时间处于忙碌状态，大部分成本都来自准备输入。</p>
+<p>8 位内核可以把权重行直接复制到所需布局，并把不同分组中的活动行打包在一起。批量大小为 16 时，它只向 Tensor Core 输入约 10,000 行，而 4 位内核约为 33,000 行。它读取的数据量也显著低于稠密 MXFP4 内核的 146 MB。</p>
+<iframe class="vllm-embed" src="assets/2026-12-22-ergo-activation-sparsity/ergo-fp4fp8.html" title="B300 上稠密、4 位稀疏与 8 位稀疏内核的对比" loading="lazy" scrolling="no" style="display:block;width:100%;height:470px;border:0;overflow:hidden;"></iframe>
+
+<p><a href="assets/2026-12-22-ergo-activation-sparsity/ergo-fp4fp8.html">单独打开交互图</a></p>
+<details markdown="1">
+<summary>查看静态备用图</summary>
+
+<p><img src="assets/2026-12-22-ergo-activation-sparsity/ergo-fp4fp8-fallback.png" alt="ergo-fp4fp8 静态备用图"></p>
+</details>
+
+<p><em>图 12 · B300 上 4 位与 8 位稀疏权重行对比。4 位权重行读取字节最少，但 Tensor Core 仍接收到几乎所有权重行，其中多数对应零激活；重新编码的 8 位权重行读取更多字节，却只向 Tensor Core 提交真正有用的行。</em></p>
+<blockquote>
+<p><strong>说明：</strong> 减少读取字节是必要条件，却并不足够。Hopper 上，4 位解码路径本身限制内核性能；Blackwell 上，MoE 阶段的其余部分——路由和 GEMM1——决定性能上限。</p>
+</blockquote>
+<h2>结论</h2>
+<p>Ergo 的 ReLU² 激活让路由专家的大部分输入精确为零。要把这些零值转化为更快的解码，需要既能跳过单独权重行、又能正确处理 MXFP4 缩放因子的内核。中等解码批量下收益最大，因为读取权重占据主要成本；执行步进一步增大后，稠密路径仍然更合适。</p>
+<p>拟议的 <a href="https://github.com/vllm-project/vllm/pull/73735">vLLM 实现</a>默认关闭实验性稀疏路径，Hopper 内核位于 <a href="https://github.com/vllm-project/humming/pull/281">Humming</a>。相关工作还在通过 <a href="https://github.com/vllm-project/vllm/pull/75278">vLLM</a> 和 <a href="https://github.com/Inferact/amd-kernels/pull/49">amd-kernels</a> 将激活稀疏优化带到 ROCm。</p>
+<p>早期迹象表明，类似方法可能也能加速 <a href="https://mistral.ai/news/mistral-5/">Mistral 5</a>。我们正在继续研究。</p>
+<h2>致谢</h2>
+<p>感谢 Tyler Michael Smith（Red Hat）和 Lucas Wilkinson（Red Hat）在 Ergo 激活稀疏方向开展早期实验，并审阅本文。</p>
+<h2>参考文献</h2>
+<ol>
+<li>Inferact 与 Amazon Frontier Model Research，《vLLM 首日支持 Amazon Ergo》，vLLM Blog，2026 年 12 月。<a href="https://vllm.ai/blog/2026-12-01-amazon-ergo">vllm.ai/blog/2026-12-01-amazon-ergo</a></li>
+<li>D. R. So 等，《Primer: Searching for Efficient Transformers for Language Modeling》，NeurIPS 2021。<a href="https://arxiv.org/abs/2109.08668">arxiv.org/abs/2109.08668</a></li>
+<li>Z. Zhang 等，《ReLU² Wins: Discovering Efficient Activation Functions for Sparse LLMs》，2024。<a href="https://arxiv.org/abs/2402.03804">arxiv.org/abs/2402.03804</a></li>
+<li>I. Mirzadeh 等，《ReLU Strikes Back: Exploiting Activation Sparsity in Large Language Models》，ICLR 2024。<a href="https://arxiv.org/abs/2310.04564">arxiv.org/abs/2310.04564</a></li>
+</ol>
+<script>
+(function () {
+  window.addEventListener('message', function (event) {
+    var d = event.data;
+    if (!d || d.type !== 'vllm-embed-resize' || typeof d.height !== 'number') return;
+    var frames = document.querySelectorAll('iframe.vllm-embed');
+    for (var i = 0; i < frames.length; i++) {
+      if (frames[i].contentWindow === event.source) {
+        frames[i].style.height = Math.ceil(d.height) + 'px';
+      }
+    }
+  });
+})();
+</script>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
