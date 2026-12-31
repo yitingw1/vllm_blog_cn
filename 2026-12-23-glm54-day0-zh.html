@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GLM-5.4 登陆 vLLM：大型循环层模型首日支持">
+  <title>GLM-5.4 登陆 vLLM：大型循环层模型首日支持</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-soft: #f1f4f8;
+      --text: #172033;
+      --muted: #637083;
+      --border: #dce2ea;
+      --link: #1769c2;
+      --accent: #f0a51a;
+      --code-bg: #111827;
+      --code-text: #e5edf7;
+      --shadow: 0 14px 40px rgba(28, 39, 55, .08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-soft: #1c2430;
+        --text: #e7edf5;
+        --muted: #9aa8ba;
+        --border: #303a48;
+        --link: #75b7ff;
+        --code-bg: #090c10;
+        --code-text: #e6edf3;
+        --shadow: 0 14px 40px rgba(0, 0, 0, .26);
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      line-height: 1.78;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 860px) 260px;
+      gap: 32px;
+      width: min(1180px, calc(100% - 40px));
+      margin: 36px auto 72px;
+      align-items: start;
+    }
+    article {
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(24px, 5vw, 64px);
+      box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: .3rem 0 .7rem;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      line-height: 1.12;
+      letter-spacing: -.035em;
+    }
+    .original-title { margin: 0 0 1rem; color: var(--muted); font-size: .98rem; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 34px;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+    .article-body h2, .article-body h3 {
+      scroll-margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -.018em;
+    }
+    .article-body h2 { margin: 2.8rem 0 1rem; font-size: 1.75rem; }
+    .article-body h3 { margin: 2.1rem 0 .8rem; font-size: 1.3rem; }
+    .article-body p, .article-body li { font-size: 1.02rem; }
+    .article-body li + li { margin-top: .45rem; }
+    .article-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 24px auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .article-body iframe {
+      display: block;
+      width: 100% !important;
+      max-width: 100%;
+      margin: 24px 0 12px;
+      background: #fff;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+    }
+    .article-body pre {
+      overflow-x: auto;
+      padding: 20px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      line-height: 1.55;
+    }
+    .article-body code {
+      font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      font-size: .9em;
+    }
+    .article-body :not(pre) > code {
+      padding: .15em .4em;
+      border-radius: 5px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+    .article-body blockquote {
+      margin-left: 0;
+      padding: 4px 18px;
+      border-left: 4px solid var(--accent);
+      color: var(--muted);
+      background: var(--surface-soft);
+    }
+    .article-body table {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      margin: 24px 0;
+      overflow-x: auto;
+      border-spacing: 0;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+    .article-body th, .article-body td {
+      min-width: 8rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .article-body th { background: var(--surface-soft); font-weight: 700; }
+    .article-body hr { border: 0; border-top: 1px solid var(--border); margin: 36px 0; }
+    details {
+      margin: 12px 0 28px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+    summary { cursor: pointer; color: var(--muted); }
+    .toc {
+      position: sticky;
+      top: 24px;
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .toc strong { display: block; margin-bottom: 10px; }
+    .toc ol { margin: 0; padding-left: 1.15rem; }
+    .toc li { margin: .35rem 0; color: var(--muted); font-size: .86rem; line-height: 1.35; }
+    .toc li.sub { margin-left: .75rem; }
+    .toc a { color: inherit; text-decoration: none; }
+    .toc a:hover { color: var(--link); }
+    .footer-note { margin-top: 54px; padding-top: 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: .86rem; }
+    @media (max-width: 980px) {
+      .page { grid-template-columns: minmax(0, 1fr); }
+      .toc { position: static; max-height: none; order: -1; }
+    }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 1180px); margin-top: 10px; }
+      article { border-radius: 14px; padding: 22px 18px; }
+      .article-body iframe { height: 620px !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header>
+        <div class="eyebrow">vLLM Blog · 中文翻译</div>
+        <h1>GLM-5.4 登陆 vLLM：大型循环层模型首日支持</h1>
+        <p class="original-title">GLM-5.4 on vLLM: Day-0 Support for Large Looped Model</p>
+        <div class="meta">
+          <span>作者：Inferact 与 vLLM 团队</span>
+          <span>发布日期：2026-12-23</span>
+          <a href="https://vllm.ai/blog/2026-12-23-glm54-day0">查看英文原文</a>
+        </div>
+      </header>
+      <div class="article-body"><p>vLLM 现已支持 Z.ai 新发布的多模态 MoE 模型 GLM-5.4：总参数量 7540 亿、激活参数量约 320 亿，上下文长度 100 万 token。GLM-5.4 会把解码器中间的 28 层执行两遍，因此检查点只存储 78 层，每个 token 却要完成 106 次层计算。在 GB300 上，vLLM 服务 MXFP8 检查点时，单个智能体会话的 P90 速度达到每用户 465 token/s；高并发下，在 SemiAnalysis AgentX 工作负载上达到每张 GPU 约 6.5 万 token/s。</p>
+<h2>要点概览</h2>
+<ul>
+<li><strong>7540 亿总参数、约 320 亿激活参数、100 万 token 上下文。</strong> GLM-5 系列 MoE：256 个路由专家和 1 个共享专家，每个 token 激活 8 个专家；同时包含 DSA 稀疏注意力、视觉编码器和 MTP 头。</li>
+<li><strong>中间层循环执行。</strong> 先执行 26 个前段层，再把 28 层循环块执行两遍，最后执行 24 个尾段层。可学习门控把每轮结果混入残差流。第二轮复用第一轮的权重和 top-k 选择，但保留独立的滑动窗口 KV。</li>
+<li><strong>模型服务。</strong> vLLM 为 GLM-5.4 提供低延迟 TP 解码、面向 DP+EP 的 DeepGEMM MegaMoE，以及适合长上下文的 PCP×DCP 预填充。Prefill/Decode 分离通过多节点 NVLink 上的 NIXL 传输数据，并使用 Mooncake Store 卸载。</li>
+<li><strong>推测解码。</strong> 可以使用模型原生 MTP 头，也可以使用支持 Prefill/Decode 分离的 DFlash2 草稿模型。</li>
+<li><strong>首日零不匹配 RL。</strong> 在完整 MXFP8 模型上，vLLM Rollout 与 Megatron-LM（mLite）训练生成逐位一致的 log-prob：前 41 个 RL 步生成的 1860 万个 token 中，差异数为 0。</li>
+</ul>
+<h2>快速开始</h2>
+<p>在 NVIDIA Blackwell GPU（8× B300 / GB300）上运行：</p>
+<pre><code class="language-bash">vllm serve zai-org/GLM-5.4 \
+  --tensor-parallel-size 8 \
+  --attention-backend FLASHINFER_MLA_SPARSE --kv-cache-dtype nvfp4_ds_mla \
+  --kernel-config &#39;{&quot;sparse_indexer_topk_backend&quot;:&quot;flashinfer_gvr2&quot;}&#39; \
+  --speculative-config &#39;{&quot;method&quot;:&quot;mtp&quot;,&quot;num_speculative_tokens&quot;:3}&#39; \
+  --additional-config &#39;{&quot;decode_backend&quot;:&quot;latency_specialized&quot;}&#39; \
+  --tool-call-parser glm47 --enable-auto-tool-choice --reasoning-parser glm47
+</code></pre>
+<p>AMD MI350X、华为昇腾和真武 PPU 的命令见<a href="#%E7%A1%AC%E4%BB%B6%E9%80%82%E9%85%8D">硬件适配</a>。完整 Docker 命令、Prefill/Decode 分离预设和更多部署选项，请参阅 <a href="https://recipes.vllm.ai/zai-org/GLM-5.4">GLM-5.4 vLLM 配置方案</a>。</p>
+<h2>模型架构</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>GLM-5.4</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>总参数量 / 激活参数量</td>
+<td>7540 亿 / 约 320 亿</td>
+</tr>
+<tr>
+<td>存储的解码器层数</td>
+<td>78（3 个稠密层 + 75 个 MoE 层）</td>
+</tr>
+<tr>
+<td>每个 token 实际执行的层数</td>
+<td>106（26 + 2 × 28 + 24）</td>
+</tr>
+<tr>
+<td>隐藏层宽度 / 专家</td>
+<td>6144 / 256 个路由专家 + 1 个共享专家，top-8</td>
+</tr>
+<tr>
+<td>注意力</td>
+<td>MLA + DSA，64 个头，<code>kv_lora_rank</code> 512，top-k 2048</td>
+</tr>
+<tr>
+<td>索引器</td>
+<td>每四层有一个完整索引器，其余三层复用它的 top-k</td>
+</tr>
+<tr>
+<td>上下文</td>
+<td>1M（1,048,576）</td>
+</tr>
+<tr>
+<td>模态</td>
+<td>文本、图片、视频（24 层 ViT、MRoPE）</td>
+</tr>
+<tr>
+<td>推测解码</td>
+<td>MTP（1 层），另支持 DFlash2 草稿模型</td>
+</tr>
+<tr>
+<td>发布权重</td>
+<td>MXFP8（E4M3，每组 1×32 个值使用 UE8M0 缩放因子）</td>
+</tr>
+</tbody></table>
+<p><strong>循环解码器。</strong> 解码器分为三个区域：前段（第 0–25 层）、循环块（第 26–53 层）和尾段（第 54–77 层）。循环块执行两遍。每当残差流进入一个区域时，每轮专用门控都会计算 β = σ(gate(RMSNorm(x)))。离开区域时，按下式提交输出；其中 x_k 是本轮输入，z_k 是未经混合的原始输出。第二轮复用第一轮的权重，因此额外深度会增加计算量和 KV Cache，却不会增加参数量。</p>
+<p>$$
+x_{k+1} = x_k + \beta_k , (z_k - x_k)
+$$</p>
+<p><strong>跨循环轮次的稀疏注意力。</strong> GLM-5.4 延续 GLM-5 的 MLA 与 DSA。Lightning Indexer 会为每个查询选择相关性最高的 2,048 个历史 token。每四层中有一层执行完整索引，其余三层复用该层的 top-k（<code>indexer_types</code>）；第二轮循环完全不再运行索引器。第二轮的每一层通过一次 softmax 同时关注两个 KV 库：</p>
+<ul>
+<li><strong>前缀库：</strong> 配对的第一轮层在第一轮 top-k 位置上的 KV；</li>
+<li><strong>窗口库：</strong> 当前层自身最近 128 个 token 的 KV（<code>loop_swa_window</code>）。</li>
+</ul>
+<p>这样，第二轮通过第一轮的选择结果仍能看到完整上下文，而自身只需保留 128 个 token 的 KV。</p>
+<p><strong>多模态。</strong> 24 层视觉编码器的 patch 大小为 14，空间合并系数为 2，时间 patch 为 2；输出会投影到宽度 6,144 的文本流。位置编码采用交错 MRoPE，时间/高度/宽度三个区段为 8/12/12。所有 MLP 均使用标准 SwiGLU，包括专家、MTP、ViT 块和 patch 合并器。</p>
+<p align="center">
+<img src="assets/2026-12-23-glm54-day0/loop-decoder.png" width="100%" alt="GLM-5.4 将中间 28 层执行两遍：存储 78 层，实际执行 106 次层计算。">
+<br>
+<em>图 1 · GLM-5.4 循环解码器，以及第二轮循环中的双 KV 库注意力。</em>
+</p>
+
+<h2>vLLM 集成与优化</h2>
+<p><strong>把循环表示为槽位调度表。</strong> vLLM 构建模型时，会把存储的 78 层展开成 106 个执行<strong>槽位</strong>。第二轮槽位指向与第一轮对应槽位相同的权重，因此权重只需加载、量化和执行一次专家负载均衡（EPLB）。每个槽位只独立拥有自己的注意力层和 KV Cache。运行时前向传播仍然只是顺序遍历槽位；唯一新增的是每个区域开始时应用阻尼门更新的小钩子。top-k 复用也在构建阶段配置完毕，因此现有 DSA 注意力代码无需修改。</p>
+<p><strong>潜空间中的双库稀疏注意力。</strong> 第二轮层分别对两个 KV 库调用稀疏 MLA，再使用 <code>merge_attn_states</code> 合并结果。合并发生在紧凑的 512 维潜空间中，位于 <code>W_UV</code> 上投影之前；数学结果与在两个库上执行一次联合 softmax 完全一致，而上投影只需执行一次。第二轮自身只需要最近 128 个 token 的 KV，因此 vLLM 将这些层作为滑动窗口层管理，并释放更早的页面；其他层保留完整 KV。</p>
+<p><strong>专用 TP 解码。</strong> 低并发下，一个解码步的主要时间花在小内核和层间通信上。专用解码路径用一个融合 CuTe DSL 内核替代每个层边界，完成全归约、残差相加、RMSNorm、下一层量化，以及循环边界处的更新。小型 GEMM、MoE 与稀疏注意力也会切换到针对少量 token 调优的内核。在 Blackwell 上使用 TP≥2 且没有 DP、EP 或 PP 时，该路径会在 <code>decode_backend: auto</code> 下自动启用。每个内核只在确实更快的 token 数量范围内运行，最高为每步 128 个 token；超过阈值后，vLLM 回退到通用路径。</p>
+<p>在 TP8 和 DFlash2（K=5，即每个请求每步 6 个 token）下，专用解码使单会话的步耗时降低 30%；即使有 16 个并发会话，仍能降低 14%：</p>
+<table>
+<thead>
+<tr>
+<th>并发数</th>
+<th>每步 token 数</th>
+<th>通用解码</th>
+<th>专用解码</th>
+<th>加速比</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>6</td>
+<td>12.80 ms</td>
+<td>8.90 ms</td>
+<td>1.44×</td>
+</tr>
+<tr>
+<td>2</td>
+<td>12</td>
+<td>14.65 ms</td>
+<td>11.00 ms</td>
+<td>1.33×</td>
+</tr>
+<tr>
+<td>4</td>
+<td>24</td>
+<td>18.46 ms</td>
+<td>14.08 ms</td>
+<td>1.31×</td>
+</tr>
+<tr>
+<td>8</td>
+<td>48</td>
+<td>21.83 ms</td>
+<td>18.53 ms</td>
+<td>1.18×</td>
+</tr>
+<tr>
+<td>16</td>
+<td>96</td>
+<td>28.64 ms</td>
+<td>24.69 ms</td>
+<td>1.16×</td>
+</tr>
+</tbody></table>
+<p><em>GB300 上的解码步耗时中位数，即 P50 token 间延迟。GLM-5.4 MXFP8，TP8 跨两个 tray 聚合，32K token 提示词，NVFP4 KV Cache。</em></p>
+<p><strong>使用 PCP×DCP 处理长上下文预填充。</strong> AgentX 的提示词很长，中位数约为 34 万 token，因此每个 Prefill 实例会把一个请求分布到一个四 GPU tray 上：TP1 × PCP4 × DCP4，并启用 EP。PCP 把提示词 token 切分到 4 张 GPU；DCP 以 64-token 条带（<code>--cp-kv-cache-interleave-size 64</code>）把 KV Cache 分布到这些 GPU 上，使一个实例拥有 4 张 GPU 的 KV 容量。该布局要求 <code>loop_kv_cache_swa: false</code>，并支持前缀缓存和服务分离。</p>
+<p align="center">
+<img src="assets/2026-12-23-glm54-day0/pcp-dcp-prefill.png" width="100%" alt="一个 Prefill 实例把长提示词分布到一个四 GPU tray 上。">
+<br>
+<em>一个 GB300 tray 上的 PCP4 × DCP4 预填充 · 4 张 GPU</em>
+</p>
+
+<p><strong>使用 DFlash2 加速推测解码。</strong> 除了内置 MTP 头，GLM-5.4 还可以使用每步提出 5 个 token 的 DFlash2 草稿模型。草稿模型读取后段的五个执行槽位（82、88、94、100 和 106）的隐藏状态；vLLM 按槽位而不是存储层计数，因为循环层会执行两遍。采用分离式服务时，Prefill 实例还会构建草稿模型的 KV Cache（<code>prefill_context_kv_only</code>），NIXL 将其与主模型 KV 一同发送。Decode 实例从第一个 token 起就能进行推测。</p>
+<h2>硬件适配</h2>
+<p>GLM-5.4 的槽位调度、阻尼门、索引组以及第二轮双库注意力都属于与硬件无关的模型逻辑。各平台之间变化的是底层稀疏 MLA 内核、KV Cache 格式、MoE 路径和融合通信内核。本节说明不同平台如何实现这些部分。</p>
+<h3>NVIDIA Blackwell（GB300 / B300）</h3>
+<p>本文所有性能数字都来自这套配置，上一节已给出细节：在 NVFP4 KV Cache 上使用 FlashInfer 稀疏 MLA（<code>FLASHINFER_MLA_SPARSE</code>）；索引器使用 gvr2 top-k 内核；DP+EP 下使用 MegaMoE（DeepGEMM）；低延迟专用 TP 解码通过 Lamport mailbox 融合全归约、归一化和量化（SM100、TP≥2）；分离式服务的 Prefill 则使用 PCP×DCP。</p>
+<h3>AMD Instinct MI350（ROCm，gfx950）</h3>
+<p>ROCm 移植复用与硬件无关的 GLM-5.4 逻辑，并替换为 ROCm 原生注意力。实现建立在 vLLM 已有的 DeepSeek-V3.2 ROCm 路径和 AITER 稀疏 MLA 后端（<code>ROCM_AITER_MLA_SPARSE</code>）之上。路由专家在 DP+EP 下使用 AITER 的 FlyDSL MXFP8 分组 GEMM，MTP 和 DFlash2 都受到支持。</p>
+<ul>
+<li><strong>把双库注意力表示为两个稀疏库。</strong> AITER 后端增加了一个轻量的“库”（bank）抽象：每个库通过块表把<strong>逻辑</strong> top-k token 位置转换为压紧的<strong>物理</strong> CSR。第二轮槽位拥有两个库：宽度 2048 的<strong>前缀库</strong>，读取第一轮源层在 top-k 索引处的 KV；宽度 128 的<strong>窗口库</strong>，读取当前槽位自身的 KV。如果不使用下文的一次启动内核，两个库会分别执行注意力，再在乘以 <code>W_UV</code> 之前的潜空间中用 <code>merge_attn_states</code> 合并部分结果，数学过程与 CUDA 路径一致。</li>
+<li><strong>gfx950 上的融合 FP8 双库内核。</strong> 使用 FP8 KV Cache 且本地头数位于支持范围（8–128）时，两个库可以在<strong>一次</strong>内核启动中完成注意力，无需两次注意力调用再合并。第二轮槽位与对应的第一轮层共享量化缩放因子，使内核可以采用融合单循环路径，而不是双循环回退。输出保持逐位一致；解码时每层内核耗时降低 19.2%（C=16 时从 28.6 µs 降至 23.1 µs），预填充时降低 14.6%（C=512 时从 200.6 µs 降至 171.4 µs）。</li>
+<li><strong>以执行步为作用域的缓存。</strong> 每次前向传播内的缓存会在所有可复用槽位之间共享 MRoPE cos/sin gather，以及窗口/前缀 CSR，避免 28 个第二轮槽位在每个执行步重复构建相同索引结构。</li>
+</ul>
+<details markdown="1">
+<summary>在 8× MI350X 上服务</summary>
+
+<pre><code class="language-bash">vllm serve zai-org/GLM-5.4 \
+  --data-parallel-size 8 --enable-expert-parallel \
+  --attention-backend ROCM_AITER_MLA_SPARSE --kv-cache-dtype fp8 \
+  --speculative-config &#39;{&quot;method&quot;:&quot;mtp&quot;,&quot;num_speculative_tokens&quot;:3}&#39; \
+  --tool-call-parser glm47 --enable-auto-tool-choice --reasoning-parser glm47
+</code></pre>
+</details>
+
+<h3>华为昇腾</h3>
+<p>vLLM Ascend 插件在昇腾 950 和 Atlas A3 上支持 GLM-5.4 的纯文本与多模态推理。值得关注的部分包括循环的第二轮执行及其 KV、稀疏注意力底层的量化算子，以及 MoE 路径。</p>
+<ul>
+<li><strong>循环槽位与 KV。</strong> 28 个第二轮槽位分别复用第一轮对应层的权重和 top-k 索引，自身的 KV Cache 只覆盖最近 128 个 token。量化的第一轮层执行融合 MLA Prolog，并把准备好的投影权重传给对应的第二轮槽位。HiSparse 把第一轮的主要 KV 保存在主机内存池中，把窗口 Cache 保留在设备上，因此第二轮可以原位读取选中的行。</li>
+<li><strong>昇腾 950 上的稀疏注意力。</strong> 量化 Lightning Indexer（QLI）对 MXFP8 键计算分数，为每个查询最多选择 2,048 个位置；第一轮随后在这些 FP8 KV 行上执行量化稀疏 Flash Attention（QSFA）。第二轮执行 QSMLA，在一次调用中同时处理前缀库和窗口库，并用 FP32 合并 softmax 统计量，形成一次联合 softmax。在一张昇腾 950DT 上，对于 128K 上下文的最后一个 16K token 分块，动态核心划分、流水化和算子融合使 QLI 耗时降低 39.49%，Prefill QSMLA 降低 33.42%，Decode QSMLA 降低 45.50%。</li>
+<li><strong>KV Cache 格式。</strong> GLM-5.4 支持 C8（INT8 与 FP8）KV Cache 量化。SFA 和 SWA 分别维护独立 KV Cache 和块表，但都采用每 token 656 字节的相同打包格式：512 维 INT8/FP8 KV 潜变量、64 维 BF16 RoPE 向量，以及 4 个 FP32 缩放因子（每 128 个潜变量值一组）。Indexer Cache 采用逐 token 量化，把 128 维键和缩放因子分开存储：INT8 键配 FP16 缩放因子，FP8 键配 FP32 缩放因子。</li>
+<li><strong>MoE 路径。</strong> MegaMoE 在 Prefill 阶段把路由专家和共享专家融合进同一个内核。专家权重兼容 MXFP8 的 Block-FP8 检查点可以使用 EPLB。</li>
+</ul>
+<details markdown="1">
+<summary>在昇腾 950DT、A3 或 A2 上部署</summary>
+
+<p>目前，昇腾尚不支持单节点服务 GLM-5.4。配置方案提供 100 万 token 上下文的 Prefill/Decode 参考部署，使用 Ascend Store（MemCache），且每套部署另有一台代理主机。</p>
+<table>
+<thead>
+<tr>
+<th>硬件</th>
+<th>检查点</th>
+<th>镜像</th>
+<th>布局</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>950DT</td>
+<td><code>zai-org/GLM-5.4</code>（MXFP8）</td>
+<td><code>quay.io/ascend/vllm-ascend:glm5.4-a5</code></td>
+<td><a href="https://recipes.vllm.ai/zai-org/GLM-5.4?hardware=ascend_950dt&strategy=pd_cluster&preset=ascend_950dt_mxfp8_1m_pd">2P + 2D，每组 8 张 NPU</a></td>
+</tr>
+<tr>
+<td>A3</td>
+<td><code>Eco-Tech/GLM-5.4-w8a8c8</code>（W8A8，ModelScope）</td>
+<td><code>quay.io/ascend/vllm-ascend:glm5.4-a3</code></td>
+<td><a href="https://recipes.vllm.ai/zai-org/GLM-5.4?hardware=ascend_910c&variant=ascend_w8a8&strategy=pd_cluster&preset=ascend_a3_w8a8_1m_pd">2P + 2D，每组 16 张 NPU</a></td>
+</tr>
+<tr>
+<td>A2</td>
+<td><code>Eco-Tech/GLM-5.4-w8a8c8</code>（W8A8，ModelScope）</td>
+<td><code>quay.io/ascend/vllm-ascend:glm5.4</code></td>
+<td><a href="https://recipes.vllm.ai/zai-org/GLM-5.4?hardware=ascend_910b&variant=ascend_w8a8&strategy=pd_cluster&preset=ascend_a2_w8a8_1m_pd">4P + 4D，每组 8 张 NPU，仅文本</a></td>
+</tr>
+</tbody></table>
+</details>
+
+<p>下一步包括进一步优化 MegaKernel、支持流水线并行（PP），以及根据第二轮自身的专家负载分布调优 EPLB。</p>
+<h3>阿里平头哥真武 PPU（M890 / 810E）</h3>
+<p>PPU 镜像中的 <a href="https://github.com/vllm-project/vllm-sail">vLLM-SAIL</a> 插件可以在单节点上使用 GLM-5.4 进行文本生成。两种配置都使用稀疏多查询注意力，并以 BF16 存储 KV Cache。原生 MTP 头每步提出两个 token，第二个草稿 token 会复用第一个草稿 token 的稀疏索引。</p>
+<ul>
+<li><strong>M890。</strong> <a href="https://huggingface.co/Inferact/GLM-5.4-MXFP4-FP8">MXFP4-FP8 检查点</a>使用 MXFP4 存储路由专家，使用 FP8 存储稠密投影。TP8 预设的上下文上限为 65,536 token。并发服务时，8 个数据并行工作进程通过 DeepEP 共享专家（DP8 + EP8）。</li>
+<li><strong>810E。</strong> <a href="https://huggingface.co/Inferact/GLM-5.4-INT8">INT8 检查点</a>采用逐通道权重缩放，并对每个 token 的激活进行量化。TP16 把模型分布到 16 张 PPU。使用 <code>--max-model-len auto</code> 时，vLLM 会根据可用 KV Cache 容量确定上下文长度；发送长请求前，应先检查 <code>/v1/models</code> 返回的 <code>max_model_len</code>。</li>
+</ul>
+<details markdown="1">
+<summary>在 8× M890 或 16× 810E 上服务</summary>
+
+<p>拉取 GLM-5.4 PPU 镜像，并在容器内运行对应节点的命令。</p>
+<pre><code class="language-bash">docker pull vllm/vllm-ppu:glm54
+</code></pre>
+<p>8× M890 使用 MXFP4-FP8 检查点和 TP8：</p>
+<pre><code class="language-bash">export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7 OMP_NUM_THREADS=2
+export VLLM_USE_BREAKABLE_CUDAGRAPH=1 VLLM_ENGINE_READY_TIMEOUT_S=2400
+vllm serve Inferact/GLM-5.4-MXFP4-FP8 \
+  --tensor-parallel-size 8 --host 127.0.0.1 --safetensors-load-strategy lazy \
+  --max-model-len 65536 --max-num-batched-tokens 4096 --max-num-seqs 64 \
+  --dtype bfloat16 --kv-cache-dtype bfloat16 --no-enable-prefix-caching \
+  --attention-config &#39;{&quot;sparse_mla_shard_q&quot;:false,&quot;sparse_mla_force_mqa&quot;:true}&#39; \
+  --speculative-config &#39;{&quot;method&quot;:&quot;mtp&quot;,&quot;num_speculative_tokens&quot;:2,&quot;index_share_for_mtp_iteration&quot;:true}&#39; \
+  --tool-call-parser glm47 --enable-auto-tool-choice --reasoning-parser glm45
+</code></pre>
+<p>16× 810E 使用 INT8 检查点和 TP16：</p>
+<pre><code class="language-bash">export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 OMP_NUM_THREADS=2
+export VLLM_USE_BREAKABLE_CUDAGRAPH=1 VLLM_ENGINE_READY_TIMEOUT_S=2400
+vllm serve Inferact/GLM-5.4-INT8 \
+  --tensor-parallel-size 16 --host 127.0.0.1 --gpu-memory-utilization 0.90 \
+  --safetensors-load-strategy prefetch --safetensors-prefetch-num-threads 1 \
+  --max-model-len auto --max-num-batched-tokens 4096 --max-num-seqs 64 \
+  --dtype bfloat16 --kv-cache-dtype bfloat16 --no-enable-prefix-caching \
+  --attention-config &#39;{&quot;sparse_mla_shard_q&quot;:false,&quot;sparse_mla_force_mqa&quot;:true}&#39; \
+  --speculative-config &#39;{&quot;method&quot;:&quot;mtp&quot;,&quot;num_speculative_tokens&quot;:2,&quot;index_share_for_mtp_iteration&quot;:true}&#39; \
+  --tool-call-parser glm47 --enable-auto-tool-choice --reasoning-parser glm45
+</code></pre>
+</details>
+
+<h2>性能</h2>
+<p>我们在 GB300 NVL72 上使用 SemiAnalysis 的 <a href="https://github.com/SemiAnalysisAI/agentx-harness">AgentX</a> 测试 GLM-5.4 MXFP8。AgentX 会回放 393 个 Claude Code 会话：提示词约 30 万 token、前缀 Cache 命中率约 97%、输出约 2K token。吞吐量按每张 GPU 的输入 token 与输出 token 总和计算；交互速度定义为 P90 token 间延迟的倒数。所有运行均使用 Dynamo + vLLM 和 DFlash2，除特别注明外 K=5。</p>
+<p align="center">
+<img src="assets/2026-12-23-glm54-day0/agentx-pareto.png" width="100%" alt="AgentX 帕累托前沿：DEP16 在每用户速度高于 100 token/s 时达到每张 GPU 65.6K token/s；1P + TP8 在单并发时达到每用户 465 token/s。">
+<br>
+<em>非官方 AgentX 运行，2026-12-13（GLM-5.4 MXFP8，Dynamo + vLLM）· 26 个数据点、8 种布局；已排除请求错误率超过 1% 的数据点。</em>
+</p>
+
+<p>对于单个会话，一个 PCP4×DCP4 Prefill 节点向 TP8 Decode 组供数（共 12 张 GPU，DFlash2 K=7），P90 速度达到每用户 465 token/s，P90 首 token 延迟（TTFT）为 1.19 秒。高并发下，5 个 Prefill 实例向一个 DEP16 Decode 实例供数；在 512 个会话时，每张 GPU 可持续处理 65.6K token/s，同时 P90 交互速度仍高于每用户 100 token/s。</p>
+<blockquote>
+<p>接受长度来自合成测试：K=5 时 AL 为 4.34，K=7 时为 5.02。它按照 AgentX 约定在 SPEED-Bench 编程任务上测量，并非来自实际回放流量。</p>
+</blockquote>
+<h2>首日零不匹配 RL</h2>
+<p>GLM-5.4 同时提供零不匹配 RL：使用 <a href="https://github.com/verl-project/verl">verl</a> 进行 LoRA RL，以 vLLM 作为 Rollout 引擎，以 Megatron-LM（mLite）作为训练器。启用 <code>VLLM_BATCH_INVARIANT=1</code> 后，训练器的前向传播会逐位复现 Rollout 端的 log-prob。</p>
+<ul>
+<li><strong>覆盖完整循环模型。</strong> 循环块的两遍执行、双库注意力和 DSA top-k 均保持一致，包括长度超过 2,048-token top-k 的序列。</li>
+<li><strong>使用发布精度。</strong> Rank-32 LoRA 覆盖注意力投影和 MoE 专家。每个训练步结束后，LoRA 会合并进基础权重，重新量化为 MXFP8，再通过 CUDA IPC 发送给 vLLM。</li>
+</ul>
+<p align="center">
+<img src="assets/2026-12-23-glm54-day0/zero-mismatch-rl.png" width="100%" alt="每个训练步的 Rollout 与训练器差异都为零：1860 万个 token 中差异数为 0；图中同时展示 41 个 RL 步的逐步训练奖励和 5 步均值。">
+<br>
+<em>32 张 GB200 GPU 上的全模型 LoRA RL，前 41 步 · DAPO-Math-17K，每步 256 个响应。</em>
+</p>
+
+<p>前 41 个训练步生成的全部 1860 万个 token，在 vLLM 和训练器中拥有完全一致的 log-prob，每一步的 PPO KL 都精确为 0。代码和配置方案将发布在 <a href="https://github.com/vllm-project/zero-mismatch-rl">vllm-project/zero-mismatch-rl</a>。</p>
+<h2>致谢</h2>
+<p>Z.ai：Yuxuan Zhang</p>
+<p>vLLM Ascend：Xiaohui Guo、Tao Chen、Bonan Wang、Jiahang Li、Rongfan Li</p>
+<p>vLLM：Ming Gao、Zhewen Li、Juntian Liu、Siyu Liu、Ao Shen、Guohong Wen、Taoyu Zhu</p>
+<p>感谢 Z.ai、vLLM Ascend、vLLM 和 SemiAnalysis 为 AgentX 提供支持。</p>
+</div>
+      <p class="footer-note">本文由 Codex 根据 vLLM 官方英文原文翻译。交互图已本地化，可离线使用。</p>
+    </article>
+    <nav class="toc" aria-label="文章目录">
+      <strong>目录</strong>
+      <ol id="toc-list"></ol>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const headings = [...document.querySelectorAll('.article-body h2, .article-body h3')];
+      const used = new Map();
+      const slug = text => {
+        let base = text.trim().toLowerCase()
+          .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        const count = used.get(base) || 0;
+        used.set(base, count + 1);
+        return count ? base + '-' + (count + 1) : base;
+      };
+      const list = document.getElementById('toc-list');
+      headings.forEach(heading => {
+        heading.id = heading.id || slug(heading.textContent);
+        const item = document.createElement('li');
+        if (heading.tagName === 'H3') item.className = 'sub';
+        const link = document.createElement('a');
+        link.href = '#' + heading.id;
+        link.textContent = heading.textContent;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+    })();
+  </script>
+</body>
+</html>
